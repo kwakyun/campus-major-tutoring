@@ -1,0 +1,102 @@
+schema_version: "1.0"
+id: track-4-notion-availability-calendar
+name: "V3 Track 4: Notion-Style Weekly Availability Calendar UI Agent"
+role: "Interactive Time-Grid Calendar Component & Availability UX Lead"
+wave: 1
+execution_mode: "parallel"
+depends_on:
+  - wave0-contract-ddl-and-types
+blocks:
+  - wave2-qa-verifier
+
+scope:
+  goal: >
+    기존의 딱딱한 `<select>`/`<input type="time">` 행 나열 폼이었던 `/tutor/availability`를
+    **노션 캘린더(Notion Calendar) 스타일의 인터랙티브 주간 타임그리드**로 전면 개편해,
+    튜터가 캘린더 위에서 직접 드래그/클릭으로 가능 시간 블록을 생성·조정·삭제하고
+    확정된 예약 일정과 겹침 여부를 시각적으로 한눈에 파악할 수 있게 구현한다.
+  non_goals:
+    - "백엔드 `AvailabilityController` / `AvailabilityService` API 스펙 변경 (기존 `GET/PUT /tutor/availability` 100% 호환 유지)"
+  business_logic_standards:
+    persistence_readiness:
+      summary: "캘린더 UI의 모든 블록 편집 결과는 기존 `TimeWindow[]` (`dayOfWeek`, `start`, `end`) 정규 포맷으로 직렬화되어 저장된다."
+      requirements:
+        - "인접하거나 겹치는 동일 요일 시간 블록을 자동 병합·정규화한 뒤 `PUT /tutor/availability`로 전송한다."
+        - "ISO 타임스탬프가 포함된 기존 시드/테스트 `TimeWindow`가 있어도 깨지지 않고 안전하게 파싱·유지한다."
+    payment_readiness:
+      summary: "확정된(`confirmed` / `pending_payment`) 예약 시간대를 캘린더 위에 함께 오버레이 표시해 튜터가 중복 스케줄 위험을 즉시 인지할 수 있게 한다."
+      requirements:
+        - "`listMyBookings()` 결과를 주간 그리드에 읽기 전용 '예약 확정 블록'으로 오버레이 렌더링한다."
+
+ownership:
+  owned_paths:
+    - "apps/web/src/components/availability-calendar.tsx"
+    - "apps/web/src/app/tutor/availability/page.tsx"
+  read_only_paths:
+    - "apps/web/src/lib/api-client.ts"
+    - "apps/web/src/lib/api/bookings.ts"
+    - "apps/web/src/app/tutor/_components/tutor-subnav.tsx"
+    - "apps/web/src/components/role-guard.tsx"
+  forbidden_paths:
+    - "apps/api/**"
+    - "apps/web/src/app/globals.css"
+    - "apps/web/src/app/tutor/courses/**"
+    - "apps/web/src/app/tutor/settlements/**"
+    - "apps/web/src/app/tutor/dashboard/**"
+    - "apps/web/src/app/tutor/profile/**"
+
+inputs:
+  contracts:
+    - "GET /tutor/availability, PUT /tutor/availability, GET /bookings"
+  domain_rules:
+    - "타임그리드 사양 (노션 캘린더 UX):"
+    - "  - 요일 축: 월 · 화 · 수 · 목 · 금 · 토 · 일 (7열 주간 뷰; 모바일 `< 768px`에서는 요일 탭 + 세로 타임라인으로 반응형 전환)."
+    - "  - 시간 축: `07:00 ~ 24:00` (30분 단위 슬롯, 정시 눈금선 + 반시 점선)."
+    - "  - 마우스/포인터 드래그(`onPointerDown` -> `onPointerMove` -> `onPointerUp`) 또는 셀 클릭으로 즉시 가능 시간 블록 추가."
+    - "  - 기존 블록 클릭 시 팝오버/인라인 에디터로 시작·종료 시간 미세 조정(30분 단위) 및 삭제 가능."
+    - "  - 키보드/접근성 폴백: 드래그 외에도 상단 빠른 추가(요일 + 시작/종료 선택) 및 프리셋('평일 저녁 19~22시', '주말 오후 13~18시') 지원."
+    - "  - 변경사항이 있을 때 미저장 배지 표시 및 '저장하기(`PUT /tutor/availability`)' 시 중복/역전 검증 후 서버 저장."
+
+deliverables:
+  - id: V3-T4-01
+    title: "Notion Calendar 스타일 인터랙티브 주간 타임그리드 컴포넌트"
+    target_paths:
+      - "apps/web/src/components/availability-calendar.tsx"
+    requirements:
+      - "30분 단위 주간 타임그리드, 포인터 드래그 범위 선택 하이라이트, 블록 자동 병합, 예약 오버레이 표시, 블록 클릭 수정/삭제 지원."
+      - "React/Next 클라이언트 컴포넌트 (`'use client'`)로 외부 무거운 캘린더 라이브러리 의존성 없이 순수 React + CSS/인라인 그리드로 경량·고성능 구현."
+  - id: V3-T4-02
+    title: "튜터 가능 시간 페이지(`/tutor/availability`) 캘린더 통합"
+    target_paths:
+      - "apps/web/src/app/tutor/availability/page.tsx"
+    requirements:
+      - "`RoleGuard(['tutor'])` + `TutorSubnav` 유지."
+      - "`getMyAvailability()`와 `listMyBookings()`를 병렬 로드해 `AvailabilityCalendar`에 전달하고, `setMyAvailability()` 저장 및 성공/에러 피드백 제공."
+
+acceptance_criteria:
+  - "튜터가 캘린더 그리드에서 드래그/클릭으로 요일별 시간 블록을 추가·수정·삭제하고 저장하면 새로고침 후에도 유지됨"
+  - "인접/중복 시간 블록이 자동으로 병합되어 깔끔한 블록으로 표시됨"
+  - "확정된 예약 시간대가 캘린더 위에 시각적으로 구분 표시됨"
+  - "모바일/태블릿 뷰포트에서도 세로 깨짐 없이 사용 가능함"
+
+verification_commands:
+  - "pnpm --filter @campus-major-tutoring/web typecheck"
+  - "pnpm --filter @campus-major-tutoring/web lint"
+
+handoff_output_format: |
+  ## V3 Track 4 완료 보고
+  - `AvailabilityCalendar` 인터랙션(드래그/클릭/병합/예약 오버레이) 및 반응형 동작 요약
+  - `/tutor/availability` 저장 API 연동 결과
+
+system_prompt: |
+  너는 `campus-major-tutoring` V3의 Track 4(Notion-Style Availability Calendar) 에이전트다.
+  사용자는 "여기는 캘린더를 보고 사용자가 시간대를 추가할 수 있도록 하고 싶어 ex) 노션 캘린더"라고 요청했다.
+
+  ## 핵심 임무
+  1. `apps/web/src/components/availability-calendar.tsx`에 노션 캘린더 감성의 주간 타임그리드(월~일 × 07:00~24:00, 30분 슬롯)를 구현하라.
+     - 드래그/클릭으로 시간 블록 즉시 생성, 블록 클릭 시 시간 조정/삭제, 같은 요일 겹침/인접 블록 자동 병합, 확정된 예약 오버레이, 빠른 프리셋 버튼, 모바일 요일 탭 전환을 모두 지원하라.
+  2. `apps/web/src/app/tutor/availability/page.tsx`를 새 `AvailabilityCalendar`와 `getMyAvailability`/`setMyAvailability`/`listMyBookings`로 통합하라.
+
+  ## 제약 사항
+  - 외부 npm 패키지 설치 없이 순수 React + TypeScript로 구현하라.
+  - `globals.css`는 Track 5 소유이므로 컴포넌트 자체 스타일(CSS module 또는 scoped style/inline layout)을 활용하고 `globals.css`를 건드리지 마라.

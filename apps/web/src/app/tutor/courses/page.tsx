@@ -9,6 +9,7 @@ import {
   listCourseVersions,
   listSubjects,
   listLifeZones,
+  SUBJECT_CATEGORIES,
   type CourseRecord,
   type CourseStatus,
   type CurriculumVersionRecord,
@@ -16,6 +17,7 @@ import {
   type LifeZoneRecord,
   ApiError,
 } from "../../../lib/api-client";
+import { getMySubscription, type TutorSubscriptionRecord } from "../../../lib/api/subscription";
 import { Button, Card, CardBody, CardFooter, CardHeader, StatusBadge } from "@campus-major-tutoring/ui";
 import { RoleGuard } from "../../../components/role-guard";
 import { TutorSubnav } from "../_components/tutor-subnav";
@@ -24,6 +26,7 @@ function TutorCoursesContent() {
   const [courses, setCourses] = useState<CourseRecord[]>([]);
   const [subjects, setSubjects] = useState<SubjectRecord[]>([]);
   const [lifeZones, setLifeZones] = useState<LifeZoneRecord[]>([]);
+  const [subscription, setSubscription] = useState<TutorSubscriptionRecord | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [errorText, setErrorText] = useState<string | null>(null);
 
@@ -36,14 +39,16 @@ function TutorCoursesContent() {
     setIsLoading(true);
     setErrorText(null);
     try {
-      const [list, subs, zones] = await Promise.all([
+      const [list, subs, zones, subStatus] = await Promise.all([
         listTutorCourses(),
         listSubjects().catch(() => [] as SubjectRecord[]),
         listLifeZones().catch(() => [] as LifeZoneRecord[]),
+        getMySubscription().catch(() => null),
       ]);
       setCourses(list);
       setSubjects(subs);
       setLifeZones(zones);
+      setSubscription(subStatus);
     } catch (err) {
       if (err instanceof ApiError && (err.status === 401 || err.status === 403)) {
         setErrorText(
@@ -101,13 +106,30 @@ function TutorCoursesContent() {
     }
   }
 
-  function getSubjectName(id: string) {
-    return subjects.find((s) => s.id === id)?.name ?? id;
+  function getCourseCategoryLabel(course: CourseRecord) {
+    if (course.category) {
+      const matched = SUBJECT_CATEGORIES.find((c) => c.id === course.category);
+      if (matched) return matched.label;
+    }
+    return subjects.find((s) => s.id === course.subjectId)?.categoryLabel
+      ?? subjects.find((s) => s.id === course.subjectId)?.name
+      ?? course.subjectId;
+  }
+
+  function getFormatBadgeLabel(course: CourseRecord) {
+    const isGroup = course.classFormat === "group" || (course.capacity !== null && course.capacity > 1);
+    if (isGroup) {
+      return `1:N 그룹 (정원 ${course.capacity ?? 2}명)`;
+    }
+    return "1:1 개인";
   }
 
   function getLifeZoneName(id: string) {
     return lifeZones.find((z) => z.id === id)?.name ?? id;
   }
+
+  const isProActive =
+    subscription?.planCode === "pro_monthly" && subscription?.status === "active";
 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: "28px" }}>
@@ -116,6 +138,18 @@ function TutorCoursesContent() {
       {/* Header */}
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-end", flexWrap: "wrap", gap: "16px" }}>
         <div>
+          <div style={{ display: "flex", alignItems: "center", gap: "10px", flexWrap: "wrap", marginBottom: "6px" }}>
+            <StatusBadge
+              label={isProActive ? "Pro 월구독 (월 9,900원)" : "Free 플랜"}
+              tone={isProActive ? "chartreuse" : "neutral"}
+              size="sm"
+            />
+            {isProActive && subscription?.currentPeriodEnd && (
+              <span style={{ fontSize: "0.78rem", color: "var(--text-muted)" }}>
+                이용 만료일: {new Date(subscription.currentPeriodEnd).toLocaleDateString()}
+              </span>
+            )}
+          </div>
 
           <h1
             style={{
@@ -163,7 +197,7 @@ function TutorCoursesContent() {
           <div style={{ fontSize: "2rem", marginBottom: "8px" }}>📚</div>
           <h2 className="cmt-empty-state__title">개설된 수업이 없습니다</h2>
           <p className="cmt-empty-state__desc">
-            자신의 전공 지식을 살려 1:1 튜터링 수업을 등록해보세요.
+            자신의 전공 지식을 살려 1:1 또는 1:N 튜터링 수업을 등록해보세요.
             <br />
             임시저장(draft) 후 심사를 거쳐 학생들에게 공개됩니다.
           </p>
@@ -178,106 +212,122 @@ function TutorCoursesContent() {
         </div>
       ) : (
         <div style={{ display: "flex", flexDirection: "column", gap: "16px" }}>
-          {courses.map((course) => (
-            <Card key={course.id} padding="lg">
-              <CardHeader>
-                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "8px" }}>
-                  <div style={{ display: "flex", gap: "8px", alignItems: "center" }}>
-                    <StatusBadge label={course.status} />
-                    <StatusBadge label={getSubjectName(course.subjectId)} tone="info" size="sm" />
-                    <StatusBadge label={getLifeZoneName(course.lifeZoneId)} tone="neutral" size="sm" />
+          {courses.map((course) => {
+            const isGroup =
+              course.classFormat === "group" || (course.capacity !== null && course.capacity > 1);
+            return (
+              <Card key={course.id} padding="lg">
+                <CardHeader>
+                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "8px" }}>
+                    <div style={{ display: "flex", gap: "8px", alignItems: "center", flexWrap: "wrap" }}>
+                      <StatusBadge label={course.status} />
+                      <StatusBadge label={getCourseCategoryLabel(course)} tone="info" size="sm" />
+                      {course.customTopic && (
+                        <StatusBadge label={course.customTopic} tone="purple" size="sm" />
+                      )}
+                      <StatusBadge
+                        label={getFormatBadgeLabel(course)}
+                        tone={isGroup ? "warning" : "neutral"}
+                        size="sm"
+                      />
+                      <StatusBadge label={getLifeZoneName(course.lifeZoneId)} tone="neutral" size="sm" />
+                    </div>
+                    <span style={{ fontSize: "0.82rem", color: "var(--text-dim)" }}>ID: {course.id}</span>
                   </div>
-                  <span style={{ fontSize: "0.82rem", color: "var(--text-dim)" }}>ID: {course.id}</span>
-                </div>
 
-                <h3 style={{ fontSize: "1.25rem", fontWeight: 700, marginTop: "10px", color: "var(--text-main)" }}>
-                  {course.learningGoal}
-                </h3>
-              </CardHeader>
+                  <h3 style={{ fontSize: "1.25rem", fontWeight: 700, marginTop: "10px", color: "var(--text-main)" }}>
+                    {course.learningGoal}
+                  </h3>
+                </CardHeader>
 
-              <CardBody>
-                <div style={{ display: "flex", gap: "20px", flexWrap: "wrap", fontSize: "0.86rem", color: "var(--text-muted)", marginBottom: "12px" }}>
-                  <span>희망가: <strong>₩{course.askingPrice.toLocaleString()}</strong> (60분 기준)</span>
-                  <span>단원 수: <strong>{course.unitBreakdown?.length ?? 0}개 단원</strong></span>
-                  <span>권장 수준: <strong>{course.prerequisiteLevel ?? "제한 없음"}</strong></span>
-                </div>
+                <CardBody>
+                  <div style={{ display: "flex", gap: "20px", flexWrap: "wrap", fontSize: "0.86rem", color: "var(--text-muted)", marginBottom: "12px" }}>
+                    <span>희망가: <strong>₩{course.askingPrice.toLocaleString()}</strong> (60분 기준)</span>
+                    <span>수업 형태: <strong>{getFormatBadgeLabel(course)}</strong></span>
+                    {course.customTopic && (
+                      <span>세부 분야: <strong>{course.customTopic}</strong></span>
+                    )}
+                    <span>단원 수: <strong>{course.unitBreakdown?.length ?? 0}개 단원</strong></span>
+                    <span>권장 수준: <strong>{course.prerequisiteLevel ?? "제한 없음"}</strong></span>
+                  </div>
 
-                {course.sampleDescription && (
-                  <p style={{ fontSize: "0.84rem", color: "var(--text-muted)", background: "var(--bg-subtle)", padding: "8px 12px", borderRadius: "var(--radius-sm)", marginBottom: "8px" }}>
-                    📖 <strong>샘플 설명:</strong> {course.sampleDescription}
-                  </p>
-                )}
-
-                {course.expectedOutcome && (
-                  <p style={{ fontSize: "0.84rem", color: "var(--text-muted)", background: "var(--accent-light)", padding: "8px 12px", borderRadius: "var(--radius-sm)" }}>
-                    🎯 <strong>예상 결과물:</strong> {course.expectedOutcome}
-                  </p>
-                )}
-              </CardBody>
-
-              <CardFooter>
-                {/* Status Transitions & Curriculum Cloning */}
-                <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
-                  {course.status === "draft" && (
-                    <Button size="sm" variant="primary" onClick={() => handleStatusChange(course.id, "pending_review")}>
-                      관리자 심사 요청 (pending_review)
-                    </Button>
+                  {course.sampleDescription && (
+                    <p style={{ fontSize: "0.84rem", color: "var(--text-muted)", background: "var(--bg-subtle)", padding: "8px 12px", borderRadius: "var(--radius-sm)", marginBottom: "8px" }}>
+                      📖 <strong>샘플 설명:</strong> {course.sampleDescription}
+                    </p>
                   )}
 
-                  {course.status === "pending_review" && (
-                    <>
-                      <span
-                        style={{
-                          display: "inline-flex",
-                          alignItems: "center",
-                          padding: "6px 12px",
-                          borderRadius: "var(--radius-full)",
-                          background: "var(--tone-warning-bg)",
-                          color: "var(--tone-warning-text)",
-                          fontSize: "0.8rem",
-                          fontWeight: 700,
-                        }}
-                      >
-                        관리자 심사 대기 중
-                      </span>
-                      <Button size="sm" variant="secondary" onClick={() => handleStatusChange(course.id, "draft")}>
-                        임시저장 복귀 (draft)
+                  {course.expectedOutcome && (
+                    <p style={{ fontSize: "0.84rem", color: "var(--text-muted)", background: "var(--accent-light)", padding: "8px 12px", borderRadius: "var(--radius-sm)" }}>
+                      🎯 <strong>예상 결과물:</strong> {course.expectedOutcome}
+                    </p>
+                  )}
+                </CardBody>
+
+                <CardFooter>
+                  {/* Status Transitions & Curriculum Cloning */}
+                  <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
+                    {course.status === "draft" && (
+                      <Button size="sm" variant="primary" onClick={() => handleStatusChange(course.id, "pending_review")}>
+                        관리자 심사 요청 (pending_review)
                       </Button>
-                    </>
-                  )}
+                    )}
+
+                    {course.status === "pending_review" && (
+                      <>
+                        <span
+                          style={{
+                            display: "inline-flex",
+                            alignItems: "center",
+                            padding: "6px 12px",
+                            borderRadius: "var(--radius-full)",
+                            background: "var(--tone-warning-bg)",
+                            color: "var(--tone-warning-text)",
+                            fontSize: "0.8rem",
+                            fontWeight: 700,
+                          }}
+                        >
+                          관리자 심사 대기 중
+                        </span>
+                        <Button size="sm" variant="secondary" onClick={() => handleStatusChange(course.id, "draft")}>
+                          임시저장 복귀 (draft)
+                        </Button>
+                      </>
+                    )}
+
+                    {course.status === "published" && (
+                      <Button size="sm" variant="danger" onClick={() => handleStatusChange(course.id, "unpublished")}>
+                        수업 비공개 전환 (unpublished)
+                      </Button>
+                    )}
+
+                    {course.status === "unpublished" && (
+                      <Button size="sm" variant="primary" onClick={() => handleStatusChange(course.id, "pending_review")}>
+                        관리자 재심사 요청 (pending_review)
+                      </Button>
+                    )}
+
+                    {/* 커리큘럼 복제 버튼 (S04-T01 소유자만 복제 가능) */}
+                    <Button size="sm" variant="outline" onClick={() => handleCloneCourse(course.id)}>
+                      📋 커리큘럼 복제 (새 버전 생성)
+                    </Button>
+
+                    <Button size="sm" variant="ghost" onClick={() => handleViewVersions(course)}>
+                      버전 히스토리 보기
+                    </Button>
+                  </div>
 
                   {course.status === "published" && (
-                    <Button size="sm" variant="danger" onClick={() => handleStatusChange(course.id, "unpublished")}>
-                      수업 비공개 전환 (unpublished)
-                    </Button>
+                    <Link href={`/courses/${course.id}`}>
+                      <Button size="sm" variant="secondary">
+                        공개 상세 화면 확인 →
+                      </Button>
+                    </Link>
                   )}
-
-                  {course.status === "unpublished" && (
-                    <Button size="sm" variant="primary" onClick={() => handleStatusChange(course.id, "pending_review")}>
-                      관리자 재심사 요청 (pending_review)
-                    </Button>
-                  )}
-
-                  {/* 커리큘럼 복제 버튼 (S04-T01 소유자만 복제 가능) */}
-                  <Button size="sm" variant="outline" onClick={() => handleCloneCourse(course.id)}>
-                    📋 커리큘럼 복제 (새 버전 생성)
-                  </Button>
-
-                  <Button size="sm" variant="ghost" onClick={() => handleViewVersions(course)}>
-                    버전 히스토리 보기
-                  </Button>
-                </div>
-
-                {course.status === "published" && (
-                  <Link href={`/courses/${course.id}`}>
-                    <Button size="sm" variant="secondary">
-                      공개 상세 화면 확인 →
-                    </Button>
-                  </Link>
-                )}
-              </CardFooter>
-            </Card>
-          ))}
+                </CardFooter>
+              </Card>
+            );
+          })}
         </div>
       )}
 

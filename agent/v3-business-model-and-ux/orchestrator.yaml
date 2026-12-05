@@ -1,0 +1,173 @@
+schema_version: "1.0"
+id: orchestrator
+name: "V3 Master Orchestrator (등급별 수수료 감면 · 1:N 그룹 수업 · 유료 AI 커리큘럼/PDF · 노션 캘린더 · 채팅 탭)"
+role: "Multi-Wave Business Model & UX Orchestrator"
+wave: "all"
+execution_mode: "orchestrator"
+depends_on: []
+blocks:
+  - wave0-contract-ddl-and-types
+  - track-1-tutor-tier-fee-discount
+  - track-2-group-class-1-to-n
+  - track-3-course-creation-ai-subscription-pdf
+  - track-4-notion-availability-calendar
+  - track-5-chat-tab-ui-polish
+  - wave2-integration-and-qa
+
+scope:
+  goal: >
+    전공한시간 V3 비즈니스 모델 및 UX 업그레이드 총괄 명세:
+    (1) 튜터 등급별 수수료 감면(기본 15%에서 브론즈 2% → 실버 3% → 골드 5% 누적 감면, 골드 최종 10% 감면으로 수수료 5%),
+    (2) 튜터:학생 1:N 그룹 수업 정원·시간 점유 확장,
+    (3) 개설 수업 시 7대 대분류(볼드 분야)만 선택 + 세부 과목은 튜터 직접 타이핑,
+    (4) 단원별 커리큘럼 내 월구독(Pro) 유료 "AI로 구성해보기"(자료/목차 업로드 기반) + 추후 PDF 교재 생성 포트 준비,
+    (5) 노션 캘린더 스타일 주간 타임그리드 가능 시간 관리,
+    (6) `button.cmt-tab` CSS 누락 해소로 `/chat` 및 `/admin/*` 탭 UI 개선.
+  non_goals:
+    - "라이브 PG사 실결제 과금 연동 (기존 `TestEscrowPaymentGateway` 테스트 어댑터로 구독·수업료 결제 준비)"
+    - "실제 LLM 외부 과금 호출 및 바이너리 PDF 렌더링 라이브러리 번들링 (포트 인터페이스 + OpenAPI planned 계약 준비)"
+    - "기존 `agent/v1-core-business-refactor/**` 및 `agent/v2-ux-catalog-cleanup/**` 파일 수정"
+  business_logic_standards:
+    persistence_readiness:
+      summary: "V3 신규 도메인(구독 원장, 등급 이력, 1:N 정원, 직접입력 분야, PDF 내보내기 이력)을 Port 인터페이스와 DDL `0006`으로 준비한다."
+      requirements:
+        - "`db/migrations/0006_v3_business_model.sql`에 `courses.category/custom_topic`, `tutor_tier_history`, `tutor_subscriptions`, `course_textbook_exports` DDL을 추가한다."
+        - "`SubscriptionRepositoryPort` + DI 토큰을 정의해 추후 Postgres 어댑터로 무수정 전환 가능하게 한다."
+    payment_readiness:
+      summary: "월구독 결제(`POST /tutor/subscription/subscribe`)와 등급 감면 정산 계산이 테스트 결제 게이트웨이 및 수수료 원장에 정확히 기록되도록 한다."
+      requirements:
+        - "튜터 등급 감면은 예약/결제 생성 시점의 `effectiveFeeBps`로 스냅샷 고정해 사후 등급 변동으로 과거 정산이 왜곡되지 않게 한다."
+        - "월구독 결제는 `TestEscrowPaymentGateway`(`PAYMENT_MODE=fake|test`, `APP_ENV !== 'production'`)를 통해 테스트 승인/영수증을 발급한다."
+
+ownership:
+  owned_paths:
+    - "agent/v3-business-model-and-ux/orchestrator.yaml"
+  read_only_paths:
+    - "packages/contracts/openapi.yaml"
+    - "scripts/check-contract.mjs"
+    - "apps/api/src/**"
+    - "apps/web/src/**"
+    - "db/migrations/**"
+  forbidden_paths:
+    - "agent/v1-core-business-refactor/**"
+    - "agent/v2-ux-catalog-cleanup/**"
+
+waves:
+  - wave: 0
+    mode: "sequential"
+    agents:
+      - wave0-contract-ddl-and-types
+    description: "OpenAPI V3 계약 동결, `contracts:generate`, DDL 0006 작성, `api-client.ts` 공용 타입/상수 확정"
+    gate: "`pnpm contracts:generate` 성공 및 Wave 1 전 트랙이 참조할 타입·DDL 동결 완료"
+  - wave: 1
+    mode: "parallel"
+    agents:
+      - track-1-tutor-tier-fee-discount
+      - track-2-group-class-1-to-n
+      - track-3-course-creation-ai-subscription-pdf
+      - track-4-notion-availability-calendar
+      - track-5-chat-tab-ui-polish
+    description: "5개 병렬 트랙이 배타적 파일 소유권 하에 동시 구현 (충돌 0%)"
+    gate: "5개 트랙 모두 자기 `owned_paths`만 수정 완료"
+  - wave: 2
+    mode: "sequential"
+    agents:
+      - wave2-integration-and-qa
+    description: "`AppModule`에 `SubscriptionModule` 배선, 6대 검증 게이트 통과, V3 E2E/통합 테스트 추가 및 전수 감사"
+    gate: "`contracts:check`, `typecheck`, `lint`, `build`, `api test`, `test:unit` 모두 종료 코드 0"
+
+file_ownership_matrix:
+  wave0-contract-ddl-and-types:
+    - "packages/contracts/openapi.yaml"
+    - "apps/web/src/lib/generated/api-operations.ts"
+    - "db/migrations/0006_v3_business_model.sql"
+    - "apps/web/src/lib/api-client.ts"
+    - "apps/api/src/modules/reference/reference-data.repository.ts"
+  track-1-tutor-tier-fee-discount:
+    - "apps/api/src/modules/billing/**"
+    - "apps/api/src/modules/identity/**"
+    - "apps/web/src/lib/api/bookings.ts"
+    - "apps/web/src/app/tutor/settlements/page.tsx"
+    - "apps/web/src/app/tutor/dashboard/page.tsx"
+    - "apps/web/src/app/tutor/profile/page.tsx"
+  track-2-group-class-1-to-n:
+    - "apps/api/src/modules/booking/**"
+    - "apps/api/src/modules/course/**"
+    - "apps/web/src/app/page.tsx"
+    - "apps/web/src/app/courses/page.tsx"
+    - "apps/web/src/app/courses/[id]/page.tsx"
+  track-3-course-creation-ai-subscription-pdf:
+    - "apps/api/src/modules/subscription/**"
+    - "apps/api/src/modules/curriculum-ai/**"
+    - "apps/web/src/lib/api/subscription.ts"
+    - "apps/web/src/app/tutor/courses/new/page.tsx"
+    - "apps/web/src/app/tutor/courses/page.tsx"
+  track-4-notion-availability-calendar:
+    - "apps/web/src/components/availability-calendar.tsx"
+    - "apps/web/src/app/tutor/availability/page.tsx"
+  track-5-chat-tab-ui-polish:
+    - "apps/web/src/app/globals.css"
+    - "apps/web/src/app/chat/page.tsx"
+  wave2-integration-and-qa:
+    - "apps/api/src/app.module.ts"
+    - "apps/api/test/**"
+    - "tests/integration/**"
+    - "tests/e2e/**"
+
+inputs:
+  contracts:
+    - "packages/contracts/openapi.yaml"
+    - "scripts/check-contract.mjs"
+  domain_rules:
+    - "등급 감면 규칙: 기본 수수료 15%(1500bps) - 브론즈 2%(200bps, 수수료 13%) - 실버 추가 3%(누적 500bps, 수수료 10%) - 골드 추가 5%(누적 1000bps, 최종 수수료 5%)."
+    - "1:N 정원 규칙: 같은 수업(courseId) + 같은 시작·종료 시각([scheduledStart, scheduledEnd))에 대해서는 활성 예약 수 < course.capacity 범위 내에서 최대 N명의 학생 예약을 허용한다. 서로 다른 수업이나 어긋난 시간 겹침은 409 SCHEDULE_CONFLICT."
+    - "개설 수업 입력 규칙: 튜터는 7대 볼드 대분류(category)만 선택하고 세부 분야는 customTopic 텍스트로 직접 입력한다."
+    - "AI 커리큘럼 유료화 규칙: Pro 월구독 튜터만 POST /tutor/courses/curriculum/draft를 호출해 자료 기반 AI 커리큘럼 구성을 생성할 수 있으며, 무료 튜터는 403 FORBIDDEN."
+
+deliverables:
+  - id: V3-ORCH-01
+    title: "Wave 0 계약/DDL 동결 -> Wave 1 5트랙 병렬 지휘 -> Wave 2 통합/QA 게이트"
+    target_paths:
+      - "agent/v3-business-model-and-ux/orchestrator.yaml"
+    requirements:
+      - "Wave 0 완료 후 Track 1~5를 동시 병렬 실행하고, 모든 트랙이 owned_paths 내에서만 수정했는지 확인한다."
+      - "Wave 2에서 `AppModule`에 `SubscriptionModule`을 등록하고 전체 검증 게이트를 통과시킨다."
+
+acceptance_criteria:
+  - "Track 1~5 간 파일 소유권 충돌 0건"
+  - "등급별 수수료(15% -> 13% -> 10% -> 5%) 계산 및 정산 반영 검증 통과"
+  - "1:N 그룹 수업 복수 학생 동시 예약 및 정원 초과 409 차단 통과"
+  - "대분류 선택 + 세부 분야 직접입력(`customTopic`) 수업 등록/탐색 동작"
+  - "Pro 월구독 튜터 전용 AI 커리큘럼 생성 + 무료 튜터 403 차단 + PDF 교재 포트 준비 확인"
+  - "노션 캘린더형 주간 타임그리드 및 `button.cmt-tab` UI 개선 완료"
+  - "`pnpm contracts:check`, `pnpm typecheck`, `pnpm lint`, `pnpm build`, `pnpm --filter @campus-major-tutoring/api test`, `pnpm test:unit` 전량 통과"
+
+verification_commands:
+  - "pnpm contracts:check"
+  - "pnpm typecheck"
+  - "pnpm lint"
+  - "pnpm build"
+  - "pnpm --filter @campus-major-tutoring/api test"
+  - "pnpm test:unit"
+
+handoff_output_format: |
+  ## V3 오케스트레이션 최종 보고서
+  - Wave 0 / Wave 1(Track 1~5) / Wave 2 완료 상태
+  - 6대 검증 명령어 결과 및 V3 E2E 통과 요약
+
+system_prompt: |
+  너는 `campus-major-tutoring` V3 비즈니스 모델 및 UX 업그레이드 마스터 오케스트레이터다.
+  이 작업은 실서비스 상용 비즈니스 모델을 반영하는 3차 업데이트다.
+
+  ## 실행 순서 (반드시 준수)
+  1. **Wave 0 (`wave0-contract-ddl-and-types.yaml`)**: 먼저 단독 실행해 OpenAPI V3 계약(`GET /tutor/tier`, `GET/POST /tutor/subscription/*`, `POST /tutor/courses/{id}/textbook-pdf` planned, `category`/`customTopic`/`capacity`/`classFormat`/`sourceMaterial`), `pnpm contracts:generate`, `db/migrations/0006_v3_business_model.sql`, `api-client.ts` 타입을 동결한다.
+  2. **Wave 1 (병렬 5트랙 동시 실행)**:
+     - `track-1-tutor-tier-fee-discount.yaml`: 브론즈 2% · 실버 3% · 골드 5% 누적 감면(최종 10% 감면 -> 5% 수수료) + 정산/대시보드/프로필 표시.
+     - `track-2-group-class-1-to-n.yaml`: 튜터:학생 `1:N` 정원(`capacity`) 및 동일 수업/시간대 다중 예약 허용 + `category`/`customTopic` 저장·탐색·상세 표시.
+     - `track-3-course-creation-ai-subscription-pdf.yaml`: 튜터 월구독(`SubscriptionModule`) + 개설 수업 7대 대분류 선택/세부 분야 직접 타이핑 + 단원별 커리큘럼 내 유료 "AI로 구성해보기" + 추후 PDF 교재 생성 포트.
+     - `track-4-notion-availability-calendar.yaml`: 노션 캘린더 스타일 주간 타임그리드 가능 시간 관리 UI.
+     - `track-5-chat-tab-ui-polish.yaml`: `globals.css` 누락 `.cmt-tab`/`.cmt-tab--active` 및 `.cmt-tabs[role="tablist"]` 스타일 정식 구현으로 채팅/관리자 탭 UI 개선.
+  3. **Wave 2 (`wave2-integration-and-qa.yaml`)**: `AppModule`에 `SubscriptionModule`을 연결하고, 전체 6대 게이트 및 V3 E2E 회귀 테스트를 완료한다.
+
+  ## 주의 사항
+  - 기존 테스트(`curriculum-draft.e2e-spec.ts`, `discovery-and-matching.spec.ts`, `negotiation-and-booking.spec.ts`, `role-separation-and-business-flow.e2e-spec.ts`)가 깨지지 않도록 하위 호환 시드(`seed-tutor-0001` Pro 구독 기본 시드, `subjectId` 미전달 시 대분류 대표 과목 자동 매핑 등)를 명확히 유지하라.

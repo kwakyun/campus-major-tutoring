@@ -91,11 +91,68 @@ export async function listLifeZones(): Promise<LifeZoneRecord[]> {
 export type CourseStatus = "draft" | "pending_review" | "published" | "unpublished";
 /** 에드혹 추가(MVP 기록(git 태그 mvp-final)) — 커리큘럼 작성 출처. */
 export type CurriculumSource = "manual" | "ai_generated";
+export type ClassFormat = "one_on_one" | "group";
+
+export type TutorTier = "standard" | "bronze" | "silver" | "gold";
+
+export interface TutorTierPolicyItem {
+  tier: TutorTier;
+  label: string;
+  stepDiscountBps: number;
+  cumulativeDiscountBps: number;
+  effectiveFeeBps: number;
+  minCompletedCount: number;
+  minAverageRating: number;
+}
+
+export const BASE_TUTOR_FEE_BPS = 1500;
+
+export const TUTOR_TIER_POLICY: readonly TutorTierPolicyItem[] = [
+  {
+    tier: "standard",
+    label: "일반",
+    stepDiscountBps: 0,
+    cumulativeDiscountBps: 0,
+    effectiveFeeBps: 1500,
+    minCompletedCount: 0,
+    minAverageRating: 0,
+  },
+  {
+    tier: "bronze",
+    label: "브론즈",
+    stepDiscountBps: 200,
+    cumulativeDiscountBps: 200,
+    effectiveFeeBps: 1300,
+    minCompletedCount: 3,
+    minAverageRating: 4.0,
+  },
+  {
+    tier: "silver",
+    label: "실버",
+    stepDiscountBps: 300,
+    cumulativeDiscountBps: 500,
+    effectiveFeeBps: 1000,
+    minCompletedCount: 10,
+    minAverageRating: 4.3,
+  },
+  {
+    tier: "gold",
+    label: "골드",
+    stepDiscountBps: 500,
+    cumulativeDiscountBps: 1000,
+    effectiveFeeBps: 500,
+    minCompletedCount: 25,
+    minAverageRating: 4.6,
+  },
+];
 
 export interface CourseRecord {
   id: string;
   tutorId: string;
   subjectId: string;
+  category?: string | null;
+  customTopic?: string | null;
+  classFormat?: ClassFormat;
   lifeZoneId: string;
   targetAudience: string | null;
   prerequisiteLevel: string | null;
@@ -153,7 +210,11 @@ export async function listTutorCourses(): Promise<CourseRecord[]> {
 }
 
 export interface CreateCourseInput {
-  subjectId: string;
+  subjectId?: string;
+  category?: string;
+  customTopic?: string | null;
+  capacity?: number | null;
+  classFormat?: ClassFormat;
   lifeZoneId: string;
   learningGoal: string;
   unitBreakdown?: UnitBreakdownItem[];
@@ -184,7 +245,9 @@ export async function createCourse(data: CreateCourseInput, idempotencyKey?: str
 
 export interface GenerateCurriculumDraftInput {
   topic: string;
+  category?: string;
   subjectId?: string;
+  sourceMaterial?: string;
   level?: string;
   sessionCount?: number;
 }
@@ -213,6 +276,10 @@ export interface UpdateCourseInput {
   askingPrice?: number;
   status?: CourseStatus;
   subjectId?: string;
+  category?: string;
+  customTopic?: string | null;
+  capacity?: number | null;
+  classFormat?: ClassFormat;
   lifeZoneId?: string;
   sampleDescription?: string | null;
   expectedOutcome?: string | null;
@@ -479,3 +546,4 @@ export * from "./api/chat";
 export * from "./api/bookings";
 export * from "./api/reviews";
 export * from "./api/admin";
+export * from "./api/subscription";

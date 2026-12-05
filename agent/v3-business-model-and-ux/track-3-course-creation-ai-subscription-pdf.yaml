@@ -1,0 +1,135 @@
+schema_version: "1.0"
+id: track-3-course-creation-ai-subscription-pdf
+name: "V3 Track 3: Course Creation (Category + Custom Topic), Pro AI Curriculum & PDF Readiness Agent"
+role: "Tutor Subscription Domain, AI Curriculum Generator & Course Creation UX Lead"
+wave: 1
+execution_mode: "parallel"
+depends_on:
+  - wave0-contract-ddl-and-types
+blocks:
+  - wave2-integration-and-qa
+
+scope:
+  goal: >
+    (1) 개설 수업(`/tutor/courses/new`)에서 튜터가 7대 대분류(볼드 분야)만 선택하고 세부 강의 분야는 직접 타이핑하도록 단순화하며,
+    (2) 단원별 커리큘럼 구성 섹션 내부에 **월구독(Pro) 유료 'AI로 구성해보기'**를 통합해 사용자가 자료/목차를 넘기면 AI가 직접 단원을 작성하게 하고,
+    (3) 추후 **PDF 교재 자동 생성**으로 확장할 수 있는 `TextbookPdfGeneratorPort` 및 UI 확장 지점을 준비한다.
+  non_goals:
+    - "실제 외부 LLM API 과금 연동 및 바이너리 PDF 렌더링 (포트 인터페이스 + 규칙 기반 생성기 + OpenAPI planned 계약으로 준비)"
+    - "수업 1:N 예약/점유 엔진 수정 (Track 2 담당)"
+  business_logic_standards:
+    persistence_readiness:
+      summary: "`SubscriptionRepositoryPort`와 `TextbookPdfGeneratorPort`를 정의해 추후 `tutor_subscriptions` 및 `course_textbook_exports` 테이블에 바로 영속화되도록 한다."
+      requirements:
+        - "`apps/api/src/modules/subscription/subscription.repository.port.ts`에 `SubscriptionRepositoryPort` (`findByTutorId`, `save`)와 DI 토큰을 정의한다."
+        - "`apps/api/src/modules/curriculum-ai/textbook-pdf.port.ts`에 `TextbookPdfGeneratorPort` (`generatePdfOutline`)를 정의해 추후 PDF 교재 엔진을 꽂을 수 있게 한다."
+    payment_readiness:
+      summary: "월구독 결제는 기존 `PaymentGatewayPort`(`TestEscrowPaymentGateway`)와 테스트 모드로 안전하게 연결한다."
+      requirements:
+        - "`SubscriptionService.subscribePro()`는 `PaymentGatewayPort`를 통해 테스트 월구독 결제 승인·영수증 번호를 발급하고 `pro_monthly` (30일 주기)를 활성화한다."
+        - "기존 통합/E2E 테스트(`curriculum-draft.e2e-spec.ts`의 `dev-tutor`/`seed-tutor-0001`) 호환을 위해 `seed-tutor-0001`은 Pro 시드로 두고, 신규 가입 튜터·`seed-tutor-0003`은 기본 `free` 플랜으로 두어 유료 게이트(`403 FORBIDDEN`)를 검증 가능하게 한다."
+
+ownership:
+  owned_paths:
+    - "apps/api/src/modules/subscription/**"
+    - "apps/api/src/modules/curriculum-ai/**"
+    - "apps/web/src/lib/api/subscription.ts"
+    - "apps/web/src/app/tutor/courses/new/page.tsx"
+    - "apps/web/src/app/tutor/courses/page.tsx"
+  read_only_paths:
+    - "packages/contracts/openapi.yaml"
+    - "apps/web/src/lib/generated/api-operations.ts"
+    - "apps/web/src/lib/api/http.ts"
+    - "apps/web/src/lib/api-client.ts"
+    - "apps/api/src/modules/billing/payment-gateway.port.ts"
+    - "apps/api/src/modules/reference/reference.service.ts"
+    - "apps/web/src/app/tutor/_components/tutor-subnav.tsx"
+  forbidden_paths:
+    - "apps/api/src/modules/billing/**"
+    - "apps/api/src/modules/booking/**"
+    - "apps/api/src/modules/course/**"
+    - "apps/api/src/modules/identity/**"
+    - "apps/web/src/app/courses/**"
+    - "apps/web/src/app/tutor/availability/**"
+    - "apps/web/src/app/tutor/settlements/**"
+
+inputs:
+  contracts:
+    - "GET /tutor/subscription, POST /tutor/subscription/subscribe, POST /tutor/subscription/cancel, POST /tutor/courses/curriculum/draft, POST /tutor/courses/{id}/textbook-pdf (x-status: planned)"
+  domain_rules:
+    - "개설 수업 대분류 선택 + 직접 입력 규칙:"
+    - "  - `/tutor/courses/new`에서는 7대 대분류(볼드 분야: IT · 소프트웨어, 공학 · 자연과학, 경영 · 경제 · 상경, 인문 · 사회 · 법학, 디자인 · 미디어, 어학 · 글로벌, 취업 · 직무 실무)만 버튼/셀렉트로 선택한다."
+    - "  - 기존 20개 세부 과목 드롭다운은 제거하고, 튜터가 본인이 가르칠 세부 분야를 직접 타이핑하는 입력창(`customTopic`)으로 교체한다."
+    - "  - 1:1 / 1:N 그룹 수업 형태 및 정원(`capacity`: 1 또는 2~20명) 선택 UI를 제공한다."
+    - "유료 월구독 AI 커리큘럼 규칙:"
+    - "  - 상단에 분리되어 있던 AI 초안 카드를 **'단원별 커리큘럼 구성' 섹션 내부**의 'AI로 구성해보기 (Pro 월구독)' 패널로 이동 통합한다."
+    - "  - 사용자는 참고 자료/강의 메모/목차 텍스트(`sourceMaterial`)를 직접 붙여넣거나 `.txt`/`.md` 파일을 읽어 넘길 수 있다."
+    - "  - `CurriculumAiController.generateDraft`는 `SubscriptionService.requireProPlan(user.userId)`를 검증해 무료 튜터의 호출을 `403 FORBIDDEN`으로 차단한다."
+    - "  - 프론트에서는 무료 튜터일 때 잠금 안내 + 원클릭 테스트 월구독 활성화(`subscribePro()`) 모달/패널을 제공해 바로 체험·테스트할 수 있게 한다."
+    - "PDF 교재 준비: 단원별 커리큘럼 하단에 `'AI PDF 교재 생성 (Pro 추후 제공)'` 안내 카드/비활성 액션과 백엔드 `TextbookPdfGeneratorPort` 인터페이스를 마련한다."
+
+deliverables:
+  - id: V3-T3-01
+    title: "SubscriptionModule 신설 및 Pro 게이트·테스트 구독 결제"
+    target_paths:
+      - "apps/api/src/modules/subscription/subscription.repository.port.ts"
+      - "apps/api/src/modules/subscription/subscription.repository.ts"
+      - "apps/api/src/modules/subscription/subscription.service.ts"
+      - "apps/api/src/modules/subscription/subscription.controller.ts"
+      - "apps/api/src/modules/subscription/subscription.module.ts"
+    requirements:
+      - "`@Global()` `SubscriptionModule` 구성 (`BillingModule`을 import해 `PAYMENT_GATEWAY` 또는 테스트 구독 결제 처리, 순환 참조 방지)."
+      - "`GET /tutor/subscription`, `POST /tutor/subscription/subscribe`, `POST /tutor/subscription/cancel` 구현 (`tutor` 역할 전용)."
+      - "`seed-tutor-0001`은 기존 `curriculum-draft.e2e-spec.ts` 호환을 위해 `pro_monthly` 시드로 시작하고, `seed-tutor-0003` 및 신규 가입 튜터는 기본 `free`로 시작."
+  - id: V3-T3-02
+    title: "CurriculumAI 유료화 게이트, 자료 기반 구성 & PDF 교재 포트"
+    target_paths:
+      - "apps/api/src/modules/curriculum-ai/curriculum-ai.controller.ts"
+      - "apps/api/src/modules/curriculum-ai/curriculum-draft.service.ts"
+      - "apps/api/src/modules/curriculum-ai/curriculum-ai.module.ts"
+      - "apps/api/src/modules/curriculum-ai/textbook-pdf.port.ts"
+    requirements:
+      - "`POST /tutor/courses/curriculum/draft`에서 `SubscriptionService.requireProPlan()` 검증 (`403 FORBIDDEN`)."
+      - "`sourceMaterial` 텍스트(목차·강의자료·키워드)를 분석해 단원별 커리큘럼(`unitBreakdown`), 학습 목표, 기대 결과를 구조화 생성."
+      - "`TextbookPdfGeneratorPort` 인터페이스 정의."
+  - id: V3-T3-03
+    title: "개설 수업(`/tutor/courses/new`) · 관리(`/tutor/courses`) UI 전면 개편"
+    target_paths:
+      - "apps/web/src/lib/api/subscription.ts"
+      - "apps/web/src/app/tutor/courses/new/page.tsx"
+      - "apps/web/src/app/tutor/courses/page.tsx"
+    requirements:
+      - "`/tutor/courses/new`: 7대 대분류(볼드 분야) 선택 + `customTopic` 직접 타이핑 + `1:1 / 1:N` 정원 입력 + 단원별 커리큘럼 내부 'AI로 구성해보기'(Pro 구독 잠금/테스트 구독 전환/참고자료 텍스트·파일 입력) + 'PDF 교재 자동 생성 (추후 제공)' 배지."
+      - "`/tutor/courses`: 수업 카드에 `1:1` / `1:N` 정원 배지와 `customTopic` 표시, 상단에 현재 월구독 상태 배지 표시."
+
+acceptance_criteria:
+  - "무료 튜터(`free`)가 `POST /tutor/courses/curriculum/draft` 호출 시 `403 FORBIDDEN` 반환"
+  - "`POST /tutor/subscription/subscribe`로 테스트 월구독 구매 후 동일 튜터의 AI 커리큘럼 생성(`200`)이 즉시 허용됨"
+  - "기존 `curriculum-draft.e2e-spec.ts` (`dev-tutor`)가 회귀 없이 통과함"
+  - "`/tutor/courses/new`에서 7대 대분류만 선택하고 세부 분야를 직접 타이핑해 수업 개설 성공"
+  - "참고 자료 텍스트(`sourceMaterial`)를 넣으면 해당 키워드/단원 흐름이 반영된 단원별 커리큘럼이 생성됨"
+
+verification_commands:
+  - "pnpm --filter @campus-major-tutoring/api exec tsc --noEmit"
+  - "pnpm --filter @campus-major-tutoring/web typecheck"
+
+handoff_output_format: |
+  ## V3 Track 3 완료 보고
+  - `SubscriptionModule` 및 Pro 게이트/테스트 구독 흐름 요약
+  - `/tutor/courses/new` 대분류+직접입력 및 단원 내 AI 구성 + PDF 포트 준비 요약
+
+system_prompt: |
+  너는 `campus-major-tutoring` V3의 Track 3(Course Creation, Pro AI Subscription & PDF Readiness) 에이전트다.
+  사용자는 개설 수업에서 (1) 7대 대분류(볼드 영역)만 고르고 세부 분야는 튜터가 직접 타이핑하길 원하며,
+  (2) 단원별 커리큘럼 구성 안에 월구독 유료 'AI로 구성해보기'(자료/구성을 넘기면 AI가 작성)를 넣고,
+  (3) 추후 PDF 교재 생성까지 확장 가능하게 준비하길 원한다.
+
+  ## 핵심 임무
+  1. `apps/api/src/modules/subscription/`에 `SubscriptionRepositoryPort` + `SubscriptionService` + `SubscriptionController`를 신설하라.
+     - `seed-tutor-0001`은 기존 E2E 호환을 위해 `pro_monthly`로 시드하고, 나머지/신규 튜터는 `free`로 시작하라.
+  2. `apps/api/src/modules/curriculum-ai/`에 Pro 월구독 게이트(`403 FORBIDDEN`)와 `sourceMaterial` 기반 커리큘럼 초안 생성, 그리고 `textbook-pdf.port.ts` (`TextbookPdfGeneratorPort`)를 작성하라.
+  3. `apps/web/src/app/tutor/courses/new/page.tsx`를 7대 대분류 선택 + `customTopic` 직접 입력 + `1:1 / 1:N` 정원 설정 + 단원별 커리큘럼 내부 'AI로 구성해보기'(자료 업로드/붙여넣기 + Pro 구독 모달) + PDF 교재 예정 UI로 재구성하라.
+
+  ## 제약 사항
+  - `app.module.ts`에 `SubscriptionModule`을 등록하는 배선은 Wave 2 담당이므로 건드리지 마라 (`@Global()`로 설계하면 `CurriculumAiModule`이 바로 DI 가능).
+  - `course/**`, `booking/**`, `billing/**` 파일은 타 트랙 소유이므로 수정하지 마라.

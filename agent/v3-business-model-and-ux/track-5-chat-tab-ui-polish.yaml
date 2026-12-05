@@ -1,0 +1,100 @@
+schema_version: "1.0"
+id: track-5-chat-tab-ui-polish
+name: "V3 Track 5: Chat Tab (button.cmt-tab) & Global Tab Strip UI Polish Agent"
+role: "Design System Tab Component & Chat List Filter UX Lead"
+wave: 1
+execution_mode: "parallel"
+depends_on:
+  - wave0-contract-ddl-and-types
+blocks:
+  - wave2-qa-verifier
+
+scope:
+  goal: >
+    `/chat` 페이지(및 `/admin/*` 필터 탭)에서 사용 중이지만 `globals.css`에 스타일이 빠져 있어
+    브라우저 기본 회색 버튼처럼 깨져 보이던 `button.cmt-tab` / `.cmt-tab--active` / `.cmt-tabs[role="tablist"]`
+    UI를 상용 세그먼트 필 탭 스타일로 전면 개선한다.
+  non_goals:
+    - "`/chat/[id]` 채팅방 내부 또는 백엔드 `NegotiationModule` 수정"
+    - "`/admin/**` TSX 파일 직접 수정 (`globals.css`의 `.cmt-tab` 개선만으로 `/admin/*`도 자동 개선됨)"
+  business_logic_standards:
+    persistence_readiness:
+      summary: "순수 CSS 디자인 시스템 및 프론트 표현 계층만 개선하며 API/저장소 계약을 변경하지 않는다."
+      requirements:
+        - "기존 `.cmt-tabs__list` / `.cmt-tabs__tab` 클래스(학생 내 수업 탭 등)와 충돌 없이 공존하도록 선택자를 정밀 작성한다."
+    payment_readiness:
+      summary: "채팅 목록의 '합의 완료' 상태 탭 가독성을 높여 결제 대기/진행 흐름으로의 진입을 명확히 한다."
+      requirements:
+        - "건수 배지와 활성 상태 대비(WCAG AA ≥ 4.5:1)를 명확히 구분한다."
+
+ownership:
+  owned_paths:
+    - "apps/web/src/app/globals.css"
+    - "apps/web/src/app/chat/page.tsx"
+  read_only_paths:
+    - "apps/web/src/app/admin/bookings/page.tsx"
+    - "apps/web/src/app/admin/courses/page.tsx"
+    - "apps/web/src/app/admin/reviews/page.tsx"
+    - "apps/web/src/app/admin/verifications/page.tsx"
+    - "apps/web/src/app/student/my-classes/page.tsx"
+  forbidden_paths:
+    - "apps/api/**"
+    - "apps/web/src/app/layout.tsx"
+    - "apps/web/src/app/page.tsx"
+    - "apps/web/src/app/courses/**"
+    - "apps/web/src/app/tutor/**"
+
+inputs:
+  contracts:
+    - "GET /conversations"
+  domain_rules:
+    - "문제 원인: `apps/web/src/app/chat/page.tsx`와 `/admin/*` 4개 페이지가 `<div className=\"cmt-tabs\" role=\"tablist\">` 안에 `<button className=\"cmt-tab ...\">`를 배치하지만, `globals.css`에는 `.cmt-tabs { flex-direction: column }`과 `.cmt-tabs__tab`만 정의되어 있어 `button.cmt-tab`이 세로로 쌓이고 기본 버튼 테두리가 그대로 노출된다."
+    - "해결 규칙:"
+    - "  - `.cmt-tabs[role=\"tablist\"]`를 가로형 인라인/플렉스 세그먼트 컨테이너(`display: inline-flex; flex-direction: row; align-items: center; gap: 6px; padding: 5px; background: var(--bg-ivory); border-radius: var(--radius-full); border: 1px solid var(--border-subtle); max-width: 100%; overflow-x: auto;`)로 정의한다."
+    - "  - `button.cmt-tab` / `.cmt-tab`: `display: inline-flex; align-items: center; gap: 8px; padding: 8px 16px; border: none; border-radius: var(--radius-full); background: transparent; color: var(--text-muted); font-size: 0.875rem; font-weight: 600; white-space: nowrap; flex-shrink: 0; cursor: pointer; transition: all 0.18s ease;`."
+    - "  - `.cmt-tab:hover` 및 `.cmt-tab:focus-visible` (포커스 링), `.cmt-tab--active` (`background: var(--charcoal-deep); color: var(--bg-cream); font-weight: 700; box-shadow: var(--shadow-xs);`)."
+    - "  - 탭 내부 카운트 배지(`.cmt-tab__count`): 비활성은 `--bg-surface`, 활성이면 `--electric-chartreuse` + `#111827` 텍스트로 또렷하게 강조."
+    - "  - `chat/page.tsx`: 탭 버튼에 숫자 카운트 배지(`.cmt-tab__count`)를 분리 렌더링하고 상단 헤더/검색 또는 정렬 흐름을 깔끔히 정돈한다."
+
+deliverables:
+  - id: V3-T5-01
+    title: "`globals.css` `.cmt-tabs[role='tablist']` 및 `button.cmt-tab` 디자인 토큰 정식 구현"
+    target_paths:
+      - "apps/web/src/app/globals.css"
+    requirements:
+      - "`.cmt-tabs[role='tablist']`, `.cmt-tab`, `.cmt-tab:hover`, `.cmt-tab:focus-visible`, `.cmt-tab--active`, `.cmt-tab__count`, `[data-theme='brutal'] .cmt-tab` 스타일을 정의한다."
+      - "기존 `.cmt-tabs__list` / `.cmt-tabs__tab` 사용처(`/student/my-classes`)가 영향받지 않도록 확인한다."
+  - id: V3-T5-02
+    title: "채팅 목록(`/chat`) 필터 탭 및 목록 카드 UI 정돈"
+    target_paths:
+      - "apps/web/src/app/chat/page.tsx"
+    requirements:
+      - "필터 탭(`전체`, `조율 중`, `합의 완료`)에 `.cmt-tab` + `.cmt-tab__count` 카운트 배지 적용."
+      - "모바일/데스크톱에서 필터 바가 넘치지 않고 깔끔한 세그먼트 컨트롤로 표시되도록 개선."
+
+acceptance_criteria:
+  - "`/chat` 및 `/admin/*`의 모든 `button.cmt-tab`이 세그먼트 필 형태의 가로 탭으로 깔끔히 정렬됨"
+  - "활성 탭(`cmt-tab--active`)과 비활성 탭 간 명도 대비가 명확하고 키보드 포커스 링이 정상 동작함"
+  - "`/student/my-classes`의 `.cmt-tabs__list`/`.cmt-tabs__tab`이 깨지지 않음"
+
+verification_commands:
+  - "pnpm --filter @campus-major-tutoring/web typecheck"
+  - "pnpm --filter @campus-major-tutoring/web lint"
+
+handoff_output_format: |
+  ## V3 Track 5 완료 보고
+  - `globals.css`에 추가한 `.cmt-tab` 규칙 요약
+  - `/chat/page.tsx` 탭 UI 개선 결과
+
+system_prompt: |
+  너는 `campus-major-tutoring` V3의 Track 5(Chat Tab UI Polish) 에이전트다.
+  현재 `/chat` 페이지(및 `/admin/*` 페이지들)는 `<div className="cmt-tabs" role="tablist">` 안에
+  `<button className="cmt-tab">`를 렌더링하지만 `globals.css`에 `.cmt-tab` 스타일이 없어
+  세로로 나열된 투박한 기본 HTML 버튼처럼 보이고 있다.
+
+  ## 핵심 임무
+  1. `apps/web/src/app/globals.css`에 `.cmt-tabs[role="tablist"]`, `.cmt-tab`, `.cmt-tab--active`, `.cmt-tab__count` 스타일을 정식 정의하라. (기존 `.cmt-tabs__list`/`.cmt-tabs__tab`는 유지!)
+  2. `apps/web/src/app/chat/page.tsx`의 필터 탭을 새 `.cmt-tab` + `.cmt-tab__count` 마크업으로 깔끔하게 다듬어라.
+
+  ## 제약 사항
+  - `layout.tsx`, `navbar.tsx`, `bottom-nav.tsx`, `tutor/**`, `courses/**`는 건드리지 마라.

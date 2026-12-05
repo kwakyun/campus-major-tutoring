@@ -65,6 +65,20 @@ export default function ChatListPage() {
     return () => clearInterval(interval);
   }, [user, loadConversations]);
 
+  const counts = useMemo(() => {
+    let active = 0;
+    let agreed = 0;
+    for (const room of rooms) {
+      if (room.status === "active") active += 1;
+      else if (room.status === "agreed") agreed += 1;
+    }
+    return {
+      all: rooms.length,
+      active,
+      agreed,
+    };
+  }, [rooms]);
+
   const filteredRooms = useMemo(() => {
     if (filter === "all") return rooms;
     return rooms.filter((r) => r.status === filter);
@@ -97,16 +111,18 @@ export default function ChatListPage() {
             과외 조율 채팅
           </h1>
         </div>
-        <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
+        <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
           <FreelancerNotice variant="badge" />
           <div
             style={{
               background: "var(--bg-ivory)",
+              border: "1px solid var(--border-subtle)",
               borderRadius: "var(--radius-full)",
               padding: "6px 14px",
               fontSize: "0.82rem",
               fontWeight: 700,
               color: "var(--charcoal-deep)",
+              whiteSpace: "nowrap",
             }}
           >
             전체 {rooms.length}건{totalUnread > 0 ? ` · 안 읽음 ${totalUnread}` : ""}
@@ -121,23 +137,31 @@ export default function ChatListPage() {
 
       {/* Filter Tabs */}
       {user && (
-        <div className="cmt-tabs" role="tablist" aria-label="협의방 상태 필터">
-          {[
-            { key: "all" as const, label: `전체 (${rooms.length})` },
-            { key: "active" as const, label: `조율 중 (${rooms.filter((r) => r.status === "active").length})` },
-            { key: "agreed" as const, label: `합의 완료 (${rooms.filter((r) => r.status === "agreed").length})` },
-          ].map((tab) => (
-            <button
-              key={tab.key}
-              type="button"
-              role="tab"
-              aria-selected={filter === tab.key}
-              onClick={() => setFilter(tab.key)}
-              className={`cmt-tab ${filter === tab.key ? "cmt-tab--active" : ""}`}
-            >
-              {tab.label}
-            </button>
-          ))}
+        <div className="cmt-chat-filter-bar">
+          <div className="cmt-tabs" role="tablist" aria-label="협의방 상태 필터">
+            {[
+              { key: "all" as const, label: "전체", count: counts.all },
+              { key: "active" as const, label: "조율 중", count: counts.active },
+              { key: "agreed" as const, label: "합의 완료", count: counts.agreed },
+            ].map((tab) => (
+              <button
+                key={tab.key}
+                type="button"
+                role="tab"
+                aria-selected={filter === tab.key}
+                onClick={() => setFilter(tab.key)}
+                className={`cmt-tab ${filter === tab.key ? "cmt-tab--active" : ""}`}
+              >
+                <span>{tab.label}</span>
+                <span className="cmt-tab__count">{tab.count}</span>
+              </button>
+            ))}
+          </div>
+          <span className="cmt-chat-filter-bar__meta">
+            {filter === "all"
+              ? `총 ${rooms.length}개의 1:1 협의`
+              : `${filteredRooms.length}개 표시 중`}
+          </span>
         </div>
       )}
 

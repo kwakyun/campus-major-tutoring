@@ -1,27 +1,26 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import Link from "next/link";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   getMyAvailability,
   setMyAvailability,
-  fetchWhoAmI,
+  listMyBookings,
+  type BookingRecord,
   type TimeWindow,
   ApiError,
 } from "../../../lib/api-client";
-import { Button, Card, CardBody } from "@campus-major-tutoring/ui";
+import { Button, Card, StatusBadge } from "@campus-major-tutoring/ui";
 import { RoleGuard } from "../../../components/role-guard";
+import {
+  AvailabilityCalendar,
+  WEEKDAYS,
+  blocksToTimeWindows,
+  formatDurationLabel,
+  formatMinutesToHHmm,
+  getWindowsSignature,
+  parseTimeWindowsToBlocks,
+} from "../../../components/availability-calendar";
 import { TutorSubnav } from "../_components/tutor-subnav";
-
-const DAYS = [
-  { val: 1, label: "월요일" },
-  { val: 2, label: "화요일" },
-  { val: 3, label: "수요일" },
-  { val: 4, label: "목요일" },
-  { val: 5, label: "금요일" },
-  { val: 6, label: "토요일" },
-  { val: 0, label: "일요일" },
-];
 
 export default function TutorAvailabilityPage() {
   return (
@@ -32,10 +31,9 @@ export default function TutorAvailabilityPage() {
 }
 
 function TutorAvailabilityContent() {
-  const [windows, setWindows] = useState<TimeWindow[]>([
-    { start: "14:00", end: "16:00", dayOfWeek: 1 },
-    { start: "18:00", end: "21:00", dayOfWeek: 3 },
-  ]);
+  const [windows, setWindows] = useState<TimeWindow[]>([]);
+  const [savedWindows, setSavedWindows] = useState<TimeWindow[]>([]);
+  const [bookings, setBookings] = useState<BookingRecord[]>([]);
 
   const [isLoading, setIsLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
@@ -43,167 +41,328 @@ function TutorAvailabilityContent() {
   const [successText, setSuccessText] = useState<string | null>(null);
 
   useEffect(() => {
+    let active = true;
+
     async function load() {
       setIsLoading(true);
       setErrorText(null);
       try {
-        const user = await fetchWhoAmI();
-        if (!user || !user.roles.includes("tutor")) {
-          // not tutor
-        }
-        const data = await getMyAvailability();
-        if (data.windows && data.windows.length > 0) {
-          setWindows(data.windows);
-        }
-      } catch (err) {
-        if (err instanceof ApiError && err.status === 403) {
-          setErrorText("교육자(tutor) 권한 세션이 필요합니다. 상단에서 세션을 tutor로 설정해주세요.");
+        const [availRes, bookingsRes] = await Promise.allSettled([
+          getMyAvailability(),
+          listMyBookings(),
+        ]);
+
+        if (!active) return;
+
+        if (availRes.status === "fulfilled") {
+          const loadedWindows = availRes.value.windows ?? [];
+          setWindows(loadedWindows);
+          setSavedWindows(loadedWindows);
         } else {
-          setErrorText(err instanceof Error ? err.message : "가능 시간 조회에 실패했습니다.");
+          const err = availRes.reason;
+          if (err instanceof ApiError && err.status === 403) {
+            setErrorText(
+              "교육자(tutor) 권한 세션이 필요합니다. 상단에서 세션을 tutor로 전환해주세요.",
+            );
+          } else {
+            setErrorText(
+              err instanceof Error ? err.message : "가능 시간 조회에 실패했습니다.",
+            );
+          }
+        }
+
+        if (bookingsRes.status === "fulfilled" && Array.isArray(bookingsRes.value)) {
+          setBookings(bookingsRes.value);
+        } else {
+          setBookings([]);
         }
       } finally {
-        setIsLoading(false);
+        if (active) setIsLoading(false);
       }
     }
+
     void load();
+    return () => {
+      active = false;
+    };
   }, []);
 
-  function handleAddSlot() {
-    setWindows([...windows, { start: "14:00", end: "16:00", dayOfWeek: 1 }]);
+  const blocks = useMemo(() => parseTimeWindowsToBlocks(windows), [windows]);
+  const isDirty = useMemo(
+    () => getWindowsSignature(windows) !== getWindowsSignature(savedWindows),
+    [windows, savedWindows],
+  );
+
+  const totalWeeklyMinutes = useMemo(
+    () => blocks.reduce((sum, b) => sum + (b.endMinute - b.startMinute), 0),
+    [blocks],
+  );
+
+  const activeBookingsCount = useMemo(
+    () =>
+      bookings.filter(
+        (b) => b.status === "confirmed" || b.status === "pending_payment",
+      ).length,
+    [bookings],
+  );
+
+  const handleCalendarChange = useCallback((nextWindows: TimeWindow[]) => {
+    setWindows(nextWindows);
+    setSuccessText(null);
+    setErrorText(null);
+  }, []);
+
+  function handleResetChanges() {
+    setWindows(savedWindows);
+    setSuccessText(null);
+    setErrorText(null);
   }
 
-  function handleSlotChange(index: number, field: keyof TimeWindow, val: string | number) {
-    const next = [...windows];
-    next[index] = { ...next[index], [field]: val };
-    setWindows(next);
+  function handleRemoveChip(blockId: string) {
+    const remaining = blocks.filter((b) => b.id !== blockId);
+    handleCalendarChange(blocksToTimeWindows(remaining));
   }
 
-  function handleRemoveSlot(index: number) {
-    setWindows(windows.filter((_, i) => i !== index));
-  }
-
-  async function handleSave(e: React.FormEvent) {
-    e.preventDefault();
+  async function handleSave() {
     setIsSaving(true);
     setErrorText(null);
     setSuccessText(null);
 
     try {
-      const res = await setMyAvailability(windows);
-      setWindows(res.windows);
-      setSuccessText("수업 가능 시간이 성공적으로 저장되었습니다.");
+      const normalizedPayload = blocksToTimeWindows(blocks);
+      const res = await setMyAvailability(normalizedPayload);
+      const saved = res.windows ?? normalizedPayload;
+      setWindows(saved);
+      setSavedWindows(saved);
+      setSuccessText("수업 가능 시간이 저장되었습니다.");
     } catch (err) {
-      setErrorText(err instanceof Error ? err.message : "가능 시간 저장 중 오류가 발생했습니다.");
+      setErrorText(
+        err instanceof Error ? err.message : "가능 시간 저장 중 오류가 발생했습니다.",
+      );
     } finally {
       setIsSaving(false);
     }
   }
 
   return (
-    <div style={{ maxWidth: "680px", margin: "0 auto", display: "flex", flexDirection: "column", gap: "24px" }}>
+    <div
+      style={{
+        maxWidth: "1120px",
+        margin: "0 auto",
+        display: "flex",
+        flexDirection: "column",
+        gap: "20px",
+      }}
+    >
       <TutorSubnav />
-      <div className="cmt-section-header">
-        <h1 className="cmt-section-title">수업 가능 시간 관리</h1>
-        <p className="cmt-section-subtitle">
-          주간 반복 가능한 수업 시간대를 등록해두면 추천 및 탐색 시 시간 일치 후보로 우선 매칭됩니다.
-        </p>
+
+      <div
+        className="cmt-section-header"
+        style={{
+          display: "flex",
+          flexWrap: "wrap",
+          alignItems: "flex-end",
+          justifyContent: "space-between",
+          gap: "16px",
+        }}
+      >
+        <div>
+          <span
+            style={{
+              fontSize: "0.78rem",
+              fontWeight: 800,
+              color: "var(--primary-olive)",
+              letterSpacing: "0.04em",
+            }}
+          >
+            WEEKLY AVAILABILITY
+          </span>
+          <h1 className="cmt-section-title" style={{ marginTop: "4px" }}>
+            수업 가능 시간 관리
+          </h1>
+          <p className="cmt-section-subtitle" style={{ marginBottom: 0 }}>
+            캘린더 위에서 드래그하거나 클릭해 주간 가능 시간대를 설정하세요. 확정된 예약 일정도 함께 표시됩니다.
+          </p>
+        </div>
+
+        <div style={{ display: "flex", alignItems: "center", gap: "10px", flexWrap: "wrap" }}>
+          {isDirty ? (
+            <StatusBadge label="저장되지 않은 변경사항" tone="warning" dot />
+          ) : (
+            <StatusBadge label="저장됨" tone="positive" dot />
+          )}
+          {isDirty && (
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              disabled={isSaving}
+              onClick={handleResetChanges}
+            >
+              변경 취소
+            </Button>
+          )}
+          <Button
+            type="button"
+            variant="primary"
+            isLoading={isSaving}
+            disabled={isLoading}
+            onClick={handleSave}
+          >
+            가능 시간 저장하기
+          </Button>
+        </div>
       </div>
 
-      <Card padding="lg">
-        <form onSubmit={handleSave}>
-          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "16px" }}>
-            <h3 style={{ fontSize: "1rem", fontWeight: 700 }}>가능 시간대 목록</h3>
-            <Button size="sm" variant="outline" type="button" onClick={handleAddSlot}>
-              + 시간대 추가
-            </Button>
-          </div>
-
-          {isLoading ? (
-            <p style={{ color: "var(--text-muted)", padding: "20px 0" }}>시간대 정보를 불러오는 중...</p>
-          ) : (
-            <div style={{ display: "flex", flexDirection: "column", gap: "12px", marginBottom: "24px" }}>
-              {windows.map((w, idx) => (
-                <div
-                  key={idx}
-                  style={{
-                    display: "flex",
-                    gap: "10px",
-                    alignItems: "center",
-                    background: "var(--bg-subtle)",
-                    padding: "12px",
-                    borderRadius: "var(--radius-md)",
-                    flexWrap: "wrap",
-                  }}
-                >
-                  <div style={{ minWidth: "110px" }}>
-                    <select
-                      value={w.dayOfWeek ?? 1}
-                      onChange={(e) => handleSlotChange(idx, "dayOfWeek", Number(e.target.value))}
-                      className="cmt-form-field__select"
-                      style={{ fontSize: "0.88rem", padding: "8px 10px" }}
-                    >
-                      {DAYS.map((d) => (
-                        <option key={d.val} value={d.val}>
-                          {d.label}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-
-                  <div style={{ display: "flex", alignItems: "center", gap: "6px" }}>
-                    <input
-                      type="time"
-                      value={w.start}
-                      onChange={(e) => handleSlotChange(idx, "start", e.target.value)}
-                      className="cmt-form-field__input"
-                      style={{ width: "110px", padding: "8px" }}
-                    />
-                    <span>~</span>
-                    <input
-                      type="time"
-                      value={w.end}
-                      onChange={(e) => handleSlotChange(idx, "end", e.target.value)}
-                      className="cmt-form-field__input"
-                      style={{ width: "110px", padding: "8px" }}
-                    />
-                  </div>
-
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    type="button"
-                    style={{ marginLeft: "auto" }}
-                    onClick={() => handleRemoveSlot(idx)}
-                  >
-                    삭제
-                  </Button>
+      {/* Slot Summary Bar */}
+      <Card padding="md">
+        <div
+          style={{
+            display: "flex",
+            flexDirection: "column",
+            gap: "12px",
+          }}
+        >
+          <div
+            style={{
+              display: "flex",
+              flexWrap: "wrap",
+              alignItems: "center",
+              justifyContent: "space-between",
+              gap: "12px",
+            }}
+          >
+            <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: "16px" }}>
+              <div>
+                <span style={{ fontSize: "0.76rem", color: "var(--text-muted)", fontWeight: 700 }}>
+                  주간 가능 총 시간
+                </span>
+                <div style={{ fontSize: "1.15rem", fontWeight: 800, color: "var(--charcoal-deep)" }}>
+                  {isLoading ? "-" : totalWeeklyMinutes > 0 ? formatDurationLabel(totalWeeklyMinutes) : "0분"}
                 </div>
-              ))}
+              </div>
+              <div
+                style={{
+                  width: "1px",
+                  height: "28px",
+                  background: "var(--border-subtle)",
+                }}
+              />
+              <div>
+                <span style={{ fontSize: "0.76rem", color: "var(--text-muted)", fontWeight: 700 }}>
+                  등록 블록
+                </span>
+                <div style={{ fontSize: "1.15rem", fontWeight: 800, color: "var(--charcoal-deep)" }}>
+                  {isLoading ? "-" : `${blocks.length}개`}
+                </div>
+              </div>
+              <div
+                style={{
+                  width: "1px",
+                  height: "28px",
+                  background: "var(--border-subtle)",
+                }}
+              />
+              <div>
+                <span style={{ fontSize: "0.76rem", color: "var(--text-muted)", fontWeight: 700 }}>
+                  확정 · 대기 예약
+                </span>
+                <div style={{ fontSize: "1.15rem", fontWeight: 800, color: "var(--primary-olive)" }}>
+                  {isLoading ? "-" : `${activeBookingsCount}건`}
+                </div>
+              </div>
             </div>
-          )}
 
-          {errorText && (
-            <div className="cmt-notice cmt-notice--critical" role="alert" style={{ marginBottom: "16px" }}>
-              {errorText}
-            </div>
-          )}
-
-          {successText && (
-            <div className="cmt-notice cmt-notice--info" role="status" style={{ marginBottom: "16px" }}>
-              {successText}
-            </div>
-          )}
-
-          <div style={{ display: "flex", justifyContent: "flex-end" }}>
-            <Button type="submit" variant="primary" isLoading={isSaving}>
-              가능 시간 저장 완료
-            </Button>
+            <span style={{ fontSize: "0.78rem", color: "var(--text-muted)" }}>
+              같은 요일의 겹치거나 맞닿은 시간대는 자동으로 하나로 병합됩니다.
+            </span>
           </div>
-        </form>
+
+          {!isLoading && (
+            <div style={{ display: "flex", flexWrap: "wrap", gap: "6px" }}>
+              {blocks.length === 0 ? (
+                <span style={{ fontSize: "0.82rem", color: "var(--text-muted)" }}>
+                  등록된 가능 시간이 없습니다. 캘린더를 드래그하거나 상단 프리셋을 눌러 추가해보세요.
+                </span>
+              ) : (
+                blocks.map((block) => {
+                  const dayShort =
+                    WEEKDAYS.find((d) => d.dayOfWeek === block.dayOfWeek)?.short ?? "";
+                  return (
+                    <span
+                      key={block.id}
+                      style={{
+                        display: "inline-flex",
+                        alignItems: "center",
+                        gap: "6px",
+                        padding: "4px 10px",
+                        borderRadius: "var(--radius-full)",
+                        background: "var(--bg-ivory)",
+                        border: "1px solid var(--border-subtle)",
+                        fontSize: "0.78rem",
+                        fontWeight: 700,
+                        color: "var(--charcoal-deep)",
+                      }}
+                    >
+                      <span>
+                        {dayShort} {formatMinutesToHHmm(block.startMinute)}~
+                        {formatMinutesToHHmm(block.endMinute)}
+                      </span>
+                      <button
+                        type="button"
+                        aria-label={`${dayShort} ${formatMinutesToHHmm(block.startMinute)}~${formatMinutesToHHmm(block.endMinute)} 삭제`}
+                        onClick={() => handleRemoveChip(block.id)}
+                        style={{
+                          border: "none",
+                          background: "transparent",
+                          color: "var(--text-muted)",
+                          fontWeight: 800,
+                          cursor: "pointer",
+                          padding: 0,
+                          lineHeight: 1,
+                        }}
+                      >
+                        ×
+                      </button>
+                    </span>
+                  );
+                })
+              )}
+            </div>
+          )}
+        </div>
+      </Card>
+
+      {errorText && (
+        <div className="cmt-notice cmt-notice--critical" role="alert">
+          {errorText}
+        </div>
+      )}
+
+      {successText && (
+        <div className="cmt-notice cmt-notice--info" role="status">
+          {successText}
+        </div>
+      )}
+
+      {/* Calendar Grid */}
+      <Card padding="md">
+        {isLoading ? (
+          <div style={{ padding: "48px 16px", textAlign: "center", color: "var(--text-muted)" }}>
+            가능 시간 및 예약 일정을 불러오는 중입니다...
+          </div>
+        ) : (
+          <AvailabilityCalendar
+            windows={windows}
+            bookings={bookings}
+            onChange={handleCalendarChange}
+            disabled={isSaving}
+          />
+        )}
       </Card>
 
       <div className="cmt-notice cmt-notice--info">
-        <strong>💡 예약 겹침 방지 안내:</strong> 예약이 확정(confirmed)된 시간대는 다른 학습자가 중복 신청할 수 없도록 자동 차단됩니다.
+        <strong>예약 겹침 방지 안내:</strong> 예약이 확정(confirmed)된 시간대는 다른 학습자가 중복 신청할 수 없도록 자동 차단됩니다.
       </div>
     </div>
   );

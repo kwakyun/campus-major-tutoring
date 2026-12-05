@@ -19,6 +19,10 @@ interface HomeClassCard {
   id: string;
   category: string;
   categoryLabel: string;
+  subjectName: string;
+  customTopic: string | null;
+  capacity: number;
+  classFormat: "one_on_one" | "group";
   title: string;
   tutorId: string;
   pricePerHour: number;
@@ -41,10 +45,22 @@ export default function HomePage() {
         const [courses, subjects, zones] = await Promise.all([listCourses({}), listSubjects(), listLifeZones()]);
         const cards = courses.items.map((c) => {
           const subject = subjects.find((s) => s.id === c.subjectId);
+          const resolvedCategory = c.category || subject?.category || "etc";
+          const categoryLabel =
+            subject?.categoryLabel ??
+            SUBJECT_CATEGORIES.find((cat) => cat.id === resolvedCategory)?.label ??
+            "기타";
+          const effectiveCapacity = typeof c.capacity === "number" && c.capacity > 0 ? c.capacity : 1;
+          const classFormat: "one_on_one" | "group" =
+            c.classFormat === "group" || effectiveCapacity > 1 ? "group" : "one_on_one";
           return {
             id: c.id,
-            category: subject?.category ?? "etc",
-            categoryLabel: subject?.name ?? "기타",
+            category: resolvedCategory,
+            categoryLabel,
+            subjectName: subject?.name ?? "전공 튜터링",
+            customTopic: c.customTopic?.trim() || null,
+            capacity: effectiveCapacity,
+            classFormat,
             title: c.learningGoal,
             tutorId: c.tutorId,
             pricePerHour: c.askingPrice,
@@ -284,20 +300,43 @@ export default function HomePage() {
                 className="cmt-card cmt-card--interactive"
                 style={{ padding: "20px", display: "flex", flexDirection: "column", gap: "14px", height: "100%" }}
               >
-                <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
-                  <span
-                    style={{
-                      fontSize: "0.74rem",
-                      fontWeight: 700,
-                      padding: "3px 10px",
-                      borderRadius: "var(--radius-full)",
-                      background: "var(--soft-lime)",
-                      color: "var(--charcoal-deep)",
-                    }}
-                  >
-                    {item.categoryLabel}
-                  </span>
-                  <div style={{ textAlign: "right" }}>
+                <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: "8px" }}>
+                  <div style={{ display: "flex", alignItems: "center", gap: "6px", flexWrap: "wrap" }}>
+                    <span
+                      style={{
+                        fontSize: "0.74rem",
+                        fontWeight: 700,
+                        padding: "3px 10px",
+                        borderRadius: "var(--radius-full)",
+                        background: "var(--soft-lime)",
+                        color: "var(--charcoal-deep)",
+                      }}
+                    >
+                      {item.customTopic ?? item.subjectName}
+                    </span>
+                    <span
+                      style={{
+                        fontSize: "0.72rem",
+                        fontWeight: 700,
+                        padding: "3px 9px",
+                        borderRadius: "var(--radius-full)",
+                        background:
+                          item.classFormat === "group" || item.capacity > 1
+                            ? "var(--charcoal-deep)"
+                            : "var(--bg-ivory)",
+                        color:
+                          item.classFormat === "group" || item.capacity > 1
+                            ? "var(--electric-chartreuse)"
+                            : "var(--charcoal-muted)",
+                        border: "1px solid var(--border-subtle)",
+                      }}
+                    >
+                      {item.classFormat === "group" || item.capacity > 1
+                        ? `1:N 그룹 (최대 ${item.capacity}명)`
+                        : "1:1 개인 과외"}
+                    </span>
+                  </div>
+                  <div style={{ textAlign: "right", flexShrink: 0 }}>
                     <span style={{ fontSize: "1.05rem", fontWeight: 800, color: "var(--charcoal-deep)" }}>
                       {item.pricePerHour.toLocaleString()}원
                     </span>
@@ -308,6 +347,18 @@ export default function HomePage() {
                 </div>
 
                 <div>
+                  {item.customTopic && (
+                    <div
+                      style={{
+                        fontSize: "0.76rem",
+                        fontWeight: 600,
+                        color: "var(--primary-olive)",
+                        marginBottom: "4px",
+                      }}
+                    >
+                      {item.categoryLabel} · {item.customTopic}
+                    </div>
+                  )}
                   <h3
                     style={{
                       fontSize: "1.05rem",

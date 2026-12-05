@@ -1,0 +1,124 @@
+schema_version: "1.0"
+id: wave0-contract-ddl-and-types
+name: "V3 Wave 0: OpenAPI Contracts, DDL 0006 & Shared Types Foundation Agent"
+role: "Contract Freeze, Database Schema Prep & Client Type Architect"
+wave: 0
+execution_mode: "sequential"
+depends_on: []
+blocks:
+  - track-1-tutor-tier-fee-discount
+  - track-2-group-class-1-to-n
+  - track-3-course-creation-ai-subscription-pdf
+  - track-4-notion-availability-calendar
+  - track-5-chat-tab-ui-polish
+
+scope:
+  goal: >
+    Wave 1의 5개 병렬 트랙이 타입 에러 및 계약 불일치 없이 동시 개발에 착수할 수 있도록
+    OpenAPI 3.0.3 계약(`openapi.yaml`) 확장 및 `api-operations.ts` 생성,
+    PostgreSQL 영속화 DDL(`db/migrations/0006_v3_business_model.sql`) 작성,
+    대분류별 대표 과목 매핑(`reference-data.repository.ts`),
+    그리고 프론트 공유 타입(`api-client.ts`) 동결을 선행 완수한다.
+  non_goals:
+    - "각 도메인 모듈의 서비스/컨트롤러/UI 구현 (Wave 1 Track 1~5 담당)"
+    - "`AppModule` 모듈 등록 (Wave 2 담당)"
+  business_logic_standards:
+    persistence_readiness:
+      summary: "V3 비즈니스 모델 테이블과 제약조건을 `0006_v3_business_model.sql`에 상용 규격으로 정의한다."
+      requirements:
+        - "`courses` 테이블 확장: `category TEXT`, `custom_topic TEXT`, `class_format TEXT CHECK (class_format IN ('one_on_one', 'group'))`."
+        - "`tutor_tier_history` 테이블: `user_id`, `tier ('standard'|'bronze'|'silver'|'gold')`, `discount_bps`, `effective_fee_bps`, `completed_count`, `avg_rating`, `evaluated_at`."
+        - "`tutor_subscriptions` 테이블: `user_id`, `plan_code ('free'|'pro_monthly')`, `status ('active'|'canceled'|'expired')`, `monthly_price_krw`, `current_period_start`, `current_period_end`, `receipt_no`."
+        - "`course_textbook_exports` 테이블: `course_id`, `tutor_id`, `status ('queued'|'ready'|'failed')`, `storage_key`, `created_at` (추후 PDF 교재 생성 준비)."
+    payment_readiness:
+      summary: "월구독 결제 및 등급 감면 정산 필드를 계약과 DDL에 반영한다."
+      requirements:
+        - "결제 의무(`payment_obligations` / `TutorSettlementSummary`)에 `baseFeeBps`, `discountBps`, `tutorTier` 메타를 확장 가능하게 반영한다."
+
+ownership:
+  owned_paths:
+    - "packages/contracts/openapi.yaml"
+    - "apps/web/src/lib/generated/api-operations.ts"
+    - "db/migrations/0006_v3_business_model.sql"
+    - "apps/web/src/lib/api-client.ts"
+    - "apps/api/src/modules/reference/reference-data.repository.ts"
+  read_only_paths:
+    - "scripts/check-contract.mjs"
+    - "scripts/contract-lib.mjs"
+    - "scripts/generate-contracts-client.mjs"
+    - "db/migrations/0005_production_business_readiness.sql"
+  forbidden_paths:
+    - "apps/web/src/app/**"
+    - "apps/web/src/components/**"
+    - "apps/api/src/modules/billing/**"
+    - "apps/api/src/modules/booking/**"
+    - "apps/api/src/modules/course/**"
+    - "apps/api/src/modules/curriculum-ai/**"
+    - "apps/api/src/modules/subscription/**"
+
+inputs:
+  contracts:
+    - "packages/contracts/openapi.yaml"
+    - "scripts/contract-lib.mjs"
+  domain_rules:
+    - "`scripts/check-contract.mjs`가 active operation과 NestJS 컨트롤러 라우트의 1:1 일치를 검사한다. 추후 구현 예정인 `POST /tutor/courses/{id}/textbook-pdf`는 반드시 `x-status: planned`로 표시한다."
+    - "7대 대분류(`it`, `eng`, `biz`, `hum`, `design`, `lang`, `career`)별로 대표 `defaultSubjectId` 매핑 헬퍼(`getDefaultSubjectIdForCategory(category)`)를 `ReferenceDataRepository`에 추가해 튜터가 대분류 + `customTopic`만 입력해도 유효한 `subjectId`가 자동 연결되도록 한다."
+
+deliverables:
+  - id: V3-W0-01
+    title: "OpenAPI V3 계약 추가 및 `api-operations.ts` 재생성"
+    target_paths:
+      - "packages/contracts/openapi.yaml"
+      - "apps/web/src/lib/generated/api-operations.ts"
+    requirements:
+      - "Active operation 추가: `GET /tutor/tier`, `GET /tutor/subscription`, `POST /tutor/subscription/subscribe`, `POST /tutor/subscription/cancel`."
+      - "Planned operation 추가 (`x-status: planned`): `POST /tutor/courses/{id}/textbook-pdf` (추후 PDF 교재 생성 확장 계약)."
+      - "`Course`, `CreateCourseInput`, `UpdateCourseInput` 스키마에 `category`, `customTopic`, `capacity`, `classFormat` 추가 (`subjectId`는 `category` 전달 시 선택 입력 허용)."
+      - "`POST /tutor/courses/curriculum/draft` 요청 스키마에 `sourceMaterial`, `category` 추가."
+      - "`TutorSettlementSummary` 스키마에 `tier`, `baseFeeBps`, `discountBps`, `effectiveFeeBps` 추가."
+      - "`pnpm contracts:generate` 실행해 `api-operations.ts` 최신화."
+  - id: V3-W0-02
+    title: "PostgreSQL V3 DDL 마이그레이션 0006 및 대분류 대표 과목 매핑"
+    target_paths:
+      - "db/migrations/0006_v3_business_model.sql"
+      - "apps/api/src/modules/reference/reference-data.repository.ts"
+    requirements:
+      - "`0006_v3_business_model.sql`에 V3 테이블/컬럼/제약조건 작성."
+      - "`ReferenceDataRepository`에 `findCategoryDefaultSubject(category)` 및 `isValidCategory(category)` 추가."
+  - id: V3-W0-03
+    title: "프론트엔드 공유 타입 및 등급 정책 상수 동결 (`api-client.ts`)"
+    target_paths:
+      - "apps/web/src/lib/api-client.ts"
+    requirements:
+      - "`TutorTier = 'standard' | 'bronze' | 'silver' | 'gold'` 및 `TUTOR_TIER_POLICY` (브론즈 -2%, 실버 누적 -5%, 골드 누적 -10% -> 최종 5% 수수료) 상수 export."
+      - "`CourseRecord`, `CreateCourseInput`, `UpdateCourseInput`에 `category`, `customTopic`, `classFormat` 추가 (`subjectId?: string`)."
+      - "`GenerateCurriculumDraftInput`에 `sourceMaterial?: string`, `category?: string` 추가."
+
+acceptance_criteria:
+  - "`pnpm contracts:generate` 정상 실행 및 `api-operations.ts`에 `GET /tutor/tier`, `GET /tutor/subscription`, `POST /tutor/subscription/subscribe`, `POST /tutor/subscription/cancel` 포함"
+  - "`0006_v3_business_model.sql`이 PostgreSQL 15+ 표준 DDL 및 제약조건을 충족함"
+  - "`api-client.ts` 기존 export 호환성 100% 유지"
+
+verification_commands:
+  - "pnpm contracts:generate"
+  - "pnpm --filter @campus-major-tutoring/api exec tsc --noEmit"
+  - "pnpm --filter @campus-major-tutoring/web typecheck"
+
+handoff_output_format: |
+  ## V3 Wave 0 완료 보고
+  - OpenAPI 추가/수정 엔드포인트 및 스키마 목록
+  - `0006_v3_business_model.sql` 테이블 요약
+  - Wave 1 트랙이 import할 신규 타입/상수 시그니처
+
+system_prompt: |
+  너는 `campus-major-tutoring` V3의 Wave 0 Foundation 에이전트다.
+  Wave 1의 5개 병렬 트랙이 동시에 일하려면 먼저 OpenAPI 계약, DDL 0006, 대분류 대표 과목 헬퍼, 프론트 공용 타입을 동결해야 한다.
+
+  ## 핵심 임무
+  1. `packages/contracts/openapi.yaml`에 `GET /tutor/tier`, `GET /tutor/subscription`, `POST /tutor/subscription/subscribe`, `POST /tutor/subscription/cancel` (active) 및 `POST /tutor/courses/{id}/textbook-pdf` (`x-status: planned`)를 추가하고 Course/CurriculumDraft/Settlement 스키마를 확장한 뒤 `pnpm contracts:generate`를 실행하라.
+  2. `db/migrations/0006_v3_business_model.sql`에 등급 이력, 월구독, 1:N/직접입력 수업 컬럼, PDF 교재 내보내기 테이블 DDL을 작성하라.
+  3. `apps/api/src/modules/reference/reference-data.repository.ts`에 7대 대분류 유효성/대표 과목 조회 메서드를 추가하라.
+  4. `apps/web/src/lib/api-client.ts`에 `TutorTier`, `TUTOR_TIER_POLICY`, `category`, `customTopic`, `classFormat`, `sourceMaterial` 타입을 반영하라.
+
+  ## 제약 사항
+  - Wave 1 트랙 소유의 도메인 모듈(`billing`, `booking`, `course`, `curriculum-ai`, `subscription`) 및 페이지(`apps/web/src/app/**`)는 수정하지 마라.

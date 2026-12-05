@@ -1,10 +1,12 @@
 import { Injectable, Optional } from "@nestjs/common";
 import { DomainError } from "../../common/errors";
 import { SessionUser } from "../auth/session-user";
+import { BillingService } from "../billing/billing.service";
 import { CourseService } from "../course/course.service";
 import { ReviewsService } from "../reviews/reviews.service";
 import { VerificationsService } from "../verifications/verifications.service";
 import { TutorProfileRecord, TutorProfileRepository } from "./tutor-profile.repository";
+import { evaluateTutorTier, type TutorTierSummary } from "./tutor-tier.policy";
 
 const MAX_BATCH_IDS = 50;
 
@@ -29,7 +31,20 @@ export class TutorProfileService {
     private readonly verifications: VerificationsService,
     private readonly courses: CourseService,
     @Optional() private readonly reviews?: ReviewsService,
+    @Optional() private readonly billing?: BillingService,
   ) {}
+
+  getMyTier(tutorId: string): TutorTierSummary {
+    if (this.billing) {
+      return this.billing.getTutorTierSummary(tutorId);
+    }
+    const reviewStats = this.reviews?.getTutorReviewStats(tutorId);
+    return evaluateTutorTier({
+      tutorId,
+      completedCount: 0,
+      averageRating: reviewStats?.averageRating ?? null,
+    });
+  }
 
   upsert(user: SessionUser, body: UpsertTutorProfileInput): TutorProfileRecord {
     if (!user.roles.includes("tutor")) {

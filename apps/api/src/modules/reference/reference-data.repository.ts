@@ -91,6 +91,18 @@ export class ReferenceDataRepository {
     return this.subjects.some((s) => s.id === id);
   }
 
+  findSubjectById(id: string): Subject | undefined {
+    return this.subjects.find((s) => s.id === id);
+  }
+
+  isValidCategory(category: string): boolean {
+    return this.subjects.some((s) => s.category === category);
+  }
+
+  findCategoryDefaultSubject(category: string): Subject | undefined {
+    return this.subjects.find((s) => s.category === category);
+  }
+
   lifeZoneExists(id: string): boolean {
     return this.lifeZones.some((z) => z.id === id);
   }

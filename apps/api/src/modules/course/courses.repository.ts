@@ -3,6 +3,7 @@ import { DomainError } from "../../common/errors";
 import { ResettableForTest } from "../../common/resettable";
 import {
   COURSE_STATUS_TRANSITIONS,
+  ClassFormat,
   CourseRecord,
   CourseStatus,
   CurriculumSource,
@@ -11,7 +12,10 @@ import {
 } from "./course.types";
 
 export interface CreateCourseInput {
-  subjectId: string;
+  subjectId?: string;
+  category?: string | null;
+  customTopic?: string | null;
+  classFormat?: ClassFormat;
   lifeZoneId: string;
   targetAudience?: string | null;
   prerequisiteLevel?: string | null;
@@ -75,6 +79,7 @@ const SEED_SUBJECT_ACCOUNTING = "00000000-0000-0000-0000-000000000211";
 const SEED_SUBJECT_WRITING = "00000000-0000-0000-0000-000000000215";
 const SEED_SUBJECT_DESIGN = "00000000-0000-0000-0000-000000000216";
 const SEED_SUBJECT_CAREER = "00000000-0000-0000-0000-000000000220";
+const SEED_SUBJECT_FULLSTACK = "00000000-0000-0000-0000-000000000205";
 const SEED_LIFE_ZONE_MAIN = "00000000-0000-0000-0000-000000000101"; // 부산대학교 정문~부산대역 생활권
 const SEED_POLICY_VERSION = "00000000-0000-0000-0000-000000000301"; // db/seeds/dev.sql과 동일
 
@@ -89,6 +94,9 @@ const SEED_COURSES: SeedCourseInput[] = [
     id: "course-seed-0-python",
     tutorId: SEED_TUTOR_CS,
     subjectId: SEED_SUBJECT_PYTHON,
+    category: "it",
+    customTopic: "파이썬 · 판다스 데이터 조작",
+    classFormat: "one_on_one",
     lifeZoneId: SEED_LIFE_ZONE_MAIN,
     targetAudience: "비전공 대학생 및 전공 기초 수강생 (경영·인문·자연계열)",
     prerequisiteLevel: "프로그래밍 경험 전혀 없음 (비전공자 환영)",
@@ -306,7 +314,51 @@ const SEED_COURSES: SeedCourseInput[] = [
     policyVersionId: SEED_POLICY_VERSION,
     status: "published",
   },
+  {
+    id: "course-seed-group-1",
+    tutorId: SEED_TUTOR_CS,
+    subjectId: SEED_SUBJECT_FULLSTACK,
+    category: "it",
+    customTopic: "React · Next.js 실전 팀 프로젝트",
+    classFormat: "group",
+    lifeZoneId: SEED_LIFE_ZONE_MAIN,
+    targetAudience: "프론트엔드 기초 문법을 익히고 소규모 그룹으로 실전 웹 프로젝트를 완성하고 싶은 대학생",
+    prerequisiteLevel: "HTML/CSS·JavaScript 기초 경험",
+    learningGoal: "[1:N 그룹] React · Next.js 실전 웹 서비스 클론 & 코드 리뷰 스터디",
+    unitBreakdown: [
+      { title: "1주차: Next.js App Router & 상태 설계", description: "실무형 폴더 구조, 서버/클라이언트 컴포넌트 분리" },
+      { title: "2주차: API 연동 & 팀 코드 리뷰", description: "비동기 데이터 페칭, 에러 핸들링 및 PR 기반 동료 리뷰" },
+      { title: "3주차: 배포 & 포트폴리오 회고", description: "Vercel 배포, 성능 점검 및 1:N 그룹 데모 발표" },
+    ],
+    totalMinutes: 120,
+    expectedOutcome: "최대 3인 소규모 그룹으로 실제 동작하는 Next.js 웹 앱 1종 완성 및 배포",
+    sampleDescription: "최대 3명의 수강생이 함께 참여하는 1:N 소규모 실습 그룹입니다. 동일한 커리큘럼과 시간대에 맞춰 각자 독립 예약 후 합류할 수 있습니다.",
+    capacity: 3,
+    askingPrice: 28000,
+    feeBps: 1500,
+    policyVersionId: SEED_POLICY_VERSION,
+    status: "published",
+    curriculumSource: "manual",
+  },
 ];
+
+const SEED_CATEGORY_BY_SUBJECT: Record<string, string> = {
+  [SEED_SUBJECT_PYTHON]: "it",
+  [SEED_SUBJECT_CS]: "it",
+  [SEED_SUBJECT_FULLSTACK]: "it",
+  [SEED_SUBJECT_ENG_MATH]: "eng",
+  [SEED_SUBJECT_ECONOMICS]: "biz",
+  [SEED_SUBJECT_ACCOUNTING]: "biz",
+  [SEED_SUBJECT_WRITING]: "hum",
+  [SEED_SUBJECT_DESIGN]: "design",
+  [SEED_SUBJECT_ENGLISH]: "lang",
+  [SEED_SUBJECT_CAREER]: "career",
+};
+
+function resolveClassFormat(capacity: number, requested?: ClassFormat): ClassFormat {
+  if (capacity > 1) return "group";
+  return requested === "group" ? "group" : "one_on_one";
+}
 
 @Injectable()
 export class CoursesRepository implements ResettableForTest {
@@ -326,10 +378,14 @@ export class CoursesRepository implements ResettableForTest {
     this.seq = 1000;
     const now = new Date().toISOString();
     for (const seed of SEED_COURSES) {
+      const capacity = seed.capacity ?? 1;
       const record: CourseRecord = {
         id: seed.id,
         tutorId: seed.tutorId,
-        subjectId: seed.subjectId,
+        subjectId: seed.subjectId ?? "",
+        category: seed.category ?? (seed.subjectId ? SEED_CATEGORY_BY_SUBJECT[seed.subjectId] ?? null : null),
+        customTopic: seed.customTopic ?? null,
+        classFormat: resolveClassFormat(capacity, seed.classFormat),
         lifeZoneId: seed.lifeZoneId,
         targetAudience: seed.targetAudience ?? null,
         prerequisiteLevel: seed.prerequisiteLevel ?? null,
@@ -338,7 +394,7 @@ export class CoursesRepository implements ResettableForTest {
         totalMinutes: seed.totalMinutes ?? null,
         expectedOutcome: seed.expectedOutcome ?? null,
         sampleDescription: seed.sampleDescription ?? null,
-        capacity: seed.capacity ?? null,
+        capacity,
         askingPrice: seed.askingPrice,
         feeBps: seed.feeBps ?? null,
         policyVersionId: seed.policyVersionId ?? null,
@@ -368,10 +424,14 @@ export class CoursesRepository implements ResettableForTest {
 
   create(tutorId: string, input: CreateCourseInput): CourseRecord {
     const now = new Date().toISOString();
+    const capacity = input.capacity ?? 1;
     const record: CourseRecord = {
       id: `course-${this.seq++}`,
       tutorId,
-      subjectId: input.subjectId,
+      subjectId: input.subjectId ?? "",
+      category: input.category ?? null,
+      customTopic: input.customTopic ?? null,
+      classFormat: resolveClassFormat(capacity, input.classFormat),
       lifeZoneId: input.lifeZoneId,
       targetAudience: input.targetAudience ?? null,
       prerequisiteLevel: input.prerequisiteLevel ?? null,
@@ -380,7 +440,7 @@ export class CoursesRepository implements ResettableForTest {
       totalMinutes: input.totalMinutes ?? null,
       expectedOutcome: input.expectedOutcome ?? null,
       sampleDescription: input.sampleDescription ?? null,
-      capacity: input.capacity ?? null,
+      capacity,
       askingPrice: input.askingPrice,
       feeBps: input.feeBps ?? null,
       policyVersionId: input.policyVersionId ?? null,
@@ -484,6 +544,8 @@ export class CoursesRepository implements ResettableForTest {
     }
 
     if (patch.subjectId !== undefined) record.subjectId = patch.subjectId;
+    if (patch.category !== undefined) record.category = patch.category;
+    if (patch.customTopic !== undefined) record.customTopic = patch.customTopic;
     if (patch.lifeZoneId !== undefined) record.lifeZoneId = patch.lifeZoneId;
     if (patch.targetAudience !== undefined) record.targetAudience = patch.targetAudience;
     if (patch.prerequisiteLevel !== undefined) record.prerequisiteLevel = patch.prerequisiteLevel;
@@ -492,7 +554,16 @@ export class CoursesRepository implements ResettableForTest {
     if (patch.totalMinutes !== undefined) record.totalMinutes = patch.totalMinutes;
     if (patch.expectedOutcome !== undefined) record.expectedOutcome = patch.expectedOutcome;
     if (patch.sampleDescription !== undefined) record.sampleDescription = patch.sampleDescription;
-    if (patch.capacity !== undefined) record.capacity = patch.capacity;
+    if (patch.capacity !== undefined) {
+      const nextCapacity = patch.capacity ?? 1;
+      record.capacity = nextCapacity;
+      record.classFormat = nextCapacity > 1 ? "group" : "one_on_one";
+    } else if (patch.classFormat !== undefined) {
+      record.classFormat = patch.classFormat;
+      if (patch.classFormat === "one_on_one") {
+        record.capacity = 1;
+      }
+    }
     if (patch.askingPrice !== undefined) record.askingPrice = patch.askingPrice;
     if (patch.feeBps !== undefined) record.feeBps = patch.feeBps;
     if (patch.policyVersionId !== undefined) record.policyVersionId = patch.policyVersionId;

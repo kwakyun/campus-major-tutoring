@@ -1,0 +1,123 @@
+schema_version: "1.0"
+id: track-1-tutor-tier-fee-discount
+name: "V3 Track 1: Tutor Tier Cumulative Fee Discount & Settlement UI Agent"
+role: "Tier Policy Engine, Fee Calculator, Billing Ledger & Tutor Earnings Lead"
+wave: 1
+execution_mode: "parallel"
+depends_on:
+  - wave0-contract-ddl-and-types
+blocks:
+  - wave2-integration-and-qa
+
+scope:
+  goal: >
+    튜터 등급에 따른 누적 수수료 감면 비즈니스 모델을 구현한다.
+    기본 수수료 15%(1500bps)에서 브론즈 2%(수수료 13%), 실버 3%(누적 5% 감면 -> 수수료 10%),
+    골드 5%(누적 10% 감면 -> 최종 수수료 5%)가 적용되도록 `FeeCalculator`, `TutorTierService`,
+    `BillingService`, `GET /tutor/tier`, `GET /tutor/settlements`, 그리고 튜터 정산/대시보드/프로필 화면을 완성한다.
+  non_goals:
+    - "`BookingService` 1:N 정원 로직 수정 (Track 2 담당 — 단, `BookingService`가 `createPaymentObligation` 호출 시 호환 유지)"
+    - "월구독(Pro) 결제 기능 (Track 3 담당)"
+  business_logic_standards:
+    persistence_readiness:
+      summary: "등급 산정 정책과 등급 이력을 순수 정책 모듈 + Repository Port 구조로 분리해 추후 `tutor_tier_history` 테이블과 연결한다."
+      requirements:
+        - "`apps/api/src/modules/identity/tutor-tier.policy.ts`에 `TUTOR_TIER_TABLE` (standard/bronze/silver/gold 기준 및 누적 감면 bps)을 순수 함수로 정의한다."
+        - "튜터 등급 오버라이드/평가 시드 지원(`TutorProfileRepository`에 선택적 평가 메트릭/테스트 오버라이드 훅 또는 완료 건수+평점 계산 연결)을 마련한다."
+    payment_readiness:
+      summary: "예약 생성 시점의 등급별 `effectiveFeeBps`를 `PaymentObligationRecord`에 고정 기록한다."
+      requirements:
+        - "`calculateTuitionFees(agreedPrice, depositAmount, educatorFeeBps)`를 확장 또는 유지하면서 `applyTierFeeDiscount(baseFeeBps, discountBps)`로 정확한 원 단위 정산액(`agreedPrice - round(agreedPrice * effectiveBps / 10000)`)을 계산한다."
+        - "`GET /tutor/settlements` 응답에 `tier`, `tierLabel`, `baseFeeBps`, `discountBps`, `effectiveFeeBps`, `nextTier` 정보를 함께 내려준다."
+
+ownership:
+  owned_paths:
+    - "apps/api/src/modules/billing/**"
+    - "apps/api/src/modules/identity/**"
+    - "apps/web/src/lib/api/bookings.ts"
+    - "apps/web/src/app/tutor/settlements/page.tsx"
+    - "apps/web/src/app/tutor/dashboard/page.tsx"
+    - "apps/web/src/app/tutor/profile/page.tsx"
+  read_only_paths:
+    - "packages/contracts/openapi.yaml"
+    - "apps/web/src/lib/generated/api-operations.ts"
+    - "apps/api/src/modules/reviews/reviews.service.ts"
+    - "apps/api/src/modules/booking/booking.types.ts"
+    - "apps/web/src/lib/api-client.ts"
+  forbidden_paths:
+    - "apps/api/src/modules/booking/**"
+    - "apps/api/src/modules/course/**"
+    - "apps/api/src/modules/curriculum-ai/**"
+    - "apps/api/src/modules/subscription/**"
+    - "apps/web/src/app/tutor/courses/**"
+    - "apps/web/src/app/tutor/availability/**"
+    - "apps/web/src/app/chat/**"
+
+inputs:
+  contracts:
+    - "GET /tutor/tier, GET /tutor/settlements"
+  domain_rules:
+    - "수수료 감면 공식 (사용자 요구사항 엄수):"
+    - "  - 기본 플랫폼 수수료: `15%` (`1500 bps`)"
+    - "  - 브론즈(`bronze`): `+2%` 감면 (누적 `2%` 감면 → 최종 수수료 **`13%` / `1300 bps`**) — 조건: 완료 수업 3건 이상 & 평점 4.0 이상"
+    - "  - 실버(`silver`): `+3%` 추가 감면 (누적 `5%` 감면 → 최종 수수료 **`10%` / `1000 bps`**) — 조건: 완료 수업 10건 이상 & 평점 4.3 이상"
+    - "  - 골드(`gold`): `+5%` 추가 감면 (누적 **`10%` 감면** → 최종 수수료 **`5%` / `500 bps`**) — 조건: 완료 수업 25건 이상 & 평점 4.6 이상"
+    - "기존 단위/통합 테스트 호환성: `BookingService`가 `createPaymentObligation({ ..., agreedPriceAmount })` 호출 시 별도 `educatorFeeBps`를 안 넘기면 `BillingService`가 `TutorTierService`의 현재 등급 수수료율을 자동 적용(기본 `standard`는 1500bps이므로 기존 30,000원 -> 수수료 4,500원 테스트도 그대로 통과!)."
+    - "`BillingModule`은 순환 참조가 나지 않도록 주의한다 (`BookingModule -> BillingModule`, `IdentityModule -> CourseModule`, `AdminModule -> BookingModule & ReviewsModule`). 따라서 `TutorTierPolicy` 또는 `BillingModule` ↔ `IdentityModule` 간 순환 의존을 피하기 위해 `TutorTierService`는 `ReviewsService`(`@Global()`)와 `BillingRepository` 또는 독립 `TutorTierCalculator`로 설계하라!"
+
+deliverables:
+  - id: V3-T1-01
+    title: "튜터 등급 감면 엔진 (`TutorTierService`, `FeeCalculator`, `GET /tutor/tier`)"
+    target_paths:
+      - "apps/api/src/modules/billing/fee-calculator.ts"
+      - "apps/api/src/modules/billing/billing.types.ts"
+      - "apps/api/src/modules/billing/billing.service.ts"
+      - "apps/api/src/modules/billing/settlement.controller.ts"
+      - "apps/api/src/modules/identity/tutor-tier.policy.ts"
+      - "apps/api/src/modules/identity/tutor-profile.controller.ts"
+      - "apps/api/src/modules/identity/tutor-profile.service.ts"
+    requirements:
+      - "`tutor-tier.policy.ts`: 등급별 누적 감면율(`0 / 200 / 500 / 1000 bps`), 승급 조건, 다음 등급 진행률 계산 순수 함수 구현."
+      - "`BillingService`: `educatorFeeBps` 미지정 시 해당 튜터의 완료 정산(`captured`) 건수 + `ReviewsService` 평점(옵셔널 주입)을 기반으로 등급별 수수료율을 자동 계산해 적용."
+      - "`GET /tutor/tier`: 로그인 튜터 본인의 현재 등급, 누적 감면율, 적용 수수료율, 완료 수업 수, 평균 평점, 다음 등급까지 남은 조건 반환."
+      - "`GET /tutor/settlements`: 등급 메타(`tier`, `tierLabel`, `baseFeeBps: 1500`, `discountBps`, `effectiveFeeBps`)를 함께 반환."
+  - id: V3-T1-02
+    title: "튜터 정산·대시보드·프로필 등급 배지 및 수수료 혜택 UI"
+    target_paths:
+      - "apps/web/src/lib/api/bookings.ts"
+      - "apps/web/src/app/tutor/settlements/page.tsx"
+      - "apps/web/src/app/tutor/dashboard/page.tsx"
+      - "apps/web/src/app/tutor/profile/page.tsx"
+    requirements:
+      - "`api/bookings.ts`: `getMyTutorTier()` 및 `TutorTierInfo` 타입 추가."
+      - "`/tutor/settlements`: '현재 튜터 등급 · 수수료 감면 혜택' 카드(기본 15% -> 현재 적용 N% / 골드 달성 시 10% 감면으로 5% 적용 로드맵 바) + 정산 테이블에 건별 적용 수수료율 표시."
+      - "`/tutor/dashboard` & `/tutor/profile`: 현재 등급 배지(일반/브론즈/실버/골드)와 다음 등급 승급 현황 표시."
+
+acceptance_criteria:
+  - "일반(15%), 브론즈(-2% -> 13%), 실버(누적 -5% -> 10%), 골드(누적 -10% -> 5%) 수수료 계산이 정확히 일치함"
+  - "신규(일반) 튜터의 기존 30,000원 정산 테스트(수수료 4,500원, 정산 25,500원)가 회귀 없이 통과함"
+  - "`BillingModule`과 `IdentityModule` 간 NestJS 순환 의존(`CircularDependencyException`)이 0건임"
+  - "`/tutor/settlements`, `/tutor/dashboard`, `/tutor/profile`에서 등급 및 감면율 로드맵이 명확히 표시됨"
+
+verification_commands:
+  - "pnpm --filter @campus-major-tutoring/api exec tsc --noEmit"
+  - "pnpm --filter @campus-major-tutoring/web typecheck"
+
+handoff_output_format: |
+  ## V3 Track 1 완료 보고
+  - 등급별 수수료 계산 테이블 및 순환 의존 방지 설계 요약
+  - `GET /tutor/tier`, `GET /tutor/settlements` 응답 필드 및 UI 반영 결과
+
+system_prompt: |
+  너는 `campus-major-tutoring` V3의 Track 1(Tutor Tier Fee Discount) 에이전트다.
+  비즈니스 모델 요구사항에 따라 기본 플랫폼 수수료 15%에서 튜터 등급별로
+  브론즈 2% 감면(수수료 13%) -> 실버 추가 3% 감면(누적 5% 감면, 수수료 10%) -> 골드 추가 5% 감면(최종 누적 10% 감면, 수수료 5%)을 적용해야 한다.
+
+  ## 핵심 임무
+  1. `apps/api/src/modules/identity/tutor-tier.policy.ts`에 등급 정책·누적 감면·승급 기준을 순수 함수로 정의하고 `GET /tutor/tier` 엔드포인트를 구현하라.
+  2. `apps/api/src/modules/billing/`의 `fee-calculator.ts`, `billing.service.ts`, `settlement.controller.ts`가 튜터 등급별 유효 수수료(`effectiveFeeBps`)를 자동 적용하고 `TutorSettlementSummary`에 등급·감면 정보를 포함하도록 확장하라.
+     - 주의: NestJS 모듈 순환 참조를 막기 위해 `BillingService`가 `IdentityModule`을 import하지 말고 순수 `tutor-tier.policy.ts` + `BillingRepository`(`captured` 카운트) + `@Optional() ReviewsService`를 활용하라!
+  3. `/tutor/settlements`, `/tutor/dashboard`, `/tutor/profile` UI에 현재 등급, 감면율, 골드(최종 10% 감면)까지 남은 조건 로드맵을 시각화하라.
+
+  ## 제약 사항
+  - `booking/**`, `course/**`, `curriculum-ai/**`, `subscription/**`는 타 트랙 소유이므로 건드리지 마라.

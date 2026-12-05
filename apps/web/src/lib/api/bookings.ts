@@ -1,9 +1,53 @@
-import { API_OPERATIONS } from "../generated/api-operations";
+import type { BadgeTone } from "@campus-major-tutoring/ui";
+import { API_OPERATIONS, apiEndpoint } from "../generated/api-operations";
 import { request } from "./http";
 
 export type BookingStatus = "pending_payment" | "confirmed" | "completed" | "canceled";
 export type PaymentMethod = "card" | "bank_transfer" | "easy_pay";
 export type ObligationStatus = "pending" | "authorized" | "captured" | "refunded" | "cancelled";
+export type TutorTierCode = "standard" | "bronze" | "silver" | "gold";
+
+export interface NextTutorTierInfo {
+  tier: TutorTierCode;
+  tierLabel: string;
+  discountBps: number;
+  effectiveFeeBps: number;
+  requiredCompletedCount: number;
+  requiredAverageRating: number;
+}
+
+export interface TutorTierSummary {
+  tutorId: string;
+  tier: TutorTierCode;
+  tierLabel: string;
+  baseFeeBps: number;
+  discountBps: number;
+  effectiveFeeBps: number;
+  completedCount: number;
+  averageRating: number | null;
+  nextTier: NextTutorTierInfo | null;
+}
+
+export type TutorTierInfo = TutorTierSummary;
+
+export function formatFeePercent(bps: number): string {
+  const pct = bps / 100;
+  return Number.isInteger(pct) ? `${pct}%` : `${pct.toFixed(1)}%`;
+}
+
+export function getTutorTierBadgeTone(tier: TutorTierCode): BadgeTone {
+  switch (tier) {
+    case "gold":
+      return "chartreuse";
+    case "silver":
+      return "lime";
+    case "bronze":
+      return "warning";
+    case "standard":
+    default:
+      return "neutral";
+  }
+}
 
 export interface BookingRecord {
   id: string;
@@ -41,6 +85,10 @@ export interface PaymentObligationRecord {
   educatorFeeAmount: number;
   tutorPayoutAmount: number;
   depositAmount: number;
+  tutorTier?: TutorTierCode;
+  baseFeeBps?: number;
+  discountBps?: number;
+  effectiveFeeBps?: number;
   status: ObligationStatus;
   createdAt: string;
   updatedAt: string;
@@ -73,6 +121,10 @@ export interface TutorSettlementItem {
   educatorFeeBps: number;
   educatorFeeAmount: number;
   tutorPayoutAmount: number;
+  tutorTier?: TutorTierCode;
+  baseFeeBps?: number;
+  discountBps?: number;
+  effectiveFeeBps?: number;
   status: ObligationStatus;
   receiptNo?: string;
   paymentMethod?: PaymentMethod;
@@ -83,6 +135,14 @@ export interface TutorSettlementItem {
 export interface TutorSettlementSummary {
   tutorId: string;
   feeRateBps: number;
+  tier?: TutorTierCode;
+  tierLabel?: string;
+  baseFeeBps?: number;
+  discountBps?: number;
+  effectiveFeeBps?: number;
+  completedCount?: number;
+  averageRating?: number | null;
+  nextTier?: NextTutorTierInfo | null;
   pendingAmount: number;
   authorizedEscrowAmount: number;
   capturedPayoutAmount: number;
@@ -156,5 +216,9 @@ export async function cancelBooking(
 }
 
 export async function getTutorSettlements(): Promise<TutorSettlementSummary> {
-  return request<TutorSettlementSummary>(API_OPERATIONS["GET /tutor/settlements"]);
+  return request<TutorSettlementSummary>(apiEndpoint("GET /tutor/settlements"));
+}
+
+export async function getMyTutorTier(): Promise<TutorTierSummary> {
+  return request<TutorTierSummary>(apiEndpoint("GET /tutor/tier"));
 }

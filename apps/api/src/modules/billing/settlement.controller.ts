@@ -4,6 +4,7 @@ import { RequireRoles, RolesGuard } from "../auth/roles.guard";
 import { SessionUser } from "../auth/session-user";
 import { SessionGuard } from "../auth/session.guard";
 import { BillingService } from "./billing.service";
+import type { TutorSettlementSummary } from "./billing.types";
 
 @Controller("tutor/settlements")
 @UseGuards(SessionGuard, RolesGuard)
@@ -12,7 +13,7 @@ export class SettlementController {
 
   @Get()
   @RequireRoles("tutor")
-  getMySettlements(@CurrentUser() user: SessionUser) {
+  getMySettlements(@CurrentUser() user: SessionUser): TutorSettlementSummary {
     return this.billing.getTutorSettlements(user.userId);
   }
 }

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import {
@@ -8,25 +8,42 @@ import {
   generateCurriculumDraft,
   listSubjects,
   listLifeZones,
-  fetchWhoAmI,
   SUBJECT_CATEGORIES,
   type SubjectRecord,
   type LifeZoneRecord,
   type UnitBreakdownItem,
   type CurriculumSource,
+  type ClassFormat,
   ApiError,
 } from "../../../../lib/api-client";
-import { Button, Card, FormField } from "@campus-major-tutoring/ui";
+import {
+  cancelTutorSubscription,
+  getMySubscription,
+  subscribeTutorPro,
+  type SubscriptionPaymentMethod,
+  type TutorSubscriptionRecord,
+} from "../../../../lib/api/subscription";
+import { Button, Card, FormField, StatusBadge } from "@campus-major-tutoring/ui";
 import { RoleGuard } from "../../../../components/role-guard";
 import { TutorSubnav } from "../../_components/tutor-subnav";
 
+const BOLD_CATEGORIES = SUBJECT_CATEGORIES.filter((c) => c.id !== "all");
+
 function NewCourseContent() {
   const router = useRouter();
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   const [subjects, setSubjects] = useState<SubjectRecord[]>([]);
   const [lifeZones, setLifeZones] = useState<LifeZoneRecord[]>([]);
-  const [subjectId, setSubjectId] = useState("");
+
+  // 7대 대분류(볼드 분야) + 세부 강의 분야 직접 입력
+  const [selectedCategory, setSelectedCategory] = useState<string>(BOLD_CATEGORIES[0]?.id ?? "it");
+  const [customTopic, setCustomTopic] = useState("");
   const [lifeZoneId, setLifeZoneId] = useState("");
+
+  // 수업 형태 및 정원 (1:1 개인 vs 1:N 그룹)
+  const [classFormat, setClassFormat] = useState<ClassFormat>("one_on_one");
+  const [groupCapacity, setGroupCapacity] = useState("4");
 
   const [learningGoal, setLearningGoal] = useState("");
   const [askingPrice, setAskingPrice] = useState("25000");
@@ -37,14 +54,19 @@ function NewCourseContent() {
   const [expectedOutcome, setExpectedOutcome] = useState("");
 
   const [units, setUnits] = useState<UnitBreakdownItem[]>([
-    { title: "1단원: 핵심 개념 이해 및 질의응답", description: "주요 이론 및 배경 지식 1:1 점검" },
+    { title: "1단원: 핵심 개념 이해 및 질의응답", description: "주요 이론 및 배경 지식 점검" },
     { title: "2단원: 실습 과제 및 피드백 리뷰", description: "작성한 과제·프로젝트 점검 및 개선 피드백" },
   ]);
 
-  // AI 커리큘럼 초안 생성 (에드혹 추가, MVP 기록(git 태그 mvp-final)).
-  // 튜터는 이 섹션으로 "AI로 빠르게 만들기"를, 아래 기존 폼으로 "직접 작성"을 선택할 수 있다 —
-  // 둘 다 같은 폼 필드를 채울 뿐이며, 등록 경로(POST /tutor/courses)는 하나로 공유한다.
-  const [aiTopic, setAiTopic] = useState("");
+  // Pro 월구독 & 단원 내 AI 커리큘럼 구성
+  const [subscription, setSubscription] = useState<TutorSubscriptionRecord | null>(null);
+  const [isLoadingSubscription, setIsLoadingSubscription] = useState(true);
+  const [paymentMethod, setPaymentMethod] = useState<SubscriptionPaymentMethod>("card");
+  const [isSubscribing, setIsSubscribing] = useState(false);
+  const [subscriptionMessage, setSubscriptionMessage] = useState<string | null>(null);
+
+  const [sourceMaterial, setSourceMaterial] = useState("");
+  const [uploadedFileName, setUploadedFileName] = useState<string | null>(null);
   const [aiSessionCount, setAiSessionCount] = useState("4");
   const [isGeneratingDraft, setIsGeneratingDraft] = useState(false);
   const [draftError, setDraftError] = useState<string | null>(null);
@@ -57,25 +79,28 @@ function NewCourseContent() {
   useEffect(() => {
     async function init() {
       try {
-        const [subs, zones, user] = await Promise.all([
-          listSubjects(),
-          listLifeZones(),
-          fetchWhoAmI(),
+        const [subs, zones, subStatus] = await Promise.all([
+          listSubjects().catch(() => [] as SubjectRecord[]),
+          listLifeZones().catch(() => [] as LifeZoneRecord[]),
+          getMySubscription().catch(() => null),
         ]);
         setSubjects(subs);
         setLifeZones(zones);
-        if (subs.length > 0) setSubjectId(subs[0].id);
         if (zones.length > 0) setLifeZoneId(zones[0].id);
-
-        if (!user || !user.roles.includes("tutor")) {
-          // not tutor notification handled
-        }
-      } catch {
-        // handled
+        setSubscription(subStatus);
+      } finally {
+        setIsLoadingSubscription(false);
       }
     }
     void init();
   }, []);
+
+  const isProActive =
+    subscription?.planCode === "pro_monthly" && subscription?.status === "active";
+
+  const selectedCategoryMeta = BOLD_CATEGORIES.find((c) => c.id === selectedCategory);
+  const mappedSubjectId =
+    subjects.find((s) => s.category === selectedCategory)?.id ?? subjects[0]?.id ?? "";
 
   function handleAddUnit() {
     setUnits([...units, { title: `${units.length + 1}단원: `, description: "" }]);
@@ -83,7 +108,7 @@ function NewCourseContent() {
 
   function handleUnitChange(index: number, field: "title" | "description", val: string) {
     const next = [...units];
-    next[index][field] = val;
+    next[index] = { ...next[index], [field]: val };
     setUnits(next);
   }
 
@@ -91,9 +116,69 @@ function NewCourseContent() {
     setUnits(units.filter((_, i) => i !== index));
   }
 
+  function handleSourceFileSelect(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    const lower = file.name.toLowerCase();
+    if (!lower.endsWith(".txt") && !lower.endsWith(".md")) {
+      setDraftError("참고 자료 파일은 .txt 또는 .md 형식만 지원합니다.");
+      return;
+    }
+
+    const reader = new FileReader();
+    reader.onload = () => {
+      const content = typeof reader.result === "string" ? reader.result : "";
+      setSourceMaterial(content);
+      setUploadedFileName(file.name);
+      setDraftError(null);
+    };
+    reader.onerror = () => {
+      setDraftError("선택한 파일을 읽는 중 오류가 발생했습니다.");
+    };
+    reader.readAsText(file, "UTF-8");
+  }
+
+  async function handleSubscribePro() {
+    setIsSubscribing(true);
+    setDraftError(null);
+    setSubscriptionMessage(null);
+    try {
+      const updated = await subscribeTutorPro(paymentMethod);
+      setSubscription(updated);
+      setSubscriptionMessage(
+        `Pro 월구독이 활성화되었습니다. (영수증: ${updated.receiptNo ?? "발급 완료"})`,
+      );
+    } catch (err) {
+      setDraftError(
+        err instanceof Error ? err.message : "테스트 Pro 월구독 활성화에 실패했습니다.",
+      );
+    } finally {
+      setIsSubscribing(false);
+    }
+  }
+
+  async function handleCancelSubscription() {
+    setIsSubscribing(true);
+    setDraftError(null);
+    setSubscriptionMessage(null);
+    try {
+      const updated = await cancelTutorSubscription();
+      setSubscription(updated);
+      setSubscriptionMessage("Pro 월구독이 해지되었습니다. 기본 Free 플랜으로 전환되었습니다.");
+    } catch (err) {
+      setDraftError(err instanceof Error ? err.message : "구독 해지에 실패했습니다.");
+    } finally {
+      setIsSubscribing(false);
+    }
+  }
+
   async function handleGenerateDraft() {
-    if (!aiTopic.trim()) {
-      setDraftError("가르치고 싶은 분야를 입력해주세요. (예: 자료구조, UI/UX 피그마, 비즈니스 영어)");
+    const topicValue = customTopic.trim() || selectedCategoryMeta?.label || "";
+    if (!customTopic.trim() && !sourceMaterial.trim()) {
+      setDraftError(
+        "세부 강의 분야를 직접 입력하거나 참고 자료·목차를 입력한 뒤 AI 구성을 실행해주세요.",
+      );
       return;
     }
 
@@ -102,8 +187,10 @@ function NewCourseContent() {
 
     try {
       const draft = await generateCurriculumDraft({
-        topic: aiTopic.trim(),
-        subjectId: subjectId || undefined,
+        topic: topicValue,
+        category: selectedCategory,
+        subjectId: mappedSubjectId || undefined,
+        sourceMaterial: sourceMaterial.trim() || undefined,
         level: prerequisiteLevel,
         sessionCount: Number(aiSessionCount) || 4,
       });
@@ -116,7 +203,9 @@ function NewCourseContent() {
       setGeneratorVersion(draft.generatorVersion);
     } catch (err) {
       if (err instanceof ApiError && err.status === 403) {
-        setDraftError("교육자(tutor) 권한 세션이 필요합니다. 상단에서 세션을 tutor로 설정해주세요.");
+        setDraftError(err.message || "AI 커리큘럼 구성은 Pro 월구독(월 9,900원) 튜터 전용 기능입니다.");
+        const refreshed = await getMySubscription().catch(() => null);
+        if (refreshed) setSubscription(refreshed);
       } else {
         setDraftError(err instanceof Error ? err.message : "커리큘럼 초안 생성에 실패했습니다.");
       }
@@ -127,17 +216,34 @@ function NewCourseContent() {
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
-    if (!learningGoal.trim()) {
-      setErrorText("학습 목표를 입력해주세요.");
+    if (!selectedCategory) {
+      setErrorText("대분류 분야를 선택해주세요.");
       return;
     }
-    if (!subjectId || !lifeZoneId) {
-      setErrorText("과목과 생활권을 선택해주세요.");
+    if (!customTopic.trim()) {
+      setErrorText("세부 강의 분야를 직접 입력해주세요.");
+      return;
+    }
+    if (!lifeZoneId) {
+      setErrorText("수업 생활권을 선택해주세요.");
+      return;
+    }
+    if (!learningGoal.trim()) {
+      setErrorText("수업 핵심 목표를 입력해주세요.");
+      return;
+    }
+
+    const parsedCapacity = classFormat === "one_on_one" ? 1 : Number(groupCapacity);
+    if (
+      classFormat === "group" &&
+      (!Number.isInteger(parsedCapacity) || parsedCapacity < 2 || parsedCapacity > 20)
+    ) {
+      setErrorText("1:N 그룹 수업 정원은 2명 이상 20명 이하의 정수여야 합니다.");
       return;
     }
 
     const priceNum = Number(askingPrice);
-    if (isNaN(priceNum) || priceNum < 0) {
+    if (Number.isNaN(priceNum) || priceNum < 0) {
       setErrorText("희망가는 0 이상의 금액이어야 합니다.");
       return;
     }
@@ -149,9 +255,13 @@ function NewCourseContent() {
       const idempotencyKey = `course-create-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
       await createCourse(
         {
-          learningGoal: learningGoal.trim(),
-          subjectId,
+          category: selectedCategory,
+          customTopic: customTopic.trim(),
+          subjectId: mappedSubjectId || undefined,
+          classFormat,
+          capacity: parsedCapacity,
           lifeZoneId,
+          learningGoal: learningGoal.trim(),
           askingPrice: priceNum,
           totalMinutes: Number(totalMinutes) || 60,
           prerequisiteLevel,
@@ -177,28 +287,8 @@ function NewCourseContent() {
     }
   }
 
-  const knownCategoryIds = new Set(SUBJECT_CATEGORIES.filter((c) => c.id !== "all").map((c) => c.id));
-  const groupedSubjects = [
-    ...SUBJECT_CATEGORIES.filter((c) => c.id !== "all")
-      .map((cat) => ({
-        categoryId: cat.id,
-        categoryLabel: cat.label,
-        items: subjects.filter((s) => s.category === cat.id),
-      }))
-      .filter((group) => group.items.length > 0),
-    ...(subjects.some((s) => !knownCategoryIds.has(s.category))
-      ? [
-          {
-            categoryId: "other",
-            categoryLabel: "기타 분야",
-            items: subjects.filter((s) => !knownCategoryIds.has(s.category)),
-          },
-        ]
-      : []),
-  ];
-
   return (
-    <div style={{ maxWidth: "720px", margin: "0 auto", display: "flex", flexDirection: "column", gap: "24px" }}>
+    <div style={{ maxWidth: "760px", margin: "0 auto", display: "flex", flexDirection: "column", gap: "24px" }}>
       <TutorSubnav />
       <div className="cmt-section-header">
         <Link href="/tutor/courses" style={{ fontSize: "0.85rem", color: "var(--primary)", fontWeight: 600 }}>
@@ -208,91 +298,73 @@ function NewCourseContent() {
           신규 전공 튜터링 수업 개설
         </h1>
         <p className="cmt-section-subtitle">
-          자신의 전공 전문성을 살려 1:1 수업을 개설하세요. 등록 후 심사 요청이 가능합니다.
+          7대 대분류를 고르고 세부 강의 분야를 직접 입력해 1:1 개인 또는 1:N 그룹 수업을 개설하세요.
         </p>
       </div>
 
-      <Card padding="lg" style={{ background: "var(--bg-subtle)" }}>
-        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: "8px" }}>
-          <div>
-            <label style={{ fontSize: "0.88rem", fontWeight: 700 }}>AI로 커리큘럼 초안 빠르게 만들기</label>
-            <p style={{ fontSize: "0.8rem", color: "var(--text-muted)", marginTop: "4px" }}>
-              가르치고 싶은 분야만 입력하면 아래 학습 목표·단원별 커리큘럼 초안을 채워드립니다. 그대로 쓰거나 자유롭게
-              수정한 뒤 등록하면 되고, 원하지 않으면 이 단계를 건너뛰고 아래에서 직접 작성해도 됩니다.
-            </p>
-          </div>
-        </div>
-
-        <div style={{ display: "flex", gap: "8px", marginTop: "12px", flexWrap: "wrap" }}>
-          <input
-            type="text"
-            value={aiTopic}
-            onChange={(e) => setAiTopic(e.target.value)}
-            placeholder="예: 자료구조, 공업수학, UI/UX 피그마, 비즈니스 영어"
-            className="cmt-form-field__input"
-            style={{ flex: "1 1 240px" }}
-          />
-          <select
-            value={aiSessionCount}
-            onChange={(e) => setAiSessionCount(e.target.value)}
-            className="cmt-form-field__input"
-            style={{ flex: "0 0 120px" }}
-          >
-            {[2, 3, 4, 5, 6, 7, 8].map((n) => (
-              <option key={n} value={n}>
-                {n}단원
-              </option>
-            ))}
-          </select>
-          <Button type="button" variant="primary" isLoading={isGeneratingDraft} onClick={handleGenerateDraft}>
-            AI 초안 생성
-          </Button>
-        </div>
-
-        {draftError && (
-          <div className="cmt-notice cmt-notice--critical" role="alert" style={{ marginTop: "10px" }}>
-            {draftError}
-          </div>
-        )}
-
-        {curriculumSource === "ai_generated" && (
-          <div
-            className="cmt-notice"
-            style={{ marginTop: "10px", display: "flex", justifyContent: "space-between", alignItems: "center", gap: "8px" }}
-          >
-            <span style={{ fontSize: "0.82rem" }}>
-              아래 내용은 AI 초안({generatorVersion ?? "rule-based"})입니다. 자동 생성 결과이니
-              내용을 꼭 확인하고 필요한 부분을 직접 수정한 뒤 등록해주세요.
-            </span>
-            <Button size="sm" variant="ghost" type="button" onClick={() => setCurriculumSource("manual")}>
-              직접 작성으로 표시 전환
-            </Button>
-          </div>
-        )}
-      </Card>
-
       <Card padding="lg">
         <form onSubmit={handleSubmit}>
-          {/* 과목 & 생활권 */}
-          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "12px" }}>
-            <FormField
-              label="과목 분야"
-              fieldId="course-subject"
-              as="select"
-              required
-              value={subjectId}
-              onChange={(e: React.ChangeEvent<HTMLSelectElement>) => setSubjectId(e.target.value)}
+          {/* 1. 7대 대분류(볼드 분야) 선택 */}
+          <div style={{ marginBottom: "18px" }}>
+            <label
+              style={{
+                display: "block",
+                fontSize: "0.88rem",
+                fontWeight: 700,
+                marginBottom: "8px",
+                color: "var(--text-main)",
+              }}
             >
-              {groupedSubjects.map((group) => (
-                <optgroup key={group.categoryId} label={group.categoryLabel}>
-                  {group.items.map((s) => (
-                    <option key={s.id} value={s.id}>
-                      {s.name}
-                    </option>
-                  ))}
-                </optgroup>
-              ))}
-            </FormField>
+              1. 단과 · 직군 대분류 선택 <span style={{ color: "var(--critical, #dc2626)" }}>*</span>
+            </label>
+            <div
+              style={{
+                display: "grid",
+                gridTemplateColumns: "repeat(auto-fill, minmax(190px, 1fr))",
+                gap: "8px",
+              }}
+            >
+              {BOLD_CATEGORIES.map((cat) => {
+                const isSelected = selectedCategory === cat.id;
+                return (
+                  <button
+                    key={cat.id}
+                    type="button"
+                    aria-pressed={isSelected}
+                    onClick={() => setSelectedCategory(cat.id)}
+                    style={{
+                      textAlign: "left",
+                      padding: "10px 14px",
+                      borderRadius: "var(--radius-md)",
+                      border: isSelected
+                        ? "2px solid var(--charcoal-deep)"
+                        : "1px solid var(--border-subtle)",
+                      background: isSelected ? "var(--charcoal-deep)" : "var(--bg-ivory, #ffffff)",
+                      color: isSelected ? "var(--electric-chartreuse)" : "var(--text-main)",
+                      fontWeight: 800,
+                      fontSize: "0.86rem",
+                      cursor: "pointer",
+                      transition: "all 0.15s ease",
+                    }}
+                  >
+                    {cat.label}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* 2. 세부 강의 분야 직접 입력 & 생활권 */}
+          <div style={{ display: "grid", gridTemplateColumns: "1.3fr 1fr", gap: "12px" }}>
+            <FormField
+              label="세부 강의 분야 직접 입력"
+              fieldId="course-custom-topic"
+              required
+              value={customTopic}
+              onChange={(e: React.ChangeEvent<HTMLInputElement>) => setCustomTopic(e.target.value)}
+              placeholder="예: Next.js App Router 실전, 기계학습 수학 기초"
+              helperText="선택한 대분류 안에서 튜터가 가르칠 구체적인 주제를 자유롭게 적어주세요."
+            />
 
             <FormField
               label="수업 생활권"
@@ -310,6 +382,95 @@ function NewCourseContent() {
             </FormField>
           </div>
 
+          {/* 3. 수업 형태 및 정원 (1:1 개인 vs 1:N 그룹) */}
+          <div
+            style={{
+              marginTop: "8px",
+              marginBottom: "18px",
+              padding: "14px",
+              borderRadius: "var(--radius-md)",
+              background: "var(--bg-subtle)",
+              border: "1px solid var(--border-subtle)",
+            }}
+          >
+            <label
+              style={{
+                display: "block",
+                fontSize: "0.88rem",
+                fontWeight: 700,
+                marginBottom: "10px",
+              }}
+            >
+              수업 형태 및 정원
+            </label>
+            <div style={{ display: "flex", gap: "10px", flexWrap: "wrap", alignItems: "center" }}>
+              <button
+                type="button"
+                aria-pressed={classFormat === "one_on_one"}
+                onClick={() => setClassFormat("one_on_one")}
+                style={{
+                  padding: "8px 14px",
+                  borderRadius: "var(--radius-md)",
+                  border:
+                    classFormat === "one_on_one"
+                      ? "2px solid var(--charcoal-deep)"
+                      : "1px solid var(--border-subtle)",
+                  background: classFormat === "one_on_one" ? "var(--charcoal-deep)" : "#ffffff",
+                  color:
+                    classFormat === "one_on_one"
+                      ? "var(--electric-chartreuse)"
+                      : "var(--text-main)",
+                  fontWeight: 700,
+                  fontSize: "0.85rem",
+                  cursor: "pointer",
+                }}
+              >
+                1:1 개인 과외 (정원 1명)
+              </button>
+
+              <button
+                type="button"
+                aria-pressed={classFormat === "group"}
+                onClick={() => setClassFormat("group")}
+                style={{
+                  padding: "8px 14px",
+                  borderRadius: "var(--radius-md)",
+                  border:
+                    classFormat === "group"
+                      ? "2px solid var(--charcoal-deep)"
+                      : "1px solid var(--border-subtle)",
+                  background: classFormat === "group" ? "var(--charcoal-deep)" : "#ffffff",
+                  color:
+                    classFormat === "group" ? "var(--electric-chartreuse)" : "var(--text-main)",
+                  fontWeight: 700,
+                  fontSize: "0.85rem",
+                  cursor: "pointer",
+                }}
+              >
+                1:N 그룹 수업 (2~20명)
+              </button>
+
+              {classFormat === "group" && (
+                <div style={{ display: "flex", alignItems: "center", gap: "8px", marginLeft: "4px" }}>
+                  <label htmlFor="course-group-capacity" style={{ fontSize: "0.84rem", fontWeight: 600 }}>
+                    모집 정원
+                  </label>
+                  <input
+                    id="course-group-capacity"
+                    type="number"
+                    min={2}
+                    max={20}
+                    value={groupCapacity}
+                    onChange={(e) => setGroupCapacity(e.target.value)}
+                    className="cmt-form-field__input"
+                    style={{ width: "84px" }}
+                  />
+                  <span style={{ fontSize: "0.82rem", color: "var(--text-muted)" }}>명 (2~20명)</span>
+                </div>
+              )}
+            </div>
+          </div>
+
           {/* 학습 목표 */}
           <FormField
             label="수업 핵심 목표 (Learning Goal)"
@@ -317,8 +478,8 @@ function NewCourseContent() {
             required
             value={learningGoal}
             onChange={(e: React.ChangeEvent<HTMLInputElement>) => setLearningGoal(e.target.value)}
-            placeholder="예: 60분 완성 자료구조 트리 구현 / 피그마 UI 디자인 시스템 마스터"
-            helperText="학습자가 탐색 목록에서 가장 먼저 확인하는 수업 명칭이자 목표입니다."
+            placeholder="예: 60분 완성 Next.js App Router 실전 / 피그마 UI 디자인 시스템 마스터"
+            helperText="직접 입력하거나, 아래 단원별 커리큘럼 섹션의 'AI로 구성해보기'로 자동 생성할 수 있습니다."
           />
 
           {/* 가격 & 시간 */}
@@ -330,7 +491,7 @@ function NewCourseContent() {
               required
               value={askingPrice}
               onChange={(e: React.ChangeEvent<HTMLInputElement>) => setAskingPrice(e.target.value)}
-              helperText="협의 시작 가격이며, 교육자 수수료 15%가 적용됩니다."
+              helperText="협의 시작 가격이며, 교육자 기본 수수료 15%가 적용됩니다."
             />
 
             <FormField
@@ -367,7 +528,7 @@ function NewCourseContent() {
             />
           </div>
 
-          {/* 교육 품질 근거 (Teaching Evidence - SRC-02) */}
+          {/* 교육 품질 근거 */}
           <FormField
             label="샘플 수업 설명 (Sample Description)"
             fieldId="course-sample"
@@ -383,21 +544,246 @@ function NewCourseContent() {
             fieldId="course-outcome"
             value={expectedOutcome}
             onChange={(e: React.ChangeEvent<HTMLInputElement>) => setExpectedOutcome(e.target.value)}
-            placeholder="예: 연결 리스트 동작 코드 또는 피그마 반응형 컴포넌트 1세트 산출물"
+            placeholder="예: App Router 기반 풀스택 미니 프로젝트 또는 피그마 반응형 컴포넌트 1세트"
             helperText="과대광고 및 합격보장 문구는 금지되며, 구체적인 산출물 위주로 작성하세요."
           />
 
-          {/* 단원별 커리큘럼 계획 */}
-          <div style={{ marginTop: "16px", marginBottom: "20px" }}>
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "10px" }}>
-              <label style={{ fontSize: "0.88rem", fontWeight: 700 }}>
-                단원별 커리큘럼 구성 (Unit Breakdown)
-              </label>
+          {/* 단원별 커리큘럼 구성 + 내부 통합 AI 구성 (Pro 월구독) */}
+          <div
+            style={{
+              marginTop: "20px",
+              marginBottom: "20px",
+              padding: "18px",
+              borderRadius: "var(--radius-lg)",
+              border: "1px solid var(--border-subtle)",
+              background: "var(--bg-ivory, #ffffff)",
+            }}
+          >
+            <div
+              style={{
+                display: "flex",
+                justifyContent: "space-between",
+                alignItems: "center",
+                flexWrap: "wrap",
+                gap: "8px",
+                marginBottom: "14px",
+              }}
+            >
+              <div>
+                <label style={{ fontSize: "0.95rem", fontWeight: 800, color: "var(--text-main)" }}>
+                  단원별 커리큘럼 구성 (Unit Breakdown)
+                </label>
+                <p style={{ fontSize: "0.8rem", color: "var(--text-muted)", margin: "2px 0 0 0" }}>
+                  직접 단원을 추가·편집하거나, 아래 Pro 전용 AI 도우미로 자료·목차 기반 초안을 만들 수 있습니다.
+                </p>
+              </div>
               <Button size="sm" variant="outline" type="button" onClick={handleAddUnit}>
                 + 단원 추가
               </Button>
             </div>
 
+            {/* 단원별 커리큘럼 내부: AI로 구성해보기 (Pro 월구독) 패널 */}
+            <div
+              style={{
+                padding: "16px",
+                borderRadius: "var(--radius-md)",
+                background: isProActive ? "var(--bg-subtle)" : "#f8fafc",
+                border: isProActive ? "1px solid var(--charcoal-deep)" : "1px dashed var(--border-subtle)",
+                marginBottom: "16px",
+              }}
+            >
+              <div
+                style={{
+                  display: "flex",
+                  justifyContent: "space-between",
+                  alignItems: "center",
+                  flexWrap: "wrap",
+                  gap: "8px",
+                  marginBottom: "10px",
+                }}
+              >
+                <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
+                  <span style={{ fontSize: "0.9rem", fontWeight: 800 }}>
+                    AI로 구성해보기 (Pro 월구독)
+                  </span>
+                  {isLoadingSubscription ? (
+                    <StatusBadge label="구독 확인 중" tone="neutral" size="sm" />
+                  ) : isProActive ? (
+                    <StatusBadge label="Pro 월구독 활성" tone="chartreuse" size="sm" />
+                  ) : (
+                    <StatusBadge label="Pro 전용 · 월 9,900원" tone="warning" size="sm" />
+                  )}
+                </div>
+
+                {isProActive && (
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    type="button"
+                    isLoading={isSubscribing}
+                    onClick={handleCancelSubscription}
+                  >
+                    테스트 구독 해지
+                  </Button>
+                )}
+              </div>
+
+              {subscriptionMessage && (
+                <div className="cmt-notice" style={{ marginBottom: "10px", fontSize: "0.82rem" }}>
+                  {subscriptionMessage}
+                </div>
+              )}
+
+              {!isProActive ? (
+                <div>
+                  <p style={{ fontSize: "0.83rem", color: "var(--text-muted)", margin: "0 0 12px 0", lineHeight: 1.5 }}>
+                    강의 메모, 목차, `.txt` / `.md` 참고 자료를 넘기면 AI가 단원별 커리큘럼과 학습 목표를 자동으로
+                    구조화해 드립니다. Pro 월구독(월 9,900원) 튜터 전용 기능입니다.
+                  </p>
+                  <div style={{ display: "flex", gap: "8px", flexWrap: "wrap", alignItems: "center" }}>
+                    <select
+                      aria-label="테스트 결제 수단"
+                      value={paymentMethod}
+                      onChange={(e) => setPaymentMethod(e.target.value as SubscriptionPaymentMethod)}
+                      className="cmt-form-field__input"
+                      style={{ width: "auto", minWidth: "130px" }}
+                    >
+                      <option value="card">신용·체크카드</option>
+                      <option value="easy_pay">간편결제</option>
+                      <option value="bank_transfer">계좌이체</option>
+                    </select>
+                    <Button
+                      type="button"
+                      variant="primary"
+                      isLoading={isSubscribing}
+                      onClick={handleSubscribePro}
+                    >
+                      테스트 월구독 시작하기 (월 9,900원)
+                    </Button>
+                  </div>
+                </div>
+              ) : (
+                <div style={{ display: "flex", flexDirection: "column", gap: "10px" }}>
+                  <p style={{ fontSize: "0.82rem", color: "var(--text-muted)", margin: 0 }}>
+                    입력한 세부 분야(<strong>{customTopic.trim() || selectedCategoryMeta?.label}</strong>)와
+                    아래 참고 자료·목차를 분석해 단원별 커리큘럼을 작성합니다.
+                    {subscription?.receiptNo ? ` (결제 영수증: ${subscription.receiptNo})` : ""}
+                  </p>
+
+                  <textarea
+                    aria-label="참고 자료 및 강의 목차"
+                    value={sourceMaterial}
+                    onChange={(e) => setSourceMaterial(e.target.value)}
+                    rows={4}
+                    className="cmt-form-field__textarea"
+                    placeholder={
+                      "강의 목차, 핵심 키워드, 수업 메모를 붙여넣거나 .txt / .md 파일을 불러오세요.\n예:\n1. App Router 구조와 Server Component\n2. Route Handlers와 데이터 패칭\n3. 인증·에러 처리 및 배포 최적화"
+                    }
+                  />
+
+                  <div
+                    style={{
+                      display: "flex",
+                      justifyContent: "space-between",
+                      alignItems: "center",
+                      flexWrap: "wrap",
+                      gap: "10px",
+                    }}
+                  >
+                    <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
+                      <input
+                        ref={fileInputRef}
+                        type="file"
+                        accept=".txt,.md,text/plain,text/markdown"
+                        onChange={handleSourceFileSelect}
+                        style={{ display: "none" }}
+                      />
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        onClick={() => fileInputRef.current?.click()}
+                      >
+                        📄 .txt / .md 자료 불러오기
+                      </Button>
+                      {uploadedFileName && (
+                        <span style={{ fontSize: "0.78rem", color: "var(--text-muted)" }}>
+                          불러온 파일: <strong>{uploadedFileName}</strong>
+                        </span>
+                      )}
+                      {sourceMaterial && (
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="ghost"
+                          onClick={() => {
+                            setSourceMaterial("");
+                            setUploadedFileName(null);
+                            if (fileInputRef.current) fileInputRef.current.value = "";
+                          }}
+                        >
+                          자료 비우기
+                        </Button>
+                      )}
+                    </div>
+
+                    <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
+                      <select
+                        aria-label="단원 수"
+                        value={aiSessionCount}
+                        onChange={(e) => setAiSessionCount(e.target.value)}
+                        className="cmt-form-field__input"
+                        style={{ width: "105px" }}
+                      >
+                        {[2, 3, 4, 5, 6, 7, 8].map((n) => (
+                          <option key={n} value={n}>
+                            {n}단원
+                          </option>
+                        ))}
+                      </select>
+                      <Button
+                        type="button"
+                        variant="primary"
+                        isLoading={isGeneratingDraft}
+                        onClick={handleGenerateDraft}
+                      >
+                        AI로 단원 구성하기
+                      </Button>
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {draftError && (
+                <div className="cmt-notice cmt-notice--critical" role="alert" style={{ marginTop: "10px" }}>
+                  {draftError}
+                </div>
+              )}
+
+              {curriculumSource === "ai_generated" && (
+                <div
+                  className="cmt-notice"
+                  style={{
+                    marginTop: "10px",
+                    display: "flex",
+                    justifyContent: "space-between",
+                    alignItems: "center",
+                    gap: "8px",
+                    flexWrap: "wrap",
+                  }}
+                >
+                  <span style={{ fontSize: "0.82rem" }}>
+                    AI 초안({generatorVersion ?? "rule-based"})이 아래 학습 목표·단원 목록에 반영되었습니다.
+                    내용을 검토하고 자유롭게 수정한 뒤 등록해주세요.
+                  </span>
+                  <Button size="sm" variant="ghost" type="button" onClick={() => setCurriculumSource("manual")}>
+                    직접 작성으로 표시 전환
+                  </Button>
+                </div>
+              )}
+            </div>
+
+            {/* 단원 입력 리스트 */}
             <div style={{ display: "flex", flexDirection: "column", gap: "10px" }}>
               {units.map((unit, idx) => (
                 <div
@@ -440,6 +826,38 @@ function NewCourseContent() {
                   )}
                 </div>
               ))}
+            </div>
+
+            {/* 단원 목록 하단: AI PDF 교재 생성 (Pro 추후 제공) 안내 배너 */}
+            <div
+              style={{
+                marginTop: "16px",
+                padding: "14px 16px",
+                borderRadius: "var(--radius-md)",
+                border: "1px dashed var(--border-subtle)",
+                background: "var(--bg-subtle)",
+                display: "flex",
+                justifyContent: "space-between",
+                alignItems: "center",
+                flexWrap: "wrap",
+                gap: "12px",
+              }}
+            >
+              <div>
+                <div style={{ display: "flex", alignItems: "center", gap: "8px", marginBottom: "4px" }}>
+                  <span style={{ fontSize: "0.88rem", fontWeight: 800, color: "var(--text-main)" }}>
+                    AI PDF 교재 생성 (Pro 추후 제공)
+                  </span>
+                  <StatusBadge label="추후 제공 예정" tone="purple" size="sm" />
+                </div>
+                <p style={{ fontSize: "0.8rem", color: "var(--text-muted)", margin: 0 }}>
+                  작성된 {units.filter((u) => u.title.trim()).length}개 단원 커리큘럼과 참고 자료를 바탕으로
+                  수업용 PDF 교재·연습문제집을 자동 생성하는 기능이 Pro 월구독에 연동될 예정입니다.
+                </p>
+              </div>
+              <Button type="button" size="sm" variant="secondary" disabled>
+                PDF 교재 생성 (준비 중)
+              </Button>
             </div>
           </div>
 

@@ -220,11 +220,16 @@ export default function CourseDetailPage() {
   const tutorName = tutorProfile?.displayName || "교육자";
   const tutorSchool = tutorProfile?.school || "";
   const subject = subjects.find((s) => s.id === course.subjectId);
+  const effectiveCategory = course.category || subject?.category || null;
   const subjectCategoryLabel =
     subject?.categoryLabel ??
-    SUBJECT_CATEGORIES.find((cat) => cat.id === subject?.category)?.label ??
+    SUBJECT_CATEGORIES.find((cat) => cat.id === effectiveCategory)?.label ??
     null;
   const subjectName = subject?.name ?? "전공 튜터링";
+  const customTopic = course.customTopic?.trim() || null;
+  const effectiveCapacity = typeof course.capacity === "number" && course.capacity > 0 ? course.capacity : 1;
+  const isGroupClass = course.classFormat === "group" || effectiveCapacity > 1;
+  const formatBadgeLabel = isGroupClass ? `1:N 그룹 (최대 ${effectiveCapacity}명)` : "1:1 개인 과외";
   const lifeZoneName = lifeZones.find((z) => z.id === course.lifeZoneId)?.name ?? "캠퍼스 인근";
   const courseMinutes = course.totalMinutes && course.totalMinutes > 0 ? course.totalMinutes : 60;
   const unitBreakdown = Array.isArray(course.unitBreakdown) ? course.unitBreakdown : [];
@@ -306,7 +311,20 @@ export default function CourseDetailPage() {
             color: "var(--charcoal-deep)",
           }}
         >
-          {subjectName}
+          {customTopic ?? subjectName}
+        </span>
+        <span
+          style={{
+            fontSize: "0.78rem",
+            fontWeight: 800,
+            padding: "4px 12px",
+            borderRadius: "var(--radius-full)",
+            background: isGroupClass ? "var(--charcoal-deep)" : "var(--bg-ivory)",
+            color: isGroupClass ? "var(--electric-chartreuse)" : "var(--charcoal-deep)",
+            border: "1px solid var(--border-subtle)",
+          }}
+        >
+          {formatBadgeLabel}
         </span>
         <span
           style={{
@@ -325,6 +343,18 @@ export default function CourseDetailPage() {
 
       {/* Course Title & Learning Goal */}
       <div>
+        {customTopic && (
+          <div
+            style={{
+              fontSize: "0.86rem",
+              fontWeight: 700,
+              color: "var(--primary-olive)",
+              marginBottom: "6px",
+            }}
+          >
+            세부 분야: {customTopic}
+          </div>
+        )}
         <h1
           style={{
             fontSize: "clamp(1.5rem, 4vw, 2.2rem)",
@@ -340,8 +370,24 @@ export default function CourseDetailPage() {
         <p style={{ fontSize: "1rem", color: "var(--text-muted)", lineHeight: 1.6 }}>
           {course.sampleDescription ||
             course.expectedOutcome ||
-            "1:1 맞춤 전공 튜터링으로 핵심 개념부터 실전 적용까지 차근차근 익혀보세요."}
+            "맞춤 전공 튜터링으로 핵심 개념부터 실전 적용까지 차근차근 익혀보세요."}
         </p>
+        {isGroupClass && (
+          <div
+            style={{
+              marginTop: "12px",
+              padding: "10px 14px",
+              borderRadius: "var(--radius-md)",
+              background: "var(--bg-ivory)",
+              border: "1px solid var(--border-subtle)",
+              fontSize: "0.84rem",
+              color: "var(--charcoal-deep)",
+              fontWeight: 600,
+            }}
+          >
+            이 수업은 최대 {effectiveCapacity}명까지 함께 듣는 1:N 그룹 수업입니다. 동일 회차 시간대에 각 학생별로 개별 예약과 결제가 진행됩니다.
+          </div>
+        )}
       </div>
 
       {/* Tutor Profile Summary Card (Stitch 3._class_detail) */}
@@ -513,7 +559,7 @@ export default function CourseDetailPage() {
                   fontWeight: 700,
                 }}
               >
-                #{subjectName}
+                #{customTopic ?? subjectName}
               </span>
               <span
                 style={{

@@ -102,19 +102,23 @@ function CoursesPageContent() {
       ? subjects
       : subjects.filter((sub) => sub.category === selectedCategoryTab);
 
-  // Filter courses by category tab (subject.category) and search keyword
+  // Filter courses by category tab (course.category || subject.category) and search keyword (including customTopic)
   const filteredCourses = courses.filter((c) => {
     const subject = getSubject(c.subjectId);
-    if (selectedCategoryTab !== "all" && subject?.category !== selectedCategoryTab) {
+    const effectiveCategory = c.category || subject?.category;
+    if (selectedCategoryTab !== "all" && effectiveCategory !== selectedCategoryTab) {
       return false;
     }
     if (!searchKeyword.trim()) return true;
     const q = searchKeyword.toLowerCase();
+    const categoryMetaLabel =
+      SUBJECT_CATEGORIES.find((cat) => cat.id === effectiveCategory)?.label ?? "";
     const titleMatch = c.learningGoal.toLowerCase().includes(q);
     const descMatch = (c.sampleDescription ?? "").toLowerCase().includes(q);
+    const customTopicMatch = (c.customTopic ?? "").toLowerCase().includes(q);
     const subjectMatch = (subject?.name ?? c.subjectId).toLowerCase().includes(q);
-    const categoryMatch = (subject?.categoryLabel ?? "").toLowerCase().includes(q);
-    return titleMatch || descMatch || subjectMatch || categoryMatch;
+    const categoryMatch = (subject?.categoryLabel ?? categoryMetaLabel).toLowerCase().includes(q);
+    return titleMatch || descMatch || customTopicMatch || subjectMatch || categoryMatch;
   });
 
   return (
@@ -389,7 +393,16 @@ function CoursesPageContent() {
           {filteredCourses.map((c) => {
             const subject = getSubject(c.subjectId);
             const subjectName = subject?.name ?? c.subjectId;
-            const categoryLabel = subject?.categoryLabel;
+            const effectiveCategory = c.category || subject?.category;
+            const categoryLabel =
+              subject?.categoryLabel ??
+              SUBJECT_CATEGORIES.find((cat) => cat.id === effectiveCategory)?.label;
+            const customTopic = c.customTopic?.trim() || null;
+            const effectiveCapacity = typeof c.capacity === "number" && c.capacity > 0 ? c.capacity : 1;
+            const isGroupClass = c.classFormat === "group" || effectiveCapacity > 1;
+            const formatBadgeLabel = isGroupClass
+              ? `1:N 그룹 (최대 ${effectiveCapacity}명)`
+              : "1:1 개인 과외";
             const lifeZoneName = getLifeZoneName(c.lifeZoneId);
 
             return (
@@ -432,7 +445,20 @@ function CoursesPageContent() {
                         fontWeight: 700,
                       }}
                     >
-                      {subjectName}
+                      {customTopic ?? subjectName}
+                    </span>
+                    <span
+                      style={{
+                        padding: "3px 10px",
+                        borderRadius: "var(--radius-full)",
+                        background: isGroupClass ? "var(--charcoal-deep)" : "var(--bg-ivory)",
+                        color: isGroupClass ? "var(--electric-chartreuse)" : "var(--charcoal-deep)",
+                        fontSize: "0.74rem",
+                        fontWeight: 700,
+                        border: "1px solid var(--border-subtle)",
+                      }}
+                    >
+                      {formatBadgeLabel}
                     </span>
                     <FreelancerNotice variant="badge" />
                     <VerificationBadges badges={tutorSummaries[c.tutorId]?.verificationBadges} />
@@ -509,6 +535,18 @@ function CoursesPageContent() {
                     </div>
                   </div>
                   <div style={{ flex: 1, minWidth: 0 }}>
+                    {customTopic && (
+                      <div
+                        style={{
+                          fontSize: "0.78rem",
+                          fontWeight: 700,
+                          color: "var(--primary-olive)",
+                          marginBottom: "4px",
+                        }}
+                      >
+                        세부 분야: {customTopic}
+                      </div>
+                    )}
                     <h2
                       style={{
                         fontSize: "1.15rem",
@@ -563,7 +601,7 @@ function CoursesPageContent() {
                     <div>
                       <div style={{ fontSize: "0.72rem", color: "var(--text-dim)" }}>수업 시간</div>
                       <div style={{ fontWeight: 700, color: "var(--charcoal-deep)" }}>
-                        {c.totalMinutes ?? 60}분 속성 (1:1 협의)
+                        {c.totalMinutes ?? 60}분 집중 ({isGroupClass ? "그룹 협의" : "1:1 협의"})
                       </div>
                     </div>
                   </div>
@@ -585,9 +623,9 @@ function CoursesPageContent() {
                       groups
                     </span>
                     <div>
-                      <div style={{ fontSize: "0.72rem", color: "var(--text-dim)" }}>정원</div>
+                      <div style={{ fontSize: "0.72rem", color: "var(--text-dim)" }}>수업 형태 · 정원</div>
                       <div style={{ fontWeight: 700, color: "var(--charcoal-deep)" }}>
-                        1:1 단일 차시
+                        {formatBadgeLabel}
                       </div>
                     </div>
                   </div>
@@ -597,7 +635,7 @@ function CoursesPageContent() {
                 <div style={{ display: "flex", justifyContent: "flex-end", gap: "10px", paddingTop: "4px" }}>
                   <Link href={`/courses/${c.id}`}>
                     <Button variant="primary" size="sm">
-                      <span>수업 상세 및 1:1 협의</span>
+                      <span>{isGroupClass ? "수업 상세 및 그룹 참여" : "수업 상세 및 1:1 협의"}</span>
                       <span className="material-symbols-outlined" style={{ fontSize: "16px" }}>
                         arrow_forward
                       </span>

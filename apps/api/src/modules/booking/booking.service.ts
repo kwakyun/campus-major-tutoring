@@ -1,4 +1,4 @@
-import { Inject, Injectable, Logger } from "@nestjs/common";
+import { Inject, Injectable, Logger, Optional } from "@nestjs/common";
 import { randomUUID } from "node:crypto";
 import { intervalsOverlap } from "@campus-major-tutoring/domain-time";
 import { BookingCreatedEvent, DomainEventBus } from "../../common/domain-events";
@@ -7,6 +7,7 @@ import { IdempotencyStore } from "../../common/idempotency.store";
 import { UNIT_OF_WORK, type UnitOfWork } from "../../common/persistence/unit-of-work";
 import { BillingService } from "../billing/billing.service";
 import type { PaymentMethod } from "../billing/billing.types";
+import { CourseService } from "../course/course.service";
 import { NegotiationService } from "../negotiation/negotiation.service";
 import { BOOKING_REPOSITORY, type BookingRepositoryPort } from "./booking.repository.port";
 import {
@@ -34,6 +35,7 @@ export class BookingService {
     private readonly events: DomainEventBus,
     private readonly idempotency: IdempotencyStore,
     @Inject(UNIT_OF_WORK) private readonly uow: UnitOfWork,
+    @Optional() private readonly courses?: CourseService,
   ) {}
 
   /**
@@ -68,16 +70,56 @@ export class BookingService {
       );
     }
 
-    // IMP-04: 같은 튜터의 확정 점유 시간과 [start, end) 규칙으로 겹치는지 본다. 맞닿음은 허용한다.
+    // IMP-04 & V3 1:N 그룹 정원 검증:
+    // - 타 수업 또는 비동일·어긋나게 겹치는 시간 점유 -> 409 SCHEDULE_CONFLICT
+    // - 동일 courseId + 정확히 같은 [scheduledStart, scheduledEnd) 슬롯:
+    //   * 동일 학습자 중복 예약 -> 409 CONDITION_NOT_MET
+    //   * 1:1(capacity <= 1) 수업 타 학습자 충돌 -> 409 SCHEDULE_CONFLICT
+    //   * 1:N(capacity > 1) 그룹 수업 정원 초과 -> 409 CONDITION_NOT_MET
+    //   * 정원 미만 -> 동시 예약 허용
+    const capacity = this.courses?.getCourseCapacity(conv.courseId) ?? 1;
     const requested = interval(proposal.scheduledStart, proposal.scheduledEnd);
-    const conflict = this.bookings
-      .listOccupationsByTutor(conv.tutorId)
-      .some((occ) => intervalsOverlap(interval(occ.start, occ.end), requested));
-    if (conflict) {
+    const requestedStartMs = requested.startAt.getTime();
+    const requestedEndMs = requested.endAt.getTime();
+    const tutorOccupations = this.bookings.listOccupationsByTutor(conv.tutorId);
+
+    const sameSlotOccupations = [];
+    const otherOccupations = [];
+    for (const occ of tutorOccupations) {
+      if (
+        occ.courseId === conv.courseId &&
+        Date.parse(occ.start) === requestedStartMs &&
+        Date.parse(occ.end) === requestedEndMs
+      ) {
+        sameSlotOccupations.push(occ);
+      } else {
+        otherOccupations.push(occ);
+      }
+    }
+
+    const hasOtherConflict = otherOccupations.some((occ) =>
+      intervalsOverlap(interval(occ.start, occ.end), requested),
+    );
+    if (hasOtherConflict) {
       throw new DomainError(
         "SCHEDULE_CONFLICT",
         "교육자의 해당 시간대에 이미 다른 예약이 확정되어 있어 시간을 점유할 수 없습니다.",
       );
+    }
+
+    if (sameSlotOccupations.some((occ) => occ.learnerId === conv.learnerId)) {
+      throw new DomainError("CONDITION_NOT_MET", "이미 해당 회차에 예약한 학습자입니다.");
+    }
+
+    if (capacity <= 1 && sameSlotOccupations.length >= 1) {
+      throw new DomainError(
+        "SCHEDULE_CONFLICT",
+        "교육자의 해당 시간대에 이미 다른 예약이 확정되어 있어 시간을 점유할 수 없습니다.",
+      );
+    }
+
+    if (sameSlotOccupations.length >= capacity) {
+      throw new DomainError("CONDITION_NOT_MET", `수업 정원(${capacity}명)이 모두 마감되었습니다.`);
     }
 
     const now = new Date().toISOString();
@@ -102,6 +144,8 @@ export class BookingService {
     this.bookings.addOccupation({
       id: `occ-${randomUUID()}`,
       tutorId: conv.tutorId,
+      courseId: conv.courseId,
+      learnerId: conv.learnerId,
       bookingId: booking.id,
       start: proposal.scheduledStart,
       end: proposal.scheduledEnd,

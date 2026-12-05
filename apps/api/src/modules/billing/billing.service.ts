@@ -1,5 +1,8 @@
-import { Inject, Injectable, Logger } from "@nestjs/common";
+import { Inject, Injectable, Logger, Optional } from "@nestjs/common";
 import { DomainError } from "../../common/errors";
+import { BASE_TUTOR_FEE_BPS, evaluateTutorTier, type TutorTierSummary } from "../identity/tutor-tier.policy";
+import { REVIEW_REPOSITORY, type ReviewRepositoryPort } from "../reviews/review.repository.port";
+import type { ReviewsService } from "../reviews/reviews.service";
 import { BILLING_REPOSITORY, BillingRepositoryPort } from "./billing.repository.port";
 import {
   CreatePaymentObligationInput,
@@ -9,7 +12,7 @@ import {
   TutorSettlementItem,
   TutorSettlementSummary,
 } from "./billing.types";
-import { calculateTuitionFees } from "./fee-calculator";
+import { calculateTieredTuitionFees, calculateTuitionFees } from "./fee-calculator";
 import { PAYMENT_GATEWAY, PaymentGatewayPort } from "./payment-gateway.port";
 
 @Injectable()
@@ -19,17 +22,63 @@ export class BillingService {
   constructor(
     @Inject(BILLING_REPOSITORY) private readonly repo: BillingRepositoryPort,
     @Inject(PAYMENT_GATEWAY) private readonly gateway: PaymentGatewayPort,
+    @Optional()
+    @Inject(REVIEW_REPOSITORY)
+    private readonly reviewsOrRepo?:
+      | ReviewRepositoryPort
+      | Pick<ReviewsService, "getTutorReviewStats">,
   ) {}
+
+  getCapturedCountByTutor(tutorId: string): number {
+    return this.repo
+      .listObligationsByTutorId(tutorId)
+      .filter((ob) => ob.status === "captured").length;
+  }
+
+  private getTutorAverageRating(tutorId: string): number | null {
+    if (!this.reviewsOrRepo) return null;
+    if ("getTutorReviewStats" in this.reviewsOrRepo) {
+      return this.reviewsOrRepo.getTutorReviewStats(tutorId).averageRating;
+    }
+    const items = this.reviewsOrRepo.listByTutor(tutorId, false);
+    if (items.length === 0) return null;
+    const sum = items.reduce((acc, r) => acc + r.rating, 0);
+    return Math.round((sum / items.length) * 10) / 10;
+  }
+
+  getTutorTierSummary(tutorId: string): TutorTierSummary {
+    return evaluateTutorTier({
+      tutorId,
+      completedCount: this.getCapturedCountByTutor(tutorId),
+      averageRating: this.getTutorAverageRating(tutorId),
+    });
+  }
 
   /**
    * 예약 생성 시 원자적으로 호출되는 납부 의무 생성 인터페이스
    */
   createPaymentObligation(input: CreatePaymentObligationInput): PaymentObligationRecord {
-    const fees = calculateTuitionFees(
-      input.agreedPriceAmount,
-      input.depositAmount ?? 0,
-      input.educatorFeeBps ?? 1500,
-    );
+    const tierSummary = this.getTutorTierSummary(input.tutorId);
+    const hasExplicitFeeBps = input.educatorFeeBps !== undefined;
+
+    const fees = hasExplicitFeeBps
+      ? calculateTuitionFees(
+          input.agreedPriceAmount,
+          input.depositAmount ?? 0,
+          input.educatorFeeBps,
+        )
+      : calculateTieredTuitionFees(
+          input.agreedPriceAmount,
+          input.depositAmount ?? 0,
+          tierSummary.baseFeeBps,
+          tierSummary.discountBps,
+        );
+
+    const baseFeeBps = BASE_TUTOR_FEE_BPS;
+    const effectiveFeeBps = fees.educatorFeeBps;
+    const discountBps = hasExplicitFeeBps
+      ? Math.max(0, baseFeeBps - effectiveFeeBps)
+      : tierSummary.discountBps;
 
     const now = new Date().toISOString();
     const record: PaymentObligationRecord = {
@@ -43,6 +92,10 @@ export class BillingService {
       educatorFeeAmount: fees.educatorFeeAmount,
       tutorPayoutAmount: fees.tutorPayoutAmount,
       depositAmount: fees.depositAmount,
+      tutorTier: tierSummary.tier,
+      baseFeeBps,
+      discountBps,
+      effectiveFeeBps,
       status: "pending",
       createdAt: now,
       updatedAt: now,
@@ -50,7 +103,7 @@ export class BillingService {
 
     this.repo.saveObligation(record);
     this.logger.log(
-      `[PaymentObligationCreated] Booking ${input.bookingId} -> Total ₩${record.totalAmount} (Fee ₩${record.educatorFeeAmount}, Payout ₩${record.tutorPayoutAmount})`,
+      `[PaymentObligationCreated] Booking ${input.bookingId} (${tierSummary.tier}, ${effectiveFeeBps}bps) -> Total ₩${record.totalAmount} (Fee ₩${record.educatorFeeAmount}, Payout ₩${record.tutorPayoutAmount})`,
     );
 
     return record;
@@ -223,6 +276,7 @@ export class BillingService {
    */
   getTutorSettlements(tutorId: string): TutorSettlementSummary {
     const obligations = this.repo.listObligationsByTutorId(tutorId);
+    const tierSummary = this.getTutorTierSummary(tutorId);
     let pendingAmount = 0;
     let authorizedEscrowAmount = 0;
     let capturedPayoutAmount = 0;
@@ -239,6 +293,11 @@ export class BillingService {
         totalPlatformFeeAmount += ob.educatorFeeAmount;
       }
 
+      const itemBaseFeeBps = ob.baseFeeBps ?? BASE_TUTOR_FEE_BPS;
+      const itemEffectiveFeeBps = ob.effectiveFeeBps ?? ob.educatorFeeBps;
+      const itemDiscountBps =
+        ob.discountBps ?? Math.max(0, itemBaseFeeBps - itemEffectiveFeeBps);
+
       return {
         obligationId: ob.id,
         bookingId: ob.bookingId,
@@ -247,6 +306,10 @@ export class BillingService {
         educatorFeeBps: ob.educatorFeeBps,
         educatorFeeAmount: ob.educatorFeeAmount,
         tutorPayoutAmount: ob.tutorPayoutAmount,
+        tutorTier: ob.tutorTier ?? tierSummary.tier,
+        baseFeeBps: itemBaseFeeBps,
+        discountBps: itemDiscountBps,
+        effectiveFeeBps: itemEffectiveFeeBps,
         status: ob.status,
         receiptNo: tx?.receiptNo,
         paymentMethod: tx?.paymentMethod,
@@ -257,7 +320,15 @@ export class BillingService {
 
     return {
       tutorId,
-      feeRateBps: 1500,
+      tier: tierSummary.tier,
+      tierLabel: tierSummary.tierLabel,
+      baseFeeBps: tierSummary.baseFeeBps,
+      discountBps: tierSummary.discountBps,
+      effectiveFeeBps: tierSummary.effectiveFeeBps,
+      feeRateBps: tierSummary.effectiveFeeBps,
+      completedCount: tierSummary.completedCount,
+      averageRating: tierSummary.averageRating,
+      nextTier: tierSummary.nextTier,
       pendingAmount,
       authorizedEscrowAmount,
       capturedPayoutAmount,

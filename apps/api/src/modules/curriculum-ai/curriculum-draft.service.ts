@@ -4,7 +4,9 @@ import { UnitBreakdownItem } from "../course/course.types";
 
 export interface CurriculumDraftRequest {
   topic: string;
+  category?: string;
   subjectId?: string;
+  sourceMaterial?: string;
   level?: string;
   sessionCount?: number;
 }
@@ -19,36 +21,35 @@ export interface CurriculumDraftResult {
   topic: string;
 }
 
+interface ParsedSourceItem {
+  heading: string;
+  detail?: string;
+}
+
+const CATEGORY_LABELS: Record<string, string> = {
+  it: "IT · 소프트웨어",
+  eng: "공학 · 자연과학",
+  biz: "경영 · 경제 · 상경",
+  hum: "인문 · 사회 · 법학",
+  design: "디자인 · 미디어",
+  lang: "어학 · 글로벌",
+  career: "취업 · 직무 실무",
+};
+
 /**
- * 튜터가 입력한 "가르치고 싶은 분야"로부터 커리큘럼 초안을 생성한다
- * (에드혹 추가, 사용자 요청 — MVP 기록(git 태그 mvp-final) 참고).
+ * 튜터가 입력한 "세부 강의 분야(topic)" 및 참고 자료/목차(`sourceMaterial`)로부터 커리큘럼 초안을 생성한다.
  *
- * 설계 근거: docs/ai/contracts-proposal.md §5가 이미 `POST /internal/v1/drafts`
- * ("작업ID, 목표·수준·시간·교육자 제공 사실 → 접수결과/검증된 초안")를 커리큘럼
- * 초안 생성 내부 계약으로 예약해 두었다. 다만 그 내부 AI 서비스는 S09 착수 시
- * 별도 계약으로 관리하기로 이미 결정되어 있고(docs/api/internal-contracts.md §7),
- * 아직 존재하지 않는다 — 실제 LLM/임베딩 제공자 계약도 미체결 상태다(.env.example에
- * SUPABASE_*·PAYMENTS_PROVIDER_API_KEY처럼 "미확보"로 표시된 값만 있고, 허구의
- * API 키를 만들어내지 않는다는 프로젝트 원칙을 따른다).
- *
- * 그래서 이 서비스는 규칙 기반(템플릿) 생성기로 **임시 대체**한다. "AI 커리큘럼
- * 자동생성"이라는 사용자 대상 기능은 제공하되, 내부 구현은 결정론적 로직이라는
- * 점을 코드·계약 문서 양쪽에 명시한다(진행 상황을 완료로 위장하지 않는다는
- * 프로젝트 원칙, 예: S03-gate.md "정직하게 남긴 미완료 항목"과 동일 원칙).
- * 실제 LLM 연동 시 이 클래스의 generateDraft() 내부 구현만 교체하면 되도록
- * 컨트롤러·계약(요청/응답 스키마)은 이미 최종 형태로 설계했다.
- *
- * 대체 경로: contracts-proposal.md §5 "커리큘럼 초안 생성 실패 → 입력한 초안 유지,
- * 직접 작성 경로로 전환" 원칙과 동일하게, 이 엔드포인트는 저장을 하지 않는
- * 순수 조회성 초안 생성이다 — 튜터는 초안을 그대로 쓰거나 자유롭게 수정한 뒤
- * 기존 POST /tutor/courses로 제출해야 실제 커리큘럼이 된다(자동 게시 없음).
+ * - 현재 서버 구현은 실제 외부 LLM API 대신 결정론적 규칙 기반 파서·템플릿 생성기로 동작한다.
+ * - `sourceMaterial`이 주어지면 줄바꿈·마크다운 헤딩(`#`)·목록(`-`, `1.`)·구분자(`,`, `->`)를 분석해
+ *   단원별 커리큘럼(`unitBreakdown`), `learningGoal`, `expectedOutcome`에 반영한다.
+ * - 아무것도 저장하지 않는 순수 조회성 초안 생성이며, 튜터가 검토·수정 후 `POST /tutor/courses`로 제출한다.
  */
 @Injectable()
 export class CurriculumDraftService {
   private readonly logger = new Logger(CurriculumDraftService.name);
 
-  /** 실제 LLM 연동 전 임시 규칙 기반 생성기 버전 태그 — 응답에 그대로 노출해 투명성을 지킨다. */
-  static readonly GENERATOR_VERSION = "rule-based-template-v1";
+  /** 실제 LLM 연동 전 규칙 기반 생성기 버전 태그 — 응답에 그대로 노출해 투명성을 지킨다. */
+  static readonly GENERATOR_VERSION = "rule-based-template-v2";
 
   private static readonly SESSION_TEMPLATE: Array<{ title: string; description: string }> = [
     {
@@ -91,16 +92,28 @@ export class CurriculumDraftService {
       throw new DomainError("VALIDATION_ERROR", "topic(가르치고 싶은 분야)을 입력해주세요.");
     }
 
-    const sessionCount = this.normalizeSessionCount(input.sessionCount);
+    const parsedItems = this.parseSourceMaterial(input.sourceMaterial);
+    const sessionCount = this.resolveSessionCount(input.sessionCount, parsedItems.length);
     const levelLabel = this.levelLabel(input.level);
+    const categoryLabel = input.category ? CATEGORY_LABELS[input.category] : undefined;
 
-    const unitBreakdown = this.buildUnitBreakdown(topic, sessionCount);
-    const learningGoal = `${topic} ${levelLabel} 완성 — 핵심 개념부터 실전 적용까지 ${sessionCount}단계 학습`;
-    const expectedOutcome = `${topic}의 핵심 개념을 스스로 설명하고, 관련 문제·과제를 독립적으로 해결할 수 있는 상태`;
-    const totalMinutes = sessionCount * 20; // 단원당 대략 20분 기준 초안 — 실제 1회 진행 시간은 튜터가 조정
+    const unitBreakdown = this.buildUnitBreakdown(topic, sessionCount, parsedItems);
+    const keywordSummary = this.buildKeywordSummary(parsedItems);
+
+    const learningGoal = keywordSummary
+      ? `${topic} ${levelLabel} 완성 — ${keywordSummary} 중심 ${sessionCount}단계 실전 커리큘럼`
+      : categoryLabel
+        ? `[${categoryLabel}] ${topic} ${levelLabel} 완성 — 핵심 개념부터 실전 적용까지 ${sessionCount}단계 학습`
+        : `${topic} ${levelLabel} 완성 — 핵심 개념부터 실전 적용까지 ${sessionCount}단계 학습`;
+
+    const expectedOutcome = keywordSummary
+      ? `${topic}의 핵심(${keywordSummary})을 이해하고, 강의 자료 기반의 실전 문제·산출물을 독립적으로 완성할 수 있는 상태`
+      : `${topic}의 핵심 개념을 스스로 설명하고, 관련 문제·과제를 독립적으로 해결할 수 있는 상태`;
+
+    const totalMinutes = sessionCount * 20;
 
     this.logger.debug(
-      `[CurriculumDraft] topic="${topic}" level=${levelLabel} sessionCount=${sessionCount} generator=${CurriculumDraftService.GENERATOR_VERSION}`,
+      `[CurriculumDraft] topic="${topic}" category=${input.category ?? "-"} sourceItems=${parsedItems.length} level=${levelLabel} sessionCount=${sessionCount} generator=${CurriculumDraftService.GENERATOR_VERSION}`,
     );
 
     return {
@@ -114,9 +127,14 @@ export class CurriculumDraftService {
     };
   }
 
-  private normalizeSessionCount(count?: number): number {
-    if (!count || Number.isNaN(count)) return 4;
-    return Math.min(Math.max(Math.trunc(count), 2), CurriculumDraftService.SESSION_TEMPLATE.length);
+  private resolveSessionCount(explicitCount: number | undefined, parsedCount: number): number {
+    if (explicitCount !== undefined && explicitCount !== null && !Number.isNaN(explicitCount)) {
+      return Math.min(Math.max(Math.trunc(explicitCount), 2), CurriculumDraftService.SESSION_TEMPLATE.length);
+    }
+    if (parsedCount >= 2) {
+      return Math.min(parsedCount, CurriculumDraftService.SESSION_TEMPLATE.length);
+    }
+    return 4;
   }
 
   private levelLabel(level?: string): string {
@@ -136,15 +154,111 @@ export class CurriculumDraftService {
       case "시험대비":
       case "자격대비":
         return "전공/자격 대비";
+      case "career_prep":
+        return "직무·실무 대비";
       default:
         return "기초";
     }
   }
 
-  private buildUnitBreakdown(topic: string, sessionCount: number): UnitBreakdownItem[] {
-    return CurriculumDraftService.SESSION_TEMPLATE.slice(0, sessionCount).map((item, idx) => ({
-      title: `${idx + 1}단원: ${topic} ${item.title}`,
-      description: item.description,
-    }));
+  private parseSourceMaterial(sourceMaterial?: string): ParsedSourceItem[] {
+    const raw = sourceMaterial?.trim();
+    if (!raw) return [];
+
+    const rawLines = raw
+      .split(/\r?\n/)
+      .map((line) => line.trim())
+      .filter((line) => line.length > 0 && !/^[-=_*`]{3,}$/.test(line));
+
+    let segments = rawLines;
+    if (rawLines.length === 1) {
+      const splitSingle = rawLines[0]
+        .split(/\s*(?:,|;|\||->|→)\s*/)
+        .map((s) => s.trim())
+        .filter((s) => s.length > 0);
+      if (splitSingle.length >= 2) {
+        segments = splitSingle;
+      }
+    }
+
+    const items: ParsedSourceItem[] = [];
+    for (const seg of segments) {
+      const cleaned = seg
+        .replace(/^#+\s*/, "")
+        .replace(/^[-*•·]\s+/, "")
+        .replace(/^(?:\d+[.)]\s*|(?:제?\s*\d+\s*(?:단원|주차|강|장)|week\s*\d+|unit\s*\d+|chapter\s*\d+|session\s*\d+)\s*[:：.)-]?\s*)/i, "")
+        .trim();
+
+      if (!cleaned) continue;
+
+      const splitColon = cleaned.match(/^([^:：—–-]{2,42}?)\s*(?::|：|—|–|\s-\s)\s*(.+)$/);
+      if (splitColon) {
+        items.push({
+          heading: splitColon[1].trim(),
+          detail: splitColon[2].trim(),
+        });
+      } else {
+        items.push({ heading: cleaned });
+      }
+    }
+
+    return items;
+  }
+
+  private buildKeywordSummary(items: ParsedSourceItem[]): string {
+    if (items.length === 0) return "";
+    const keywords = items
+      .slice(0, 3)
+      .map((item) => item.heading.slice(0, 24))
+      .filter((k) => k.length > 0);
+    return keywords.join(" · ");
+  }
+
+  private buildUnitBreakdown(
+    topic: string,
+    sessionCount: number,
+    parsedItems: ParsedSourceItem[],
+  ): UnitBreakdownItem[] {
+    if (parsedItems.length === 0) {
+      return CurriculumDraftService.SESSION_TEMPLATE.slice(0, sessionCount).map((item, idx) => ({
+        title: `${idx + 1}단원: ${topic} ${item.title}`,
+        description: item.description,
+      }));
+    }
+
+    const units: UnitBreakdownItem[] = [];
+    for (let idx = 0; idx < sessionCount; idx += 1) {
+      const template = CurriculumDraftService.SESSION_TEMPLATE[idx];
+      const mapped = parsedItems[idx];
+
+      if (mapped) {
+        const extraItems =
+          idx === sessionCount - 1 && parsedItems.length > sessionCount
+            ? parsedItems.slice(sessionCount).map((extra) => extra.heading)
+            : [];
+
+        const detailParts = [
+          mapped.detail
+            ? mapped.detail
+            : `${topic}의 '${mapped.heading}' 핵심 내용을 이해하고 예제·실습으로 점검한다.`,
+        ];
+        if (extraItems.length > 0) {
+          detailParts.push(`추가 연계 주제: ${extraItems.join(", ")}`);
+        }
+
+        units.push({
+          title: `${idx + 1}단원: ${mapped.heading}`,
+          description: detailParts.join(" "),
+        });
+      } else {
+        const anchor = parsedItems[idx % parsedItems.length].heading;
+        units.push({
+          title: `${idx + 1}단원: ${anchor} — ${template.title}`,
+          description: `${anchor} 내용을 바탕으로 ${template.description}`,
+        });
+      }
+    }
+
+    return units;
   }
 }

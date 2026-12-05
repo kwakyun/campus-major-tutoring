@@ -14,6 +14,7 @@ import { NegotiationModule } from "./modules/negotiation/negotiation.module";
 import { RecommendationsModule } from "./modules/recommendations/recommendations.module";
 import { ReferenceModule } from "./modules/reference/reference.module";
 import { ReviewsModule } from "./modules/reviews/reviews.module";
+import { SubscriptionModule } from "./modules/subscription/subscription.module";
 import { testSupportModules } from "./modules/test-support/test-support.module";
 import { VerificationsModule } from "./modules/verifications/verifications.module";
 
@@ -29,6 +30,7 @@ import { VerificationsModule } from "./modules/verifications/verifications.modul
     AvailabilityModule,
     CourseModule,
     CurriculumAiModule,
+    SubscriptionModule,
     VerificationsModule,
     IdentityModule,
     MatchingModule,

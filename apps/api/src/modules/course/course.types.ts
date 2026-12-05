@@ -15,6 +15,7 @@
  */
 export type CourseStatus = "draft" | "pending_review" | "published" | "unpublished";
 export type CurriculumSource = "manual" | "ai_generated";
+export type ClassFormat = "one_on_one" | "group";
 
 export interface UnitBreakdownItem {
   title: string;
@@ -30,6 +31,9 @@ export interface CourseRecord {
   id: string;
   tutorId: string;
   subjectId: string;
+  category?: string | null;
+  customTopic?: string | null;
+  classFormat: ClassFormat;
   lifeZoneId: string;
   targetAudience: string | null;
   prerequisiteLevel: string | null; // 값 없음 = "수준 확인 필요", 부적격 처리 아님

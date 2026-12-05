@@ -34,6 +34,8 @@ export interface BookingRecord {
 export interface TimeSlotOccupation {
   id: string;
   tutorId: string;
+  courseId: string;
+  learnerId: string;
   bookingId: string;
   start: string; // ISO
   end: string; // ISO

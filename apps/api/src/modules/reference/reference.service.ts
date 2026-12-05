@@ -29,6 +29,18 @@ export class ReferenceService {
     }
   }
 
+  findSubjectById(id: string): Subject | undefined {
+    return this.repo.findSubjectById(id);
+  }
+
+  requireCategoryDefaultSubject(category: string): Subject {
+    const subject = this.repo.findCategoryDefaultSubject(category);
+    if (!subject) {
+      throw new DomainError("VALIDATION_ERROR", `존재하지 않는 대분류(category)입니다: ${category}`);
+    }
+    return subject;
+  }
+
   requireLifeZone(id: string): void {
     if (!this.repo.lifeZoneExists(id)) {
       throw new DomainError("VALIDATION_ERROR", `존재하지 않는 lifeZoneId입니다: ${id}`);

@@ -4,7 +4,14 @@ import { IdempotencyStore } from "../../common/idempotency.store";
 import { SessionUser } from "../auth/session-user";
 import { AvailabilityService } from "../availability/availability.service";
 import { ReferenceService } from "../reference/reference.service";
-import { CourseRecord, CourseStatus, CurriculumVersionRecord, isPubliclyVisible, TimeWindow } from "./course.types";
+import {
+  ClassFormat,
+  CourseRecord,
+  CourseStatus,
+  CurriculumVersionRecord,
+  isPubliclyVisible,
+  TimeWindow,
+} from "./course.types";
 import { CoursesRepository, CreateCourseInput, ListPublicCoursesFilter, UpdateCourseInput } from "./courses.repository";
 
 export interface CandidateQuery {
@@ -31,6 +38,27 @@ function requireTutor(user: SessionUser): void {
   }
 }
 
+function validateCapacity(capacity: number | null | undefined): void {
+  if (capacity === undefined || capacity === null) return;
+  if (typeof capacity !== "number" || !Number.isInteger(capacity) || capacity < 1 || capacity > 20) {
+    throw new DomainError("VALIDATION_ERROR", "수업 정원(capacity)은 1 이상 20 이하의 정수여야 합니다.");
+  }
+}
+
+function validateClassFormat(classFormat: ClassFormat | undefined): void {
+  if (classFormat === undefined) return;
+  if (classFormat !== "one_on_one" && classFormat !== "group") {
+    throw new DomainError("VALIDATION_ERROR", "classFormat은 one_on_one 또는 group이어야 합니다.");
+  }
+}
+
+function normalizeCustomTopic(customTopic: string | null | undefined): string | null | undefined {
+  if (customTopic === undefined) return undefined;
+  if (customTopic === null) return null;
+  const trimmed = customTopic.trim();
+  return trimmed.length > 0 ? trimmed : null;
+}
+
 /** 수업(course) 도메인 서비스. 다른 모듈은 수업 데이터를 이 서비스로만 조회한다. */
 @Injectable()
 export class CourseService {
@@ -54,6 +82,17 @@ export class CourseService {
     return record;
   }
 
+  /** 내부/타 모듈(예: BookingService)용 단건 조회. */
+  findById(id: string): CourseRecord | undefined {
+    return this.courses.findById(id);
+  }
+
+  /** 예약 정원 조회용: 미존재 수업(테스트 더미 등)이나 null인 경우 기본값 1을 반환한다. */
+  getCourseCapacity(courseId: string): number {
+    const cap = this.courses.findById(courseId)?.capacity;
+    return typeof cap === "number" && Number.isInteger(cap) && cap >= 1 ? cap : 1;
+  }
+
   listMine(user: SessionUser): CourseRecord[] {
     requireTutor(user);
     return this.courses.listByTutor(user.userId);
@@ -64,19 +103,43 @@ export class CourseService {
     if (!idempotencyKey) {
       throw new DomainError("VALIDATION_ERROR", "Idempotency-Key 헤더가 필요합니다.");
     }
-    if (!body?.learningGoal || !body?.subjectId || !body?.lifeZoneId || body?.askingPrice === undefined) {
-      throw new DomainError("VALIDATION_ERROR", "learningGoal·subjectId·lifeZoneId·askingPrice는 필수입니다.");
+    if (!body?.learningGoal || (!body?.subjectId && !body?.category) || !body?.lifeZoneId || body?.askingPrice === undefined) {
+      throw new DomainError("VALIDATION_ERROR", "learningGoal·subjectId(또는 category)·lifeZoneId·askingPrice는 필수입니다.");
     }
     if (body.askingPrice < 0) {
       throw new DomainError("VALIDATION_ERROR", "askingPrice는 0 이상이어야 합니다.");
     }
-    this.reference.requireSubject(body.subjectId);
+    validateCapacity(body.capacity);
+    validateClassFormat(body.classFormat);
+
+    let resolvedSubjectId: string;
+    let resolvedCategory: string | null;
+    if (body.subjectId) {
+      this.reference.requireSubject(body.subjectId);
+      resolvedSubjectId = body.subjectId;
+      resolvedCategory = this.reference.findSubjectById(body.subjectId)?.category ?? body.category ?? null;
+    } else {
+      const defaultSubject = this.reference.requireCategoryDefaultSubject(body.category as string);
+      resolvedSubjectId = defaultSubject.id;
+      resolvedCategory = defaultSubject.category;
+    }
     this.reference.requireLifeZone(body.lifeZoneId);
 
     const cached = this.idempotency.checkExisting(user.userId, "createCourse", idempotencyKey, body);
     if (cached) return cached as CourseRecord;
 
-    const record = this.courses.create(user.userId, body);
+    const capacity = body.capacity ?? 1;
+    const classFormat: ClassFormat = capacity > 1 ? "group" : "one_on_one";
+    const normalizedInput: CreateCourseInput = {
+      ...body,
+      subjectId: resolvedSubjectId,
+      category: resolvedCategory,
+      customTopic: normalizeCustomTopic(body.customTopic) ?? null,
+      capacity,
+      classFormat,
+    };
+
+    const record = this.courses.create(user.userId, normalizedInput);
     this.idempotency.save(user.userId, "createCourse", idempotencyKey, body, record);
     return record;
   }
@@ -86,15 +149,37 @@ export class CourseService {
     if (body.status === "published") {
       throw new DomainError("FORBIDDEN", "수업 공개 승인은 관리자 심사 후에만 가능합니다.");
     }
-    if (body.subjectId !== undefined || body.lifeZoneId !== undefined) {
-      const current = this.courses.requireOwned(id, user.userId);
-      this.reference.requireSubject(body.subjectId ?? current.subjectId);
-      this.reference.requireLifeZone(body.lifeZoneId ?? current.lifeZoneId);
-    }
     if (body.askingPrice !== undefined && body.askingPrice < 0) {
       throw new DomainError("VALIDATION_ERROR", "askingPrice는 0 이상이어야 합니다.");
     }
-    return this.courses.update(id, user.userId, body);
+    validateCapacity(body.capacity);
+    validateClassFormat(body.classFormat);
+
+    const patch: UpdateCourseInput = { ...body };
+    if (body.customTopic !== undefined) {
+      patch.customTopic = normalizeCustomTopic(body.customTopic);
+    }
+
+    if (
+      body.subjectId !== undefined ||
+      body.lifeZoneId !== undefined ||
+      (body.category !== undefined && body.category !== null)
+    ) {
+      const current = this.courses.requireOwned(id, user.userId);
+      if (body.subjectId !== undefined) {
+        this.reference.requireSubject(body.subjectId);
+        patch.category = this.reference.findSubjectById(body.subjectId)?.category ?? body.category ?? null;
+      } else if (body.category !== undefined && body.category !== null) {
+        const defaultSubject = this.reference.requireCategoryDefaultSubject(body.category);
+        patch.subjectId = defaultSubject.id;
+        patch.category = defaultSubject.category;
+      } else {
+        this.reference.requireSubject(current.subjectId);
+      }
+      this.reference.requireLifeZone(body.lifeZoneId ?? current.lifeZoneId);
+    }
+
+    return this.courses.update(id, user.userId, patch);
   }
 
   cloneVersion(user: SessionUser, courseId: string, clonedFromCourseId: string | null): CurriculumVersionRecord {

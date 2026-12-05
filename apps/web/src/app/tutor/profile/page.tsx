@@ -3,9 +3,14 @@
 import { useEffect, useState, type FormEvent } from "react";
 import {
   ApiError,
+  BASE_TUTOR_FEE_BPS,
+  formatFeePercent,
+  getMyTutorTier,
   getTutorPublicProfile,
+  getTutorTierBadgeTone,
   upsertTutorProfile,
   type TutorCareerItem,
+  type TutorTierSummary,
 } from "../../../lib/api-client";
 import { apiEndpoint } from "../../../lib/generated/api-operations";
 import { request } from "../../../lib/api/http";
@@ -41,6 +46,7 @@ function TutorProfileContent() {
   const [careers, setCareers] = useState<TutorCareerItem[]>([{ label: "", verified: false }]);
 
   const [verifications, setVerifications] = useState<VerificationRecord[]>([]);
+  const [tierInfo, setTierInfo] = useState<TutorTierSummary | null>(null);
   const [verType, setVerType] = useState<VerificationType>("school_enrollment");
   const [evidenceKey, setEvidenceKey] = useState("");
 
@@ -55,15 +61,17 @@ function TutorProfileContent() {
     setIsLoading(true);
     setErrorText(null);
     try {
-      const [profile, myVers] = await Promise.all([
+      const [profile, myVers, myTier] = await Promise.all([
         getTutorPublicProfile(userId).catch(() => null),
         request<VerificationRecord[]>(apiEndpoint("GET /verifications")).catch(() => [] as VerificationRecord[]),
+        getMyTutorTier().catch(() => null),
       ]);
       if (profile) {
         setSchool(profile.school ?? "");
         setMajor(profile.major ?? "");
       }
       setVerifications(Array.isArray(myVers) ? myVers : []);
+      setTierInfo(myTier);
     } catch (err) {
       setErrorText(err instanceof Error ? err.message : "프로필 조회에 실패했습니다.");
     } finally {
@@ -173,6 +181,41 @@ function TutorProfileContent() {
       </div>
 
       <FreelancerNotice variant="banner" />
+
+      {/* 튜터 등급 및 수수료 혜택 현황 */}
+      <Card>
+        <CardBody>
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "12px" }}>
+            <div style={{ display: "flex", flexDirection: "column", gap: "4px" }}>
+              <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
+                <strong style={{ fontSize: "0.98rem", color: "var(--charcoal-deep)" }}>
+                  내 튜터 등급 및 수수료 혜택
+                </strong>
+                <StatusBadge
+                  label={`${tierInfo?.tierLabel ?? "일반"} 튜터`}
+                  tone={getTutorTierBadgeTone(tierInfo?.tier ?? "standard")}
+                  size="sm"
+                />
+                <StatusBadge
+                  label={`적용 수수료 ${formatFeePercent(tierInfo?.effectiveFeeBps ?? BASE_TUTOR_FEE_BPS)}`}
+                  tone={(tierInfo?.discountBps ?? 0) > 0 ? "positive" : "neutral"}
+                  size="sm"
+                />
+              </div>
+              <p style={{ margin: 0, fontSize: "0.84rem", color: "var(--text-muted)" }}>
+                {tierInfo?.nextTier
+                  ? `완료 ${tierInfo.completedCount}건 · 평점 ${tierInfo.averageRating !== null ? tierInfo.averageRating.toFixed(1) : "-"} | 다음 ${tierInfo.nextTier.tierLabel}(수수료 ${formatFeePercent(tierInfo.nextTier.effectiveFeeBps)})까지 완료 ${Math.max(0, tierInfo.nextTier.requiredCompletedCount - tierInfo.completedCount)}건 (평점 ${tierInfo.nextTier.requiredAverageRating.toFixed(1)}+) · 골드 달성 시 5%`
+                  : tierInfo
+                    ? `완료 ${tierInfo.completedCount}건 · 평점 ${tierInfo.averageRating !== null ? tierInfo.averageRating.toFixed(1) : "-"} | 골드 달성으로 누적 10% 감면(수수료 5%) 적용 중`
+                    : "기본 수수료 15% → 브론즈 13% → 실버 10% → 골드 5% 누적 감면이 적용됩니다."}
+              </p>
+            </div>
+            <span style={{ fontSize: "0.8rem", fontWeight: 700, color: "var(--primary-olive)" }}>
+              골드(5%) 진행 {tierInfo?.completedCount ?? 0}/25건
+            </span>
+          </div>
+        </CardBody>
+      </Card>
 
       {errorText && (
         <div

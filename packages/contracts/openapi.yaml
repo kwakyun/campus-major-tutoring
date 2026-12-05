@@ -101,6 +101,9 @@ components:
         id: { type: string }
         tutorId: { type: string }
         subjectId: { type: string }
+        category: { type: string, nullable: true, description: "7대 단과·직군 대분류" }
+        customTopic: { type: string, nullable: true, description: "튜터가 직접 입력한 세부 강의 분야" }
+        classFormat: { type: string, enum: [one_on_one, group], default: one_on_one }
         lifeZoneId: { type: string }
         targetAudience: { type: string }
         prerequisiteLevel: { type: string, nullable: true, description: "값 없음은 '수준 확인 필요'로 표현, 부적격 처리 금지" }
@@ -340,6 +343,37 @@ components:
         fee: { $ref: '#/components/schemas/Money' }
         payable: { $ref: '#/components/schemas/Money' }
         status: { type: string, enum: [PENDING, HELD, RELEASED, PAID, FAILED], description: "HELD = 분쟁 접수로 지급 보류(payments/contracts-proposal.md §2)" }
+    TutorTierSummary:
+      type: object
+      properties:
+        tutorId: { type: string }
+        tier: { type: string, enum: [standard, bronze, silver, gold] }
+        tierLabel: { type: string }
+        baseFeeBps: { type: integer }
+        discountBps: { type: integer }
+        effectiveFeeBps: { type: integer }
+        completedCount: { type: integer }
+        averageRating: { type: number, nullable: true }
+        nextTier:
+          type: object
+          nullable: true
+          properties:
+            tier: { type: string }
+            tierLabel: { type: string }
+            discountBps: { type: integer }
+            effectiveFeeBps: { type: integer }
+            requiredCompletedCount: { type: integer }
+            requiredAverageRating: { type: number }
+    TutorSubscription:
+      type: object
+      properties:
+        tutorId: { type: string }
+        planCode: { type: string, enum: [free, pro_monthly] }
+        status: { type: string, enum: [active, canceled, expired] }
+        monthlyPriceKrw: { type: integer }
+        currentPeriodStart: { type: string, format: date-time, nullable: true }
+        currentPeriodEnd: { type: string, format: date-time, nullable: true }
+        receiptNo: { type: string, nullable: true }
     LearningOutcome:
       type: object
       description: "접근 권한: 본인 학습자·해당 세션 교육자·필요 업무 권한 운영자만 (authorization.md §2)"
@@ -842,14 +876,67 @@ paths:
         "200": { description: "지급 성공/실패/재처리 상태 목록" }
   /tutor/settlements:
     get:
-      summary: 로그인한 프리랜서 튜터 본인의 정산 내역 조회
+      summary: 로그인한 프리랜서 튜터 본인의 정산 내역 및 등급 수수료 감면 정보 조회
       responses:
         "200":
           content:
             application/json:
               schema:
-                type: array
-                items: { $ref: '#/components/schemas/Settlement' }
+                type: object
+                properties:
+                  tutorId: { type: string }
+                  tier: { type: string, enum: [standard, bronze, silver, gold] }
+                  baseFeeBps: { type: integer }
+                  discountBps: { type: integer }
+                  effectiveFeeBps: { type: integer }
+                  feeRateBps: { type: integer }
+                  items:
+                    type: array
+                    items: { $ref: '#/components/schemas/Settlement' }
+        "403": { $ref: '#/components/responses/Forbidden' }
+  /tutor/tier:
+    get:
+      summary: 로그인한 튜터 본인의 등급 및 수수료 감면 혜택 조회
+      responses:
+        "200":
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TutorTierSummary' }
+        "403": { $ref: '#/components/responses/Forbidden' }
+  /tutor/subscription:
+    get:
+      summary: 로그인한 튜터 본인의 Pro 월구독 상태 조회
+      responses:
+        "200":
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TutorSubscription' }
+        "403": { $ref: '#/components/responses/Forbidden' }
+  /tutor/subscription/subscribe:
+    post:
+      summary: Pro 월구독 시작 (테스트 결제 게이트웨이 연동)
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                paymentMethod: { type: string, enum: [card, bank_transfer, easy_pay] }
+      responses:
+        "200":
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TutorSubscription' }
+        "403": { $ref: '#/components/responses/Forbidden' }
+  /tutor/subscription/cancel:
+    post:
+      summary: Pro 월구독 해지
+      responses:
+        "200":
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TutorSubscription' }
         "403": { $ref: '#/components/responses/Forbidden' }
   /tutor/courses:
     get:
@@ -893,7 +980,9 @@ paths:
               required: [topic]
               properties:
                 topic: { type: string, description: "튜터가 가르치고 싶은 분야/키워드" }
+                category: { type: string, description: "7대 단과·직군 대분류" }
                 subjectId: { type: string, description: "선택 — 주어지면 존재 여부만 검증" }
+                sourceMaterial: { type: string, description: "Pro 구독 튜터가 제공하는 강의 자료/목차/메모" }
                 level: { type: string, enum: [introductory, intermediate, advanced, exam_prep] }
                 sessionCount: { type: integer, minimum: 2, maximum: 8, default: 4 }
       responses:
@@ -915,6 +1004,18 @@ paths:
                   topic: { type: string }
         "400": { $ref: '#/components/responses/ValidationError' }
         "403": { $ref: '#/components/responses/Forbidden' }
+  /tutor/courses/{id}/textbook-pdf:
+    post:
+      x-status: planned
+      x-milestone: M7
+      summary: Pro 월구독 튜터용 커리큘럼 기반 AI PDF 교재 생성 (추후 제공)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "202": { description: PDF 교재 생성 작업 등록 }
   /tutor/courses/{id}:
     patch:
       summary: 교육자 수업 수정 및 상태 전이
