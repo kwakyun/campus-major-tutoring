@@ -1,4 +1,5 @@
 import { Injectable } from "@nestjs/common";
+import { ResettableForTest } from "../../common/resettable";
 import { DomainError } from "../../common/errors";
 import {
   ConversationRecord,
@@ -8,10 +9,24 @@ import {
 } from "./negotiation.types";
 
 @Injectable()
-export class NegotiationRepository {
+export class NegotiationRepository implements ResettableForTest {
   private conversations = new Map<string, ConversationRecord>();
   private proposals = new Map<string, ProposalRecord>();
   private messagesByConversation = new Map<string, ChatMessageRecord[]>();
+
+  resetForTest(): void {
+    this.conversations.clear();
+    this.proposals.clear();
+    this.messagesByConversation.clear();
+  }
+
+  /** 예약이 생긴 협의방을 agreed로 바꾼다. 이후 새 제안서를 받지 않는다. */
+  markAgreed(conversationId: string): void {
+    const conv = this.conversations.get(conversationId);
+    if (!conv) return;
+    conv.status = "agreed";
+    conv.updatedAt = new Date().toISOString();
+  }
 
   createConversation(
     courseId: string,
@@ -117,7 +132,7 @@ export class NegotiationRepository {
       throw new DomainError("NOT_FOUND", "해당 협의방을 찾을 수 없습니다.");
     }
     if ((isTutor ? conv.tutorId : conv.learnerId) !== proposedBy) {
-      throw new DomainError("FORBIDDEN", "협의 당사자만 제안할 수 있습니다.", 403);
+      throw new DomainError("FORBIDDEN", "협의 당사자만 제안할 수 있습니다.");
     }
     if (conv.status !== "active") {
       throw new DomainError("CONDITION_NOT_MET", "종료되거나 이미 예약된 협의방에서는 제안서를 발행할 수 없습니다.");
@@ -200,7 +215,7 @@ export class NegotiationRepository {
       throw new DomainError("NOT_FOUND", "협의방을 찾을 수 없습니다.");
     }
     if ((isTutor ? conv.tutorId : conv.learnerId) !== userId) {
-      throw new DomainError("FORBIDDEN", "협의 당사자만 동의할 수 있습니다.", 403);
+      throw new DomainError("FORBIDDEN", "협의 당사자만 동의할 수 있습니다.");
     }
 
     // 최신 제안서인지 검증 (구버전 수락 차단: STALE_PROPOSAL)

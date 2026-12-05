@@ -1,6 +1,7 @@
 import { Injectable } from "@nestjs/common";
+import { ResettableForTest } from "../../common/resettable";
 import { DomainError } from "../../common/errors";
-import { TimeWindow } from "../catalog/course.types";
+import { TimeWindow } from "../course/course.types";
 
 export type LearningRequestStatus = "open" | "matched" | "waitlisted" | "expired" | "withdrawn";
 export type AcquisitionChannel = "organic" | "community_post" | "referral_manual" | "paid_ad" | "direct";
@@ -85,11 +86,18 @@ const SEED_REQUESTS: LearningRequestRecord[] = [
 ];
 
 @Injectable()
-export class LearningRequestsRepository {
-  private records = new Map<string, LearningRequestRecord>(
-    SEED_REQUESTS.map((r): [string, LearningRequestRecord] => [r.id, r]),
-  );
+export class LearningRequestsRepository implements ResettableForTest {
+  private records = new Map<string, LearningRequestRecord>();
   private seq = 1000;
+
+  constructor() {
+    this.resetForTest();
+  }
+
+  resetForTest(): void {
+    this.records = new Map(SEED_REQUESTS.map((r): [string, LearningRequestRecord] => [r.id, structuredClone(r)]));
+    this.seq = 1000;
+  }
 
   create(learnerId: string, input: CreateLearningRequestInput): LearningRequestRecord {
     const record: LearningRequestRecord = {
@@ -117,12 +125,12 @@ export class LearningRequestsRepository {
 
   requireOwnedOrOperator(id: string, user: { userId: string; roles: string[]; operatorPermissions?: string[] }): LearningRequestRecord {
     const record = this.records.get(id);
-    if (!record) throw new DomainError("NOT_FOUND", "학습 요청을 찾을 수 없습니다.", 404);
+    if (!record) throw new DomainError("NOT_FOUND", "학습 요청을 찾을 수 없습니다.");
 
     const isOwner = record.learnerId === user.userId;
     const isOperator = user.roles.includes("operator") && user.operatorPermissions?.includes("ops.matching");
     if (!isOwner && !isOperator) {
-      throw new DomainError("FORBIDDEN", "본인 또는 매칭 담당 운영자만 조회할 수 있습니다.", 403);
+      throw new DomainError("FORBIDDEN", "본인 또는 매칭 담당 운영자만 조회할 수 있습니다.");
     }
     return record;
   }
@@ -139,9 +147,9 @@ export class LearningRequestsRepository {
   /** 학습자 본인의 철회만 허용한다(운영자는 assist()로 별도 처리). */
   withdraw(id: string, learnerId: string): LearningRequestRecord {
     const record = this.records.get(id);
-    if (!record) throw new DomainError("NOT_FOUND", "학습 요청을 찾을 수 없습니다.", 404);
+    if (!record) throw new DomainError("NOT_FOUND", "학습 요청을 찾을 수 없습니다.");
     if (record.learnerId !== learnerId) {
-      throw new DomainError("FORBIDDEN", "본인 학습 요청만 철회할 수 있습니다.", 403);
+      throw new DomainError("FORBIDDEN", "본인 학습 요청만 철회할 수 있습니다.");
     }
     record.status = "withdrawn";
     return record;
@@ -156,7 +164,7 @@ export class LearningRequestsRepository {
     note: string | null,
   ): LearningRequestRecord {
     const record = this.records.get(id);
-    if (!record) throw new DomainError("NOT_FOUND", "학습 요청을 찾을 수 없습니다.", 404);
+    if (!record) throw new DomainError("NOT_FOUND", "학습 요청을 찾을 수 없습니다.");
 
     if (nextStatus === "waitlisted" || nextStatus === "expired") {
       if (!reason) {

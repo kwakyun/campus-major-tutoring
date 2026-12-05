@@ -1,6 +1,7 @@
 import { Injectable } from "@nestjs/common";
+import { ResettableForTest } from "../../common/resettable";
 import { DomainError } from "../../common/errors";
-import { TimeWindow } from "../catalog/course.types";
+import { TimeWindow } from "../course/course.types";
 
 export type WaitlistStatus = "open" | "notified" | "matched" | "expired" | "withdrawn";
 const ACTIVE_STATUSES: WaitlistStatus[] = ["open", "notified"];
@@ -50,11 +51,18 @@ const SEED_WAITLIST_ENTRIES: WaitlistEntryRecord[] = [
 ];
 
 @Injectable()
-export class WaitlistEntriesRepository {
-  private records = new Map<string, WaitlistEntryRecord>(
-    SEED_WAITLIST_ENTRIES.map((r): [string, WaitlistEntryRecord] => [r.id, r]),
-  );
+export class WaitlistEntriesRepository implements ResettableForTest {
+  private records = new Map<string, WaitlistEntryRecord>();
   private seq = 1000;
+
+  constructor() {
+    this.resetForTest();
+  }
+
+  resetForTest(): void {
+    this.records = new Map(SEED_WAITLIST_ENTRIES.map((r): [string, WaitlistEntryRecord] => [r.id, structuredClone(r)]));
+    this.seq = 1000;
+  }
 
   /** 같은 학습자가 같은 학습 요청에 이미 활성(open/notified) 대기 신청이 있으면
    * 그 레코드를 그대로 반환한다(중복 신청 처리). */
@@ -87,9 +95,9 @@ export class WaitlistEntriesRepository {
 
   withdraw(id: string, learnerId: string): WaitlistEntryRecord {
     const record = this.records.get(id);
-    if (!record) throw new DomainError("NOT_FOUND", "대기 신청을 찾을 수 없습니다.", 404);
+    if (!record) throw new DomainError("NOT_FOUND", "대기 신청을 찾을 수 없습니다.");
     if (record.learnerId !== learnerId) {
-      throw new DomainError("FORBIDDEN", "본인 대기 신청만 철회할 수 있습니다.", 403);
+      throw new DomainError("FORBIDDEN", "본인 대기 신청만 철회할 수 있습니다.");
     }
     record.status = "withdrawn";
     return record;

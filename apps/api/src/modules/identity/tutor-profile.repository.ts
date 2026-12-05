@@ -1,4 +1,5 @@
 import { Injectable } from "@nestjs/common";
+import { ResettableForTest } from "../../common/resettable";
 
 export interface TutorProfileRecord {
   userId: string;
@@ -46,10 +47,16 @@ const SEED_PROFILES: TutorProfileRecord[] = [
 ];
 
 @Injectable()
-export class TutorProfileRepository {
-  private profiles = new Map<string, TutorProfileRecord>(
-    SEED_PROFILES.map((p): [string, TutorProfileRecord] => [p.userId, p]),
-  );
+export class TutorProfileRepository implements ResettableForTest {
+  private profiles = new Map<string, TutorProfileRecord>();
+
+  constructor() {
+    this.resetForTest();
+  }
+
+  resetForTest(): void {
+    this.profiles = new Map(SEED_PROFILES.map((p): [string, TutorProfileRecord] => [p.userId, structuredClone(p)]));
+  }
 
   upsert(
     userId: string,

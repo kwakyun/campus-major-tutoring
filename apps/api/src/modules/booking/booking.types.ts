@@ -1,11 +1,9 @@
 import { PaymentObligationRecord } from "../billing/billing.types";
 
-export type BookingStatus =
-  | "pending_payment"
-  | "confirmed"
-  | "in_progress"
-  | "completed"
-  | "cancelled";
+/**
+ * IMP-07-R2: 완료·취소·환불은 M3 에스크로에서 설계하므로, 지금은 두 상태만 쓴다.
+ */
+export type BookingStatus = "pending_payment" | "confirmed";
 
 export interface BookingRecord {
   id: string;

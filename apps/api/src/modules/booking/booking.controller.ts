@@ -1,49 +1,36 @@
-import {
-  Controller,
-  Get,
-  Post,
-  Param,
-  Body,
-  UseGuards,
-} from "@nestjs/common";
-import { SessionGuard } from "../auth/session.guard";
+import { Body, Controller, Get, HttpStatus, Param, Post, Res, UseGuards } from "@nestjs/common";
+import type { Response } from "express";
 import { CurrentUser } from "../auth/current-user.decorator";
+import { SessionGuard } from "../auth/session.guard";
 import { SessionUser } from "../auth/session-user";
 import { BookingService } from "./booking.service";
 import { CreateBookingInput } from "./booking.types";
 
 @Controller("bookings")
+@UseGuards(SessionGuard)
 export class BookingController {
-  constructor(private readonly bookingService: BookingService) {}
+  constructor(private readonly bookings: BookingService) {}
 
+  /** 새 예약은 201, 같은 협의방·제안서의 재요청은 기존 예약과 200 (IMP-02-R9). */
   @Post()
-  @UseGuards(SessionGuard)
-  createBooking(
-    @CurrentUser() user: SessionUser,
-    @Body() body: CreateBookingInput,
-  ) {
-    return this.bookingService.createBooking(
-      body.conversationId,
-      body.proposalId,
-      user.userId,
-    );
+  createBooking(@CurrentUser() user: SessionUser, @Body() body: CreateBookingInput, @Res({ passthrough: true }) res: Response) {
+    const { created, response } = this.bookings.createBooking(body?.conversationId, body?.proposalId, user.userId);
+    res.status(created ? HttpStatus.CREATED : HttpStatus.OK);
+    return response;
   }
 
   @Get()
-  @UseGuards(SessionGuard)
   listMyBookings(@CurrentUser() user: SessionUser) {
-    return this.bookingService.listBookingsByUser(user.userId);
+    return this.bookings.listBookingsByUser(user.userId);
   }
 
   @Get(":id")
-  @UseGuards(SessionGuard)
   getBooking(@CurrentUser() user: SessionUser, @Param("id") id: string) {
-    return this.bookingService.requireParticipant(id, user.userId);
+    return this.bookings.requireParticipant(id, user.userId);
   }
 
   @Post(":id/pay")
-  @UseGuards(SessionGuard)
   payBooking(@CurrentUser() user: SessionUser, @Param("id") id: string) {
-    return this.bookingService.confirmPayment(id, user.userId);
+    return this.bookings.confirmPayment(id, user.userId);
   }
 }

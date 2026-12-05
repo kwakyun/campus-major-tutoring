@@ -1,16 +1,42 @@
 #!/usr/bin/env node
-/**
- * OpenAPI 클라이언트 코드 생성 스텁.
- *
- * packages/contracts/openapi.yaml(S02-T05 baseline v0.2.0)로부터 apps/web/apps/api가
- * 공유할 타입/클라이언트를 생성하는 실제 파이프라인은 아직 구축되지 않았다.
- * 지금 apps/web/src/lib/api-client.ts는 필요한 엔드포인트만 수동으로 감싼 임시
- * 클라이언트를 쓰고 있다(S03-T04 handoff 참고). 이 스크립트를 실행하면 그 사실을
- * 명시적으로 알리고 0이 아닌 코드로 종료해, "생성됨"으로 착각하지 않게 한다.
- */
-console.error(
-  "[contracts:generate] 아직 구현되지 않았습니다. " +
-    "openapi.yaml → 클라이언트 코드 생성 파이프라인은 S04 이후 도입 예정입니다. " +
-    "현재는 apps/web/src/lib/api-client.ts의 수동 클라이언트를 사용하세요.",
-);
-process.exit(1);
+// openapi.yaml → apps/web/src/lib/generated/api-operations.ts 생성 (명세서 IMP-06-R5).
+// 웹 클라이언트는 이 파일의 operation 키로만 API를 호출한다. 명세에서 경로가 바뀌면 웹 타입체크가 실패한다.
+import { mkdirSync, writeFileSync } from "node:fs";
+import path from "node:path";
+import { root, specOperations } from "./contract-lib.mjs";
+
+const ops = specOperations().filter((o) => !o.planned);
+const lines = ops
+  .sort((a, b) => `${a.path} ${a.method}`.localeCompare(`${b.path} ${b.method}`))
+  .map((o) => `  "${o.method} ${o.path}": { method: "${o.method}", path: "${o.path}" },`);
+
+const out = `// 자동 생성 파일입니다. 직접 수정하지 말고 \`pnpm run contracts:generate\`를 실행하세요.
+// 원본: packages/contracts/openapi.yaml (x-status: planned 제외)
+
+export const API_OPERATIONS = {
+${lines.join("\n")}
+} as const;
+
+export type ApiOperation = keyof typeof API_OPERATIONS;
+export type HttpMethod = (typeof API_OPERATIONS)[ApiOperation]["method"];
+
+export interface ApiEndpoint {
+  method: HttpMethod;
+  path: string;
+}
+
+/** operation 키와 경로 변수로 실제 요청 경로를 만든다. */
+export function apiEndpoint(operation: ApiOperation, params: Record<string, string> = {}): ApiEndpoint {
+  const { method, path } = API_OPERATIONS[operation];
+  const resolved = path.replace(/\\{(\\w+)\\}/g, (_, name: string) => {
+    const value = params[name];
+    if (value === undefined) throw new Error(\`경로 변수 \${name}가 필요합니다: \${operation}\`);
+    return encodeURIComponent(value);
+  });
+  return { method, path: resolved };
+}
+`;
+const target = path.join(root, "apps/web/src/lib/generated/api-operations.ts");
+mkdirSync(path.dirname(target), { recursive: true });
+writeFileSync(target, out);
+console.log(`[contracts:generate] ${ops.length}개 operation → ${path.relative(root, target)}`);

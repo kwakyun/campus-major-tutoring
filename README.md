@@ -22,17 +22,19 @@
 ```text
 campus-major-tutoring/
 ├── apps/
-│   ├── api/            # NestJS 업무 서버 (포트 4000)
+│   ├── api/            # NestJS 업무 서버 (포트 4000) — 모듈: reference, availability, course,
+│   │                   #   curriculum-ai, verifications, identity, matching, recommendations,
+│   │                   #   negotiation, booking, billing (+ 로컬 전용 test-support)
 │   └── web/            # Next.js 14 웹 프론트엔드 (포트 3000)
 ├── packages/
-│   ├── contracts/      # OpenAPI·이벤트 계약 명세
+│   ├── contracts/      # OpenAPI·이벤트 계약 명세 (API 계약의 기준)
 │   ├── domain/time/    # 시간대 겹침 판정 등 순수 도메인 로직
 │   └── ui/             # 공통 UI 컴포넌트
 ├── db/
 │   ├── migrations/     # PostgreSQL 스키마 마이그레이션
 │   └── seeds/          # 로컬 개발용 시드 (허구 데이터)
 ├── docs/               # 아키텍처·정책·API 문서
-├── tests/              # 통합·e2e 테스트
+├── tests/              # 통합·e2e·블랙박스 테스트 (tests/blackbox: 구조 개선 명세 TC 자동화)
 ├── scripts/            # 마이그레이션·시드 실행 스크립트
 └── archive/mvp/        # MVP 사업 자료·디자인 시안 보관
 ```
@@ -67,7 +69,8 @@ pnpm run dev:web
 |---|---|
 | `dev-learner-prep` | 학습자 (편입·전과 준비생) |
 | `dev-learner-enrolled` | 학습자 (재학생) |
-| `dev-tutor` | 튜터 |
+| `dev-tutor` | 튜터 (미인증) |
+| `dev-tutor-verified` | 튜터 (재학 인증 완료) |
 | `dev-operator` | 운영자 |
 
 ## 스크립트
@@ -78,5 +81,14 @@ pnpm run build              # 전체 빌드
 pnpm run test               # 테스트
 pnpm run db:migrate         # DB 마이그레이션
 pnpm run db:seed            # 로컬 개발용 시드
-pnpm run contracts:generate # 계약 기반 클라이언트 생성
+pnpm run test:blackbox      # 블랙박스 테스트 (환경별로 API 서버를 직접 띄워 실행)
+pnpm run contracts:check    # 명세(openapi.yaml)와 구현 operation·오류 코드 일치 검사
+pnpm run contracts:generate # 명세 → apps/web/src/lib/generated/api-operations.ts 생성
 ```
+
+## 개발 규칙
+
+- **모듈 간 호출:** 다른 모듈의 저장소·컨트롤러를 import하지 않고, export된 서비스만 호출합니다. 모듈 간 상태 변경은 도메인 이벤트(`common/domain-events.ts`)로 전달합니다.
+- **오류 응답:** `DomainError(code, message)`만 던지면 HTTP 상태는 `common/errors.ts`의 대응표가 정합니다.
+- **API 계약:** 엔드포인트를 추가·변경하면 `openapi.yaml`을 먼저 고치고 `contracts:generate` → `contracts:check`를 실행합니다. 웹은 생성된 operation 키로만 API를 호출합니다.
+- **테스트 초기화:** 상태를 가진 저장소·서비스는 `resetForTest()`를 구현합니다. `APP_ENV=local`에서 `POST /internal/test/reset`이 모두 시드 상태로 되돌립니다.

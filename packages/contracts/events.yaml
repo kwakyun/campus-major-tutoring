@@ -1,6 +1,6 @@
 # 전공한시간 — 이벤트 계약 baseline
 # A5 제안을 A1이 통합. 발행자 구분(서버 사실 vs 클라이언트 보고)을 필드로 고정한다.
-schema_version: "0.1.1-adhoc-curriculum-draft"
+schema_version: "0.2.0"
 
 conventions:
   eventId: "각 이벤트는 고유 event_id를 가지며 재전송 시 동일 id로 중복 제거한다"
@@ -8,6 +8,12 @@ conventions:
   truthLevel: "server_fact | client_reported — client_reported는 결제·완료의 진실로 사용하지 않는다"
 
 events:
+  - name: BookingCreated
+    publisher: booking 모듈 (예약 생성 직후, 같은 처리 안에서 동기 발행)
+    subscribers: [negotiation 모듈 — 협의방 agreed 전환, 시스템 메시지 1개]
+    truthLevel: server_fact
+    payload: [eventType, eventId, occurredAt, bookingId, conversationId, proposalId, tutorId, learnerId, scheduledStart, scheduledEnd, agreedPriceAmount]
+    note: "명세서 IMP-05. 같은 eventId는 한 번만 처리한다. M3부터 아웃박스 패턴으로 전달한다."
   - name: recommendation_served
     publisher: A5(recommendations 모듈)
     truthLevel: server_fact

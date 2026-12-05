@@ -14,7 +14,7 @@ import {
   RecommendationEventInput,
   RecommendationQuery,
 } from "./recommendations.types";
-import { TimeWindow } from "../catalog/course.types";
+import { TimeWindow } from "../course/course.types";
 
 @Controller("recommendations")
 export class RecommendationsController {

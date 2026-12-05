@@ -1,5 +1,6 @@
 import { Injectable } from "@nestjs/common";
 import { DomainError } from "../../common/errors";
+import { ResettableForTest } from "../../common/resettable";
 import {
   COURSE_STATUS_TRANSITIONS,
   CourseRecord,
@@ -193,7 +194,7 @@ const SEED_COURSES: SeedCourseInput[] = [
 ];
 
 @Injectable()
-export class CoursesRepository {
+export class CoursesRepository implements ResettableForTest {
   private courses = new Map<string, CourseRecord>();
   private curriculumVersions: CurriculumVersionRecord[] = [];
   // course-seed-*는 별도 문자열 접두어를 쓰지만, 향후 실제 생성 ID(course-N)와 절대
@@ -201,6 +202,13 @@ export class CoursesRepository {
   private seq = 1000;
 
   constructor() {
+    this.resetForTest();
+  }
+
+  resetForTest(): void {
+    this.courses = new Map();
+    this.curriculumVersions = [];
+    this.seq = 1000;
     const now = new Date().toISOString();
     for (const seed of SEED_COURSES) {
       const record: CourseRecord = {
@@ -211,7 +219,7 @@ export class CoursesRepository {
         targetAudience: seed.targetAudience ?? null,
         prerequisiteLevel: seed.prerequisiteLevel ?? null,
         learningGoal: seed.learningGoal,
-        unitBreakdown: seed.unitBreakdown ?? [],
+        unitBreakdown: (seed.unitBreakdown ?? []).map((u) => ({ ...u })),
         totalMinutes: seed.totalMinutes ?? null,
         expectedOutcome: seed.expectedOutcome ?? null,
         sampleDescription: seed.sampleDescription ?? null,
@@ -294,9 +302,9 @@ export class CoursesRepository {
   /** 소유자 검사는 호출자(컨트롤러)가 아니라 여기서 강제해 검사 누락을 막는다. */
   requireOwned(id: string, tutorId: string): CourseRecord {
     const record = this.courses.get(id);
-    if (!record) throw new DomainError("NOT_FOUND", "수업을 찾을 수 없습니다.", 404);
+    if (!record) throw new DomainError("NOT_FOUND", "수업을 찾을 수 없습니다.");
     if (record.tutorId !== tutorId) {
-      throw new DomainError("FORBIDDEN", "본인 소유 수업만 수정할 수 있습니다.", 403);
+      throw new DomainError("FORBIDDEN", "본인 소유 수업만 수정할 수 있습니다.");
     }
     return record;
   }
@@ -329,9 +337,7 @@ export class CoursesRepository {
       if (!allowed.includes(patch.status)) {
         throw new DomainError(
           "CONDITION_NOT_MET",
-          `${record.status} 상태에서 ${patch.status}(으)로 전이할 수 없습니다.`,
-          409,
-        );
+          `${record.status} 상태에서 ${patch.status}(으)로 전이할 수 없습니다.`);
       }
       record.status = patch.status;
     }

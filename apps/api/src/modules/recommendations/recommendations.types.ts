@@ -1,4 +1,4 @@
-import { CourseRecord, TimeWindow } from "../catalog/course.types";
+import { CourseRecord, TimeWindow } from "../course/course.types";
 
 export type ReasonCode =
   | "REASON_LIFE_ZONE_NEAR"

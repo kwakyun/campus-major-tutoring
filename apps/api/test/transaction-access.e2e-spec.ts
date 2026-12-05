@@ -7,7 +7,7 @@ import request from "supertest";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { NegotiationRepository as NegotiationRepositoryType } from "../src/modules/negotiation/negotiation.repository";
 import type { BookingService as BookingServiceType } from "../src/modules/booking/booking.service";
-import type { CoursesRepository as CoursesRepositoryType } from "../src/modules/catalog/courses.repository";
+import type { CoursesRepository as CoursesRepositoryType } from "../src/modules/course/courses.repository";
 
 // Use one CommonJS loader so provider tokens match AppModule's DI tokens.
 const require = createRequire(import.meta.url);
@@ -15,7 +15,7 @@ const { AppModule } = require("../dist_app/app.module.js");
 const { AllExceptionsFilter } = require("../dist_app/common/http-exception.filter.js");
 const { NegotiationRepository } = require("../dist_app/modules/negotiation/negotiation.repository.js");
 const { BookingService } = require("../dist_app/modules/booking/booking.service.js");
-const { CoursesRepository } = require("../dist_app/modules/catalog/courses.repository.js");
+const { CoursesRepository } = require("../dist_app/modules/course/courses.repository.js");
 
 const learner = "seed-learner-prep-0001";
 const tutor = "seed-tutor-0001";
@@ -55,7 +55,7 @@ describe("협의·예약 HTTP 권한 및 입력 검증", () => {
     const conversation = repo.createConversation("course-1", tutor, learner);
     const proposal = repo.createProposal(conversation.id, tutor, true, input);
     repo.agreeProposal(proposal.id, learner, false);
-    return bookings.createBooking(conversation.id, proposal.id, learner).booking;
+    return bookings.createBooking(conversation.id, proposal.id, learner).response.booking;
   }
 
   it("제3자의 예약 조회와 결제를 거절하고 예약 상태를 유지한다", async () => {
@@ -85,8 +85,9 @@ describe("협의·예약 HTTP 권한 및 입력 검증", () => {
   it("실결제 모드에서는 브라우저 요청으로 결제 완료 처리할 수 없다", async () => {
     const booking = makeBooking();
     vi.stubEnv("PAYMENT_MODE", "live");
+    // IMP-07-R3: 모의 결제 비활성 환경은 409 CONDITION_NOT_MET
     await request(app.getHttpServer()).post(`/bookings/${booking.id}/pay`)
-      .set("Cookie", "session=dev-learner-prep").expect(403);
+      .set("Cookie", "session=dev-learner-prep").expect(409);
     expect(booking.status).toBe("pending_payment");
   });
 

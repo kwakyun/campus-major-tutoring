@@ -1,12 +1,12 @@
 import { Module } from "@nestjs/common";
+import { AvailabilityModule } from "../availability/availability.module";
+import { CourseModule } from "../course/course.module";
 import { RecommendationsController } from "./recommendations.controller";
 import { RecommendationsService } from "./recommendations.service";
-import { CatalogModule } from "../catalog/catalog.module";
 
 @Module({
-  imports: [CatalogModule],
+  imports: [CourseModule, AvailabilityModule],
   controllers: [RecommendationsController],
   providers: [RecommendationsService],
-  exports: [RecommendationsService],
 })
 export class RecommendationsModule {}

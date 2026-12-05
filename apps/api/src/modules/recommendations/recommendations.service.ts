@@ -1,6 +1,7 @@
 import { Injectable, Logger } from "@nestjs/common";
-import { CandidateQueryService } from "../catalog/candidate-query.service";
-import { TutorAvailabilityRepository } from "../catalog/tutor-availability.repository";
+import { ResettableForTest } from "../../common/resettable";
+import { AvailabilityService } from "../availability/availability.service";
+import { CourseService } from "../course/course.service";
 import {
   RecommendationQuery,
   RecommendationResponse,
@@ -19,18 +20,22 @@ function formatMinutes(min: number): string {
 }
 
 @Injectable()
-export class RecommendationsService {
+export class RecommendationsService implements ResettableForTest {
   private readonly logger = new Logger(RecommendationsService.name);
-  private readonly eventQueue: Array<RecommendationEventInput & { receivedAt: string }> = [];
+  private eventQueue: Array<RecommendationEventInput & { receivedAt: string }> = [];
 
   constructor(
-    private readonly candidateQuery: CandidateQueryService,
-    private readonly availabilityRepo: TutorAvailabilityRepository,
+    private readonly courses: CourseService,
+    private readonly availability: AvailabilityService,
   ) {}
+
+  resetForTest(): void {
+    this.eventQueue = [];
+  }
 
   findRecommendations(query: RecommendationQuery): RecommendationResponse {
     // 1. CandidateQueryService로 1차 유효 후보 조회 (생활권 및 과목 기준 필터, 비공개/차단 제외)
-    const rawCandidates = this.candidateQuery.findCandidates({
+    const rawCandidates = this.courses.findCandidates({
       subjectId: query.subjectId,
       lifeZoneId: query.lifeZoneId,
       desiredWindows: query.desiredWindows,
@@ -131,7 +136,7 @@ export class RecommendationsService {
   }
 
   private findAlternativeSlots(lifeZoneId: string, subjectId?: string): AlternativeTimeSlot[] {
-    const { items: allCourses } = this.candidateQuery["courses"].listPublic({
+    const { items: allCourses } = this.courses.listPublic({
       lifeZoneId,
       subjectId,
       limit: 10,
@@ -141,7 +146,7 @@ export class RecommendationsService {
     const seen = new Set<string>();
 
     for (const c of allCourses) {
-      const tutorWindows = this.availabilityRepo.getWindows(c.tutorId);
+      const tutorWindows = this.availability.getWindows(c.tutorId);
       for (const w of tutorWindows) {
         const key = `${w.start}-${w.end}`;
         if (!seen.has(key)) {

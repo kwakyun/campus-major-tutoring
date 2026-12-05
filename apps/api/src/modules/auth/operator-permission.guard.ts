@@ -29,7 +29,7 @@ export class OperatorPermissionGuard implements CanActivate {
     const user = request.user;
 
     if (!user || !user.roles.includes("operator") || !user.operatorPermissions?.includes(required)) {
-      throw new DomainError("FORBIDDEN", `이 작업에는 ${required} 권한이 필요합니다.`, 403);
+      throw new DomainError("FORBIDDEN", `이 작업에는 ${required} 권한이 필요합니다.`);
     }
     return true;
   }

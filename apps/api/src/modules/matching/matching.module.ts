@@ -1,14 +1,15 @@
 import { Module } from "@nestjs/common";
-import { CatalogModule } from "../catalog/catalog.module";
+import { ReferenceModule } from "../reference/reference.module";
+import { AdminMatchingController } from "./admin-matching.controller";
 import { LearningRequestsController } from "./learning-requests.controller";
 import { LearningRequestsRepository } from "./learning-requests.repository";
+import { MatchingService } from "./matching.service";
 import { WaitlistEntriesRepository } from "./waitlist-entries.repository";
-import { AdminMatchingController } from "./admin-matching.controller";
 
 @Module({
-  imports: [CatalogModule],
+  imports: [ReferenceModule],
   controllers: [LearningRequestsController, AdminMatchingController],
-  providers: [LearningRequestsRepository, WaitlistEntriesRepository],
-  exports: [LearningRequestsRepository, WaitlistEntriesRepository],
+  providers: [LearningRequestsRepository, WaitlistEntriesRepository, MatchingService],
+  exports: [MatchingService],
 })
 export class MatchingModule {}

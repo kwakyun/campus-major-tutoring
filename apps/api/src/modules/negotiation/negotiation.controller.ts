@@ -1,152 +1,47 @@
-import {
-  Controller,
-  Get,
-  Post,
-  Param,
-  Body,
-  UseGuards,
-  ForbiddenException,
-  NotFoundException,
-} from "@nestjs/common";
-import { SessionGuard } from "../auth/session.guard";
+import { Body, Controller, Get, Param, Post, UseGuards } from "@nestjs/common";
 import { CurrentUser } from "../auth/current-user.decorator";
+import { SessionGuard } from "../auth/session.guard";
 import { SessionUser } from "../auth/session-user";
-import { NegotiationRepository } from "./negotiation.repository";
-import { CoursesRepository } from "../catalog/courses.repository";
-import {
-  CreateConversationInput,
-  CreateProposalInput,
-  SendMessageInput,
-} from "./negotiation.types";
+import { NegotiationService } from "./negotiation.service";
+import { CreateConversationInput, CreateProposalInput, SendMessageInput } from "./negotiation.types";
 
 @Controller("conversations")
+@UseGuards(SessionGuard)
 export class NegotiationController {
-  constructor(
-    private readonly negotiationRepo: NegotiationRepository,
-    private readonly coursesRepo: CoursesRepository,
-  ) {}
+  constructor(private readonly negotiation: NegotiationService) {}
 
   @Post()
-  @UseGuards(SessionGuard)
-  createConversation(
-    @CurrentUser() user: SessionUser,
-    @Body() body: CreateConversationInput,
-  ) {
-    if (!user.roles.includes("learner")) {
-      throw new ForbiddenException("학습자 계정으로 협의를 시작해주세요.");
-    }
-    const course = this.coursesRepo.findById(body.courseId);
-    if (!course || course.status !== "published") {
-      throw new NotFoundException("해당 수업을 찾을 수 없습니다.");
-    }
-
-    return this.negotiationRepo.createConversation(
-      course.id,
-      course.tutorId,
-      user.userId,
-      body.learningRequestId,
-    );
+  createConversation(@CurrentUser() user: SessionUser, @Body() body: CreateConversationInput) {
+    return this.negotiation.createConversation(user, body);
   }
 
   @Get()
-  @UseGuards(SessionGuard)
   listMyConversations(@CurrentUser() user: SessionUser) {
-    return this.negotiationRepo.listConversationsByUser(user.userId);
+    return this.negotiation.listMine(user);
   }
 
   @Get(":id")
-  @UseGuards(SessionGuard)
   getConversation(@CurrentUser() user: SessionUser, @Param("id") id: string) {
-    const conv = this.negotiationRepo.getConversation(id);
-    if (!conv) {
-      throw new NotFoundException("협의방을 찾을 수 없습니다.");
-    }
-    if (conv.learnerId !== user.userId && conv.tutorId !== user.userId) {
-      throw new ForbiddenException("해당 협의방에 접근할 권한이 없습니다.");
-    }
-
-    const currentProposal = conv.currentProposalId
-      ? this.negotiationRepo.getProposal(conv.currentProposalId)
-      : null;
-
-    return {
-      conversation: conv,
-      currentProposal,
-    };
+    return this.negotiation.getDetail(user, id);
   }
 
   @Get(":id/messages")
-  @UseGuards(SessionGuard)
   getMessages(@CurrentUser() user: SessionUser, @Param("id") id: string) {
-    const conv = this.negotiationRepo.getConversation(id);
-    if (!conv) {
-      throw new NotFoundException("협의방을 찾을 수 없습니다.");
-    }
-    if (conv.learnerId !== user.userId && conv.tutorId !== user.userId) {
-      throw new ForbiddenException("해당 협의방에 접근할 권한이 없습니다.");
-    }
-
-    return this.negotiationRepo.getMessages(id);
+    return this.negotiation.getMessages(user, id);
   }
 
   @Post(":id/messages")
-  @UseGuards(SessionGuard)
-  sendMessage(
-    @CurrentUser() user: SessionUser,
-    @Param("id") id: string,
-    @Body() body: SendMessageInput,
-  ) {
-    const conv = this.negotiationRepo.getConversation(id);
-    if (!conv) {
-      throw new NotFoundException("협의방을 찾을 수 없습니다.");
-    }
-    if (conv.learnerId !== user.userId && conv.tutorId !== user.userId) {
-      throw new ForbiddenException("해당 협의방에 접근할 권한이 없습니다.");
-    }
-
-    const role = conv.tutorId === user.userId ? "tutor" : "learner";
-    return this.negotiationRepo.addMessage(id, user.userId, role, body.text);
+  sendMessage(@CurrentUser() user: SessionUser, @Param("id") id: string, @Body() body: SendMessageInput) {
+    return this.negotiation.sendMessage(user, id, body?.text);
   }
 
   @Post(":id/proposals")
-  @UseGuards(SessionGuard)
-  createProposal(
-    @CurrentUser() user: SessionUser,
-    @Param("id") id: string,
-    @Body() body: CreateProposalInput,
-  ) {
-    const conv = this.negotiationRepo.getConversation(id);
-    if (!conv) {
-      throw new NotFoundException("협의방을 찾을 수 없습니다.");
-    }
-    if (conv.learnerId !== user.userId && conv.tutorId !== user.userId) {
-      throw new ForbiddenException("해당 협의방에 접근할 권한이 없습니다.");
-    }
-
-    const isTutor = conv.tutorId === user.userId;
-    return this.negotiationRepo.createProposal(id, user.userId, isTutor, body);
+  createProposal(@CurrentUser() user: SessionUser, @Param("id") id: string, @Body() body: CreateProposalInput) {
+    return this.negotiation.createProposal(user, id, body);
   }
 
   @Post(":id/proposals/:proposalId/agree")
-  @UseGuards(SessionGuard)
-  agreeProposal(
-    @CurrentUser() user: SessionUser,
-    @Param("id") id: string,
-    @Param("proposalId") proposalId: string,
-  ) {
-    const conv = this.negotiationRepo.getConversation(id);
-    if (!conv) {
-      throw new NotFoundException("협의방을 찾을 수 없습니다.");
-    }
-    if (conv.learnerId !== user.userId && conv.tutorId !== user.userId) {
-      throw new ForbiddenException("해당 협의방에 접근할 권한이 없습니다.");
-    }
-
-    const isTutor = conv.tutorId === user.userId;
-    const proposal = this.negotiationRepo.getProposal(proposalId);
-    if (!proposal || proposal.conversationId !== id) {
-      throw new NotFoundException("해당 협의방의 제안서를 찾을 수 없습니다.");
-    }
-    return this.negotiationRepo.agreeProposal(proposalId, user.userId, isTutor);
+  agreeProposal(@CurrentUser() user: SessionUser, @Param("id") id: string, @Param("proposalId") proposalId: string) {
+    return this.negotiation.agreeProposal(user, id, proposalId);
   }
 }

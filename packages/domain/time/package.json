@@ -3,9 +3,10 @@
   "version": "0.1.0",
   "private": true,
   "description": "전공한시간 시간 도메인 순수 함수 (시간대 겹침 판정 등)",
-  "main": "./src/index.ts",
-  "types": "./src/index.ts",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
   "scripts": {
+    "build": "tsc -p tsconfig.build.json",
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "test": "vitest run"
   },

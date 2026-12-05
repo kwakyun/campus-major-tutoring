@@ -1,0 +1,73 @@
+import { Injectable } from "@nestjs/common";
+import { DomainError } from "../../common/errors";
+import { SessionUser } from "../auth/session-user";
+import { CourseService } from "../course/course.service";
+import { VerificationsService } from "../verifications/verifications.service";
+import { TutorProfileRecord, TutorProfileRepository } from "./tutor-profile.repository";
+
+const MAX_BATCH_IDS = 50;
+
+export interface UpsertTutorProfileInput {
+  selfReportedSchool?: string;
+  selfReportedMajor?: string;
+  selfReportedCareer?: Array<{ label: string; verified?: boolean }>;
+}
+
+/**
+ * 실명 표시 데이터가 아직 없다(M0 사용자 저장소 이후 연결).
+ * 실명을 노출할 수 없으므로 사용자 ID 기반의 비식별 라벨을 쓴다.
+ */
+function displayNameFor(userId: string): string {
+  return `교육자-${userId.slice(-4)}`;
+}
+
+@Injectable()
+export class TutorProfileService {
+  constructor(
+    private readonly profiles: TutorProfileRepository,
+    private readonly verifications: VerificationsService,
+    private readonly courses: CourseService,
+  ) {}
+
+  upsert(user: SessionUser, body: UpsertTutorProfileInput): TutorProfileRecord {
+    if (!user.roles.includes("tutor")) {
+      throw new DomainError("FORBIDDEN", "tutor 역할이 필요합니다.");
+    }
+    return this.profiles.upsert(user.userId, body ?? {});
+  }
+
+  /**
+   * 공개 교육자 프로필. teachingEvidence는 verificationBadges와 분리된 최상위 필드로 둔다
+   * (authorization.md §5 — 둘을 하나의 신뢰도 점수로 합치지 않는다).
+   */
+  getPublicProfile(id: string) {
+    const profile = this.profiles.findByUserId(id);
+    const evidence = this.courses.listTeachingEvidence(id);
+    return {
+      id,
+      displayName: displayNameFor(id),
+      school: profile?.selfReportedSchool ?? null,
+      major: profile?.selfReportedMajor ?? null,
+      verificationBadges: this.verifications.listVerifiedBadges(id),
+      teachingEvidence: {
+        sampleDescription: evidence[0]?.sampleDescription ?? null,
+        expectedOutcomes: evidence.map((c) => c.expectedOutcome).filter((v): v is string => Boolean(v)),
+        reviewSummary: null, // 후기는 M5에서 뱃지 발급 조건과 함께 설계한다.
+      },
+    };
+  }
+
+  /** IMP-01-R11: 여러 튜터의 인증 배지 요약. ids 순서 유지, 중복 제거, 1~50개. */
+  listPublicSummaries(idsParam?: string) {
+    const ids = [...new Set((idsParam ?? "").split(",").map((v) => v.trim()).filter(Boolean))];
+    if (ids.length === 0) {
+      throw new DomainError("VALIDATION_ERROR", "ids 쿼리에 튜터 ID를 1개 이상 넣어주세요.");
+    }
+    if (ids.length > MAX_BATCH_IDS) {
+      throw new DomainError("VALIDATION_ERROR", `ids는 최대 ${MAX_BATCH_IDS}개까지 조회할 수 있습니다.`);
+    }
+    return {
+      items: ids.map((id) => ({ id, displayName: displayNameFor(id), verificationBadges: this.verifications.listVerifiedBadges(id) })),
+    };
+  }
+}

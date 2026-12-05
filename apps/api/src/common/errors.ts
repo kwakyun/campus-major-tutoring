@@ -1,28 +1,50 @@
 /**
- * packages/contracts/openapi.yaml의 Error 스키마와 동일한 오류 코드 집합.
- * 이 파일이 진실 원본이 아니라 openapi.yaml이 원본이며, 코드 생성 파이프라인이
- * 준비되기 전까지는 수동으로 동기화한다(S03-T02 contracts:generate 스크립트 참고).
+ * 오류 코드와 HTTP 상태 대응표 (명세서 IMP-02 3.2).
+ * packages/contracts/openapi.yaml의 Error 스키마가 원본이며, scripts/check-contract.mjs가 둘의 일치를 검사한다.
  */
-export type ErrorCode =
-  | "VALIDATION_ERROR"
-  | "UNAUTHENTICATED"
-  | "FORBIDDEN"
-  | "NOT_FOUND"
-  | "STALE_PROPOSAL"
-  | "SCHEDULE_CONFLICT"
-  | "PAYMENT_AMOUNT_MISMATCH"
-  | "PAYMENT_RECONCILIATION_REQUIRED"
-  | "IDEMPOTENCY_KEY_CONFLICT"
-  | "SELF_DEALING_NOT_ALLOWED"
-  | "CONDITION_NOT_MET";
+export const HTTP_STATUS_BY_CODE = {
+  VALIDATION_ERROR: 400,
+  UNAUTHENTICATED: 401,
+  FORBIDDEN: 403,
+  NOT_FOUND: 404,
+  STALE_PROPOSAL: 409,
+  SCHEDULE_CONFLICT: 409,
+  CONDITION_NOT_MET: 409,
+  IDEMPOTENCY_KEY_CONFLICT: 409,
+  SELF_DEALING_NOT_ALLOWED: 403,
+  PAYMENT_AMOUNT_MISMATCH: 409,
+  PAYMENT_RECONCILIATION_REQUIRED: 409,
+  INTERNAL_ERROR: 500,
+} as const;
 
+export type ErrorCode = keyof typeof HTTP_STATUS_BY_CODE;
+
+/** 업무 규칙 위반. HTTP 상태는 code로 정해지며 호출부가 따로 지정하지 않는다(IMP-02-R4). */
 export class DomainError extends Error {
+  public readonly httpStatus: number;
+
   constructor(
     public readonly code: ErrorCode,
     message: string,
-    public readonly httpStatus: number = 400,
   ) {
     super(message);
     this.name = "DomainError";
+    this.httpStatus = HTTP_STATUS_BY_CODE[code];
+  }
+}
+
+/** 프레임워크 예외의 HTTP 상태를 오류 코드로 바꾼다. */
+export function codeForHttpStatus(status: number): ErrorCode {
+  switch (status) {
+    case 401:
+      return "UNAUTHENTICATED";
+    case 403:
+      return "FORBIDDEN";
+    case 404:
+      return "NOT_FOUND";
+    case 409:
+      return "CONDITION_NOT_MET";
+    default:
+      return status >= 500 ? "INTERNAL_ERROR" : "VALIDATION_ERROR";
   }
 }

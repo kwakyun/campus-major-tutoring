@@ -17,9 +17,15 @@ importers:
       vitest:
         specifier: 2.1.4
         version: 2.1.4(@types/node@20.16.11)(terser@5.51.2)
+      yaml:
+        specifier: 2.6.1
+        version: 2.6.1
 
   apps/api:
     dependencies:
+      '@campus-major-tutoring/domain-time':
+        specifier: workspace:*
+        version: link:../../packages/domain/time
       '@nestjs/common':
         specifier: 10.4.6
         version: 10.4.6(reflect-metadata@0.2.2)(rxjs@7.8.1)
@@ -2501,6 +2507,11 @@ packages:
     resolution: {integrity: sha512-LKYU1iAXJXUgAXn9URjiu+MWhyUXHsvfp7mcuYm9dSUKK0/CjtrUwFAxD82/mCWbtLsGjFIad0wIsod4zrTAEQ==}
     engines: {node: '>=0.4'}
 
+  yaml@2.6.1:
+    resolution: {integrity: sha512-7r0XPzioN/Q9kXBro/XPnA6kznR73DHq+GXh5ON7ZozRO6aMjbmiBuKste2wslTFkC5d1dw0GooOCepZXJ2SAg==}
+    engines: {node: '>= 14'}
+    hasBin: true
+
   yargs-parser@21.1.1:
     resolution: {integrity: sha512-tVpsJW7DdjecAiFpbIB1e3qxIQsE6NoPc5/eTdrbbIC4h0LVsWhnoa3g+m2HclBIujHzsxZ4VJVA+GUuc2/LBw==}
     engines: {node: '>=12'}
@@ -4882,6 +4893,8 @@ snapshots:
   wrappy@1.0.2: {}
 
   xtend@4.0.2: {}
+
+  yaml@2.6.1: {}
 
   yargs-parser@21.1.1: {}
 

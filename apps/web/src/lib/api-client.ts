@@ -5,6 +5,8 @@
  * 세션 쿠키(credentials: "include")를 사용하며, 서버 상태 및 에러 코드를 사용자 친화적 메시지로 전달한다.
  */
 
+import { apiEndpoint, type ApiEndpoint } from "./generated/api-operations";
+
 // NestJS routes are registered without a global /api prefix.
 export function getApiBaseUrl(): string {
   if (typeof window !== "undefined") {
@@ -47,9 +49,8 @@ async function parseErrorBody(response: Response): Promise<{ code: string; messa
   }
 }
 
-async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
-  const baseUrl = getApiBaseUrl();
-  const url = `${baseUrl}${path.startsWith("/") ? path : `/${path}`}`;
+async function request<T>(endpoint: ApiEndpoint, options: Omit<RequestInit, "method"> = {}, query?: string): Promise<T> {
+  const url = `${getApiBaseUrl()}${endpoint.path}${query ? `?${query}` : ""}`;
   const headers = new Headers(options.headers);
   if (!headers.has("Content-Type") && options.body && typeof options.body === "string") {
     headers.set("Content-Type", "application/json");
@@ -59,6 +60,7 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
     credentials: "include",
     cache: "no-store",
     ...options,
+    method: endpoint.method,
     headers,
   });
 
@@ -91,7 +93,7 @@ export interface WhoAmI {
 
 export async function fetchWhoAmI(): Promise<WhoAmI | null> {
   try {
-    const response = await fetch(`${getApiBaseUrl()}/health/whoami`, {
+    const response = await fetch(`${getApiBaseUrl()}${apiEndpoint("GET /health/whoami").path}`, {
       credentials: "include",
       cache: "no-store",
     });
@@ -124,11 +126,11 @@ export interface LifeZoneRecord {
 }
 
 export async function listSubjects(): Promise<SubjectRecord[]> {
-  return request<SubjectRecord[]>("/subjects");
+  return request<SubjectRecord[]>(apiEndpoint("GET /subjects"));
 }
 
 export async function listLifeZones(): Promise<LifeZoneRecord[]> {
-  return request<LifeZoneRecord[]>("/life-zones");
+  return request<LifeZoneRecord[]>(apiEndpoint("GET /life-zones"));
 }
 
 // ==========================================
@@ -193,15 +195,15 @@ export async function listCourses(params?: ListCoursesParams): Promise<ListCours
   if (params?.lifeZoneId) query.set("lifeZoneId", params.lifeZoneId);
   if (params?.cursor) query.set("cursor", params.cursor);
   const qStr = query.toString();
-  return request<ListCoursesResponse>(`/courses${qStr ? `?${qStr}` : ""}`);
+  return request<ListCoursesResponse>(apiEndpoint("GET /courses"), {}, qStr);
 }
 
 export async function getCourse(id: string): Promise<CourseRecord> {
-  return request<CourseRecord>(`/courses/${id}`);
+  return request<CourseRecord>(apiEndpoint("GET /courses/{id}", { id }));
 }
 
 export async function listTutorCourses(): Promise<CourseRecord[]> {
-  return request<CourseRecord[]>("/tutor/courses");
+  return request<CourseRecord[]>(apiEndpoint("GET /tutor/courses"));
 }
 
 export interface CreateCourseInput {
@@ -220,8 +222,7 @@ export interface CreateCourseInput {
 
 export async function createCourse(data: CreateCourseInput, idempotencyKey?: string): Promise<CourseRecord> {
   const key = idempotencyKey ?? `course-create-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
-  return request<CourseRecord>("/tutor/courses", {
-    method: "POST",
+  return request<CourseRecord>(apiEndpoint("POST /tutor/courses"), {
     headers: {
       "Idempotency-Key": key,
     },
@@ -255,8 +256,7 @@ export interface CurriculumDraftResult {
 export async function generateCurriculumDraft(
   data: GenerateCurriculumDraftInput,
 ): Promise<CurriculumDraftResult> {
-  return request<CurriculumDraftResult>("/tutor/courses/curriculum/draft", {
-    method: "POST",
+  return request<CurriculumDraftResult>(apiEndpoint("POST /tutor/courses/curriculum/draft"), {
     body: JSON.stringify(data),
   });
 }
@@ -275,8 +275,7 @@ export interface UpdateCourseInput {
 }
 
 export async function updateCourse(id: string, data: UpdateCourseInput): Promise<CourseRecord> {
-  return request<CourseRecord>(`/tutor/courses/${id}`, {
-    method: "PATCH",
+  return request<CourseRecord>(apiEndpoint("PATCH /tutor/courses/{id}", { id }), {
     body: JSON.stringify(data),
   });
 }
@@ -285,14 +284,13 @@ export async function cloneCourseVersion(
   courseId: string,
   clonedFromCourseId?: string | null,
 ): Promise<CurriculumVersionRecord> {
-  return request<CurriculumVersionRecord>(`/tutor/courses/${courseId}/versions`, {
-    method: "POST",
+  return request<CurriculumVersionRecord>(apiEndpoint("POST /tutor/courses/{courseId}/versions", { courseId }), {
     body: JSON.stringify({ clonedFromCourseId: clonedFromCourseId ?? null }),
   });
 }
 
 export async function listCourseVersions(courseId: string): Promise<CurriculumVersionRecord[]> {
-  return request<CurriculumVersionRecord[]>(`/tutor/courses/${courseId}/versions`);
+  return request<CurriculumVersionRecord[]>(apiEndpoint("GET /tutor/courses/{courseId}/versions", { courseId }));
 }
 
 // ==========================================
@@ -320,7 +318,7 @@ export interface TutorPublicProfile {
 }
 
 export async function getTutorPublicProfile(id: string): Promise<TutorPublicProfile> {
-  return request<TutorPublicProfile>(`/tutors/${id}`);
+  return request<TutorPublicProfile>(apiEndpoint("GET /tutors/{id}", { id }));
 }
 
 export interface TutorBadgeSummary {
@@ -333,7 +331,7 @@ export interface TutorBadgeSummary {
 export async function getTutorBadgeSummaries(ids: string[]): Promise<TutorBadgeSummary[]> {
   const unique = [...new Set(ids)].slice(0, 50);
   if (unique.length === 0) return [];
-  const res = await request<{ items: TutorBadgeSummary[] }>(`/tutors?ids=${unique.map(encodeURIComponent).join(",")}`);
+  const res = await request<{ items: TutorBadgeSummary[] }>(apiEndpoint("GET /tutors"), {}, `ids=${unique.map(encodeURIComponent).join(",")}`);
   return res.items;
 }
 
@@ -349,8 +347,7 @@ export interface UpsertTutorProfileInput {
 }
 
 export async function upsertTutorProfile(data: UpsertTutorProfileInput): Promise<unknown> {
-  return request("/tutor/profile", {
-    method: "POST",
+  return request(apiEndpoint("POST /tutor/profile"), {
     body: JSON.stringify(data),
   });
 }
@@ -366,18 +363,17 @@ export interface TimeWindow {
 }
 
 export async function getMyAvailability(): Promise<{ windows: TimeWindow[] }> {
-  return request<{ windows: TimeWindow[] }>("/tutor/availability");
+  return request<{ windows: TimeWindow[] }>(apiEndpoint("GET /tutor/availability"));
 }
 
 export async function setMyAvailability(windows: TimeWindow[]): Promise<{ windows: TimeWindow[] }> {
-  return request<{ windows: TimeWindow[] }>("/tutor/availability", {
-    method: "PUT",
+  return request<{ windows: TimeWindow[] }>(apiEndpoint("PUT /tutor/availability"), {
     body: JSON.stringify({ windows }),
   });
 }
 
 export async function getTutorPublicAvailability(tutorId: string): Promise<{ tutorId: string; windows: TimeWindow[] }> {
-  return request<{ tutorId: string; windows: TimeWindow[] }>(`/tutors/${tutorId}/availability`);
+  return request<{ tutorId: string; windows: TimeWindow[] }>(apiEndpoint("GET /tutors/{id}/availability", { id: tutorId }));
 }
 
 // ==========================================
@@ -412,23 +408,21 @@ export interface CreateLearningRequestInput {
 }
 
 export async function createLearningRequest(data: CreateLearningRequestInput): Promise<LearningRequestRecord> {
-  return request<LearningRequestRecord>("/learning-requests", {
-    method: "POST",
+  return request<LearningRequestRecord>(apiEndpoint("POST /learning-requests"), {
     body: JSON.stringify(data),
   });
 }
 
 export async function listMyLearningRequests(): Promise<LearningRequestRecord[]> {
-  return request<LearningRequestRecord[]>("/learning-requests");
+  return request<LearningRequestRecord[]>(apiEndpoint("GET /learning-requests"));
 }
 
 export async function getLearningRequest(id: string): Promise<LearningRequestRecord> {
-  return request<LearningRequestRecord>(`/learning-requests/${id}`);
+  return request<LearningRequestRecord>(apiEndpoint("GET /learning-requests/{id}", { id }));
 }
 
 export async function withdrawLearningRequest(id: string): Promise<LearningRequestRecord> {
-  return request<LearningRequestRecord>(`/learning-requests/${id}/withdraw`, {
-    method: "POST",
+  return request<LearningRequestRecord>(apiEndpoint("POST /learning-requests/{id}/withdraw", { id }), {
   });
 }
 
@@ -454,15 +448,13 @@ export async function registerWaitlist(
   requestId: string,
   data: CreateWaitlistInput,
 ): Promise<WaitlistEntryRecord> {
-  return request<WaitlistEntryRecord>(`/learning-requests/${requestId}/waitlist`, {
-    method: "POST",
+  return request<WaitlistEntryRecord>(apiEndpoint("POST /learning-requests/{id}/waitlist", { id: requestId }), {
     body: JSON.stringify(data),
   });
 }
 
 export async function withdrawWaitlist(requestId: string, waitlistId: string): Promise<WaitlistEntryRecord> {
-  return request<WaitlistEntryRecord>(`/learning-requests/${requestId}/waitlist/${waitlistId}/withdraw`, {
-    method: "POST",
+  return request<WaitlistEntryRecord>(apiEndpoint("POST /learning-requests/{id}/waitlist/{waitlistId}/withdraw", { id: requestId, waitlistId }), {
   });
 }
 
@@ -506,87 +498,13 @@ export interface RecommendationResult {
 }
 
 /**
- * 기본 추천 쿼리 함수
- * 백엔드 /recommendations/query 엔드포인트 호출 시도 후,
- * 엔드포인트 미구현 시 CandidateQuery 규칙에 따라 클라이언트 폴백 매칭 실행
+ * 추천 조회 (IMP-06-R6).
+ * 서버 응답이 유일한 추천 결과다. 실패하면 오류를 그대로 던지며, 클라이언트가 추천을 대신 계산하지 않는다.
  */
-export async function queryRecommendations(
-  input: RecommendationQueryInput,
-): Promise<RecommendationResult> {
-  try {
-    return await request<RecommendationResult>("/recommendations/query", {
-      method: "POST",
-      body: JSON.stringify(input),
-    });
-  } catch (err) {
-    // 백엔드 엔드포인트가 아직 없는 경우, 실제 공개 수업 및 교육자 가능 시간을 기반으로
-    // 계약 명세(AI 추천 아키텍처 §2, contracts-proposal.md)에 따른 기본 추천 계산 실행
-    const { items: courses } = await listCourses({
-      subject: input.subjectId,
-      lifeZoneId: input.lifeZoneId,
-    });
-
-    const candidates: RecommendedCandidate[] = [];
-
-    for (const course of courses) {
-      const reasonCodes: ReasonCode[] = [];
-      let score = 0.5;
-
-      // 1. 생활권 일치
-      if (course.lifeZoneId === input.lifeZoneId) {
-        reasonCodes.push("REASON_LIFE_ZONE_NEAR");
-        score += 0.2;
-      }
-
-      // 2. 목표 키워드 일치
-      if (input.goal && course.learningGoal.toLowerCase().includes(input.goal.toLowerCase())) {
-        reasonCodes.push("REASON_GOAL_KEYWORD");
-        score += 0.2;
-      }
-
-      // 3. 입문 수준 맞춤
-      if (
-        (input.level === "introductory" || input.level === "beginner") &&
-        (course.prerequisiteLevel === "introductory" || !course.prerequisiteLevel)
-      ) {
-        reasonCodes.push("REASON_LEVEL_ENTRY");
-        score += 0.15;
-      }
-
-      // 4. 신규 교육자 부스트 (최근 30일 이내)
-      reasonCodes.push("REASON_NEW_TUTOR");
-
-      // 5. 시간대 일치 검증
-      if (input.desiredWindows && input.desiredWindows.length > 0) {
-        try {
-          const avail = await getTutorPublicAvailability(course.tutorId);
-          const hasTimeMatch = avail.windows.some((tw) =>
-            input.desiredWindows?.some((dw) => dw.dayOfWeek === undefined || dw.dayOfWeek === tw.dayOfWeek),
-          );
-          if (hasTimeMatch) {
-            reasonCodes.push("REASON_TIME_MATCH");
-            score += 0.25;
-          }
-        } catch {
-          // availability lookup 실패 시 조용히 스킵
-        }
-      }
-
-      candidates.push({
-        course,
-        reasonCodes,
-        score: Math.min(score, 1.0),
-      });
-    }
-
-    candidates.sort((a, b) => b.score - a.score);
-
-    return {
-      candidates,
-      totalEligible: candidates.length,
-      failureReason: candidates.length === 0 ? "조건에 부합하는 개설 수업이 없습니다." : undefined,
-    };
-  }
+export async function queryRecommendations(input: RecommendationQueryInput): Promise<RecommendationResult> {
+  return request<RecommendationResult>(apiEndpoint("POST /recommendations/query"), {
+    body: JSON.stringify(input),
+  });
 }
 
 // ==========================================
@@ -652,32 +570,30 @@ export interface BookingRecord {
   location: string;
   agreedPriceAmount: number;
   learningGoal: string;
-  status: "pending_payment" | "confirmed" | "in_progress" | "completed" | "cancelled";
+  status: "pending_payment" | "confirmed";
   createdAt: string;
 }
 
 export async function createConversation(courseId: string, learningRequestId?: string): Promise<ConversationRecord> {
-  return request<ConversationRecord>("/conversations", {
-    method: "POST",
+  return request<ConversationRecord>(apiEndpoint("POST /conversations"), {
     body: JSON.stringify({ courseId, learningRequestId }),
   });
 }
 
 export async function listConversations(): Promise<ConversationRecord[]> {
-  return request<ConversationRecord[]>("/conversations");
+  return request<ConversationRecord[]>(apiEndpoint("GET /conversations"));
 }
 
 export async function getConversation(id: string): Promise<ConversationDetailResponse> {
-  return request<ConversationDetailResponse>(`/conversations/${id}`);
+  return request<ConversationDetailResponse>(apiEndpoint("GET /conversations/{id}", { id }));
 }
 
 export async function listMessages(conversationId: string): Promise<ChatMessageRecord[]> {
-  return request<ChatMessageRecord[]>(`/conversations/${conversationId}/messages`);
+  return request<ChatMessageRecord[]>(apiEndpoint("GET /conversations/{id}/messages", { id: conversationId }));
 }
 
 export async function sendMessage(conversationId: string, text: string): Promise<ChatMessageRecord> {
-  return request<ChatMessageRecord>(`/conversations/${conversationId}/messages`, {
-    method: "POST",
+  return request<ChatMessageRecord>(apiEndpoint("POST /conversations/{id}/messages", { id: conversationId }), {
     body: JSON.stringify({ text }),
   });
 }
@@ -691,31 +607,27 @@ export interface CreateProposalInput {
 }
 
 export async function createProposal(conversationId: string, data: CreateProposalInput): Promise<ProposalRecord> {
-  return request<ProposalRecord>(`/conversations/${conversationId}/proposals`, {
-    method: "POST",
+  return request<ProposalRecord>(apiEndpoint("POST /conversations/{id}/proposals", { id: conversationId }), {
     body: JSON.stringify(data),
   });
 }
 
 export async function agreeProposal(conversationId: string, proposalId: string): Promise<ProposalRecord> {
-  return request<ProposalRecord>(`/conversations/${conversationId}/proposals/${proposalId}/agree`, {
-    method: "POST",
+  return request<ProposalRecord>(apiEndpoint("POST /conversations/{id}/proposals/{proposalId}/agree", { id: conversationId, proposalId }), {
   });
 }
 
 export async function createBooking(conversationId: string, proposalId: string): Promise<{ booking: BookingRecord }> {
-  return request<{ booking: BookingRecord }>("/bookings", {
-    method: "POST",
+  return request<{ booking: BookingRecord }>(apiEndpoint("POST /bookings"), {
     body: JSON.stringify({ conversationId, proposalId }),
   });
 }
 
 export async function listMyBookings(): Promise<BookingRecord[]> {
-  return request<BookingRecord[]>("/bookings");
+  return request<BookingRecord[]>(apiEndpoint("GET /bookings"));
 }
 
 export async function payBooking(bookingId: string): Promise<BookingRecord> {
-  return request<BookingRecord>(`/bookings/${bookingId}/pay`, {
-    method: "POST",
+  return request<BookingRecord>(apiEndpoint("POST /bookings/{id}/pay", { id: bookingId }), {
   });
 }

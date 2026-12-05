@@ -1,4 +1,5 @@
 import { Injectable } from "@nestjs/common";
+import { ResettableForTest } from "../../common/resettable";
 
 export interface VerificationRecord {
   id: string;
@@ -16,12 +17,12 @@ export interface VerificationRecord {
  * 시연하는 것이 목적이다(S03-T05 acceptance: 상대방 증빙 조회 거절).
  */
 @Injectable()
-export class VerificationsRepository {
+export class VerificationsRepository implements ResettableForTest {
   private records: VerificationRecord[] = [];
   private seq = 1;
 
   constructor() {
-    this.reset();
+    this.resetForTest();
   }
 
   /**
@@ -29,7 +30,7 @@ export class VerificationsRepository {
    * IMP-01-R6: APP_ENV=local에서만 seed-tutor-0003의 재학 인증 1건을 verified로 둔다.
    * 운영 심사 흐름(M6 영지식 신원 증명)이 생기기 전까지 인증 화면을 검증하기 위한 개발 데이터다.
    */
-  reset(): void {
+  resetForTest(): void {
     this.records = [];
     this.seq = 1;
     if ((process.env.APP_ENV ?? "local") === "local") {

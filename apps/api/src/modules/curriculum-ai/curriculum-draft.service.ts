@@ -1,6 +1,6 @@
 import { Injectable, Logger } from "@nestjs/common";
 import { DomainError } from "../../common/errors";
-import { UnitBreakdownItem } from "./course.types";
+import { UnitBreakdownItem } from "../course/course.types";
 
 export interface CurriculumDraftRequest {
   topic: string;

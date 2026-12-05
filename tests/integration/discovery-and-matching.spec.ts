@@ -10,9 +10,9 @@ const { AppModule } = require("../../apps/api/dist_app/app.module.js");
 const { AllExceptionsFilter } = require("../../apps/api/dist_app/common/http-exception.filter.js");
 const { DevSessionVerifier } = require("../../apps/api/dist_app/modules/auth/session-verifier.js");
 const { Test } = require("@nestjs/testing");
-const { CandidateQueryService } = require("../../apps/api/dist_app/modules/catalog/candidate-query.service.js");
-const { CoursesRepository } = require("../../apps/api/dist_app/modules/catalog/courses.repository.js");
-const { TutorAvailabilityRepository } = require("../../apps/api/dist_app/modules/catalog/tutor-availability.repository.js");
+const { CourseService } = require("../../apps/api/dist_app/modules/course/course.service.js");
+const { CoursesRepository } = require("../../apps/api/dist_app/modules/course/courses.repository.js");
+const { TutorAvailabilityRepository } = require("../../apps/api/dist_app/modules/availability/tutor-availability.repository.js");
 const { VerificationsRepository } = require("../../apps/api/dist_app/modules/verifications/verifications.repository.js");
 const { WaitlistEntriesRepository } = require("../../apps/api/dist_app/modules/matching/waitlist-entries.repository.js");
 
@@ -32,7 +32,7 @@ const { WaitlistEntriesRepository } = require("../../apps/api/dist_app/modules/m
  */
 describe("S04 탐색·권한·추천 통합 검증 (S04-T04)", () => {
   let app: INestApplication;
-  let candidateQueryService: typeof CandidateQueryService;
+  let candidateQueryService: typeof CourseService;
   let coursesRepo: typeof CoursesRepository;
   let availabilityRepo: typeof TutorAvailabilityRepository;
   let verificationsRepo: typeof VerificationsRepository;
@@ -73,7 +73,7 @@ describe("S04 탐색·권한·추천 통합 검증 (S04-T04)", () => {
     app.useGlobalFilters(new AllExceptionsFilter());
     await app.init();
 
-    candidateQueryService = app.get(CandidateQueryService);
+    candidateQueryService = app.get(CourseService);
     coursesRepo = app.get(CoursesRepository);
     availabilityRepo = app.get(TutorAvailabilityRepository);
     verificationsRepo = app.get(VerificationsRepository);

@@ -3,6 +3,10 @@ import { calculateTuitionFees } from "../../apps/api/src/modules/billing/fee-cal
 import { BillingService } from "../../apps/api/src/modules/billing/billing.service";
 import { NegotiationRepository } from "../../apps/api/src/modules/negotiation/negotiation.repository";
 import { BookingService } from "../../apps/api/src/modules/booking/booking.service";
+import { BookingRepository } from "../../apps/api/src/modules/booking/booking.repository";
+import { NegotiationService } from "../../apps/api/src/modules/negotiation/negotiation.service";
+import { DomainEventBus } from "../../apps/api/src/common/domain-events";
+import type { CourseService } from "../../apps/api/src/modules/course/course.service";
 
 describe("S05 협의·제안·동의·예약 및 수수료 통합 검증 (S05-T05, A6 QA)", () => {
   let billingService: BillingService;
@@ -12,7 +16,11 @@ describe("S05 협의·제안·동의·예약 및 수수료 통합 검증 (S05-T0
   beforeEach(() => {
     billingService = new BillingService();
     negotiationRepo = new NegotiationRepository();
-    bookingService = new BookingService(negotiationRepo, billingService);
+    // 모듈 간 호출은 서비스와 BookingCreated 이벤트로만 한다(IMP-02, IMP-05).
+    const events = new DomainEventBus();
+    const negotiationService = new NegotiationService(negotiationRepo, {} as CourseService, events);
+    negotiationService.onModuleInit();
+    bookingService = new BookingService(new BookingRepository(), negotiationService, billingService, events);
   });
 
   describe("1. 수수료 15% 및 정산액 계산 검증 (S05-T02)", () => {
@@ -144,7 +152,7 @@ describe("S05 협의·제안·동의·예약 및 수수료 통합 검증 (S05-T0
       expect(agreedProp.agreedByTutor).toBe(true);
 
       // 예약 생성
-      const result = bookingService.createBooking(conv.id, prop.id, "learner-002");
+      const result = bookingService.createBooking(conv.id, prop.id, "learner-002").response;
       expect(result.booking.id).toBeDefined();
       expect(result.booking.status).toBe("pending_payment");
       expect(result.booking.agreedPriceAmount).toBe(30000);
@@ -183,6 +191,33 @@ describe("S05 협의·제안·동의·예약 및 수수료 통합 검증 (S05-T0
       expect(() => {
         bookingService.createBooking(conv2.id, prop2.id, "learner-003");
       }).toThrowError(/교육자의 해당 시간대에 이미 다른 예약이 확정되어 있어/);
+    });
+  });
+
+  describe("6. BookingCreated 도메인 이벤트 (IMP-05)", () => {
+    it("같은 eventId가 두 번 와도 협의방 시스템 메시지는 1개만 남는다 (IMP-05-R5)", () => {
+      const events = new DomainEventBus();
+      const service = new NegotiationService(negotiationRepo, {} as CourseService, events);
+      service.onModuleInit();
+      const conv = negotiationRepo.createConversation("course-x", "tutor-x", "learner-x");
+      const event = {
+        eventType: "BookingCreated" as const,
+        eventId: "evt-1",
+        occurredAt: new Date().toISOString(),
+        bookingId: "bk-1",
+        conversationId: conv.id,
+        proposalId: "prop-1",
+        tutorId: "tutor-x",
+        learnerId: "learner-x",
+        scheduledStart: "2026-12-21T19:00:00+09:00",
+        scheduledEnd: "2026-12-21T20:00:00+09:00",
+        agreedPriceAmount: 30000,
+      };
+      events.publish(event);
+      events.publish(event);
+      const reservationMessages = negotiationRepo.getMessages(conv.id).filter((m) => m.text.includes("예약번호"));
+      expect(reservationMessages).toHaveLength(1);
+      expect(negotiationRepo.getConversation(conv.id)?.status).toBe("agreed");
     });
   });
 });

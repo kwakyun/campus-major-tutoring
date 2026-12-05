@@ -1,4 +1,5 @@
 import { Injectable, Logger } from "@nestjs/common";
+import { ResettableForTest } from "../../common/resettable";
 import {
   CreatePaymentObligationInput,
   PaymentObligationRecord,
@@ -6,9 +7,13 @@ import {
 import { calculateTuitionFees } from "./fee-calculator";
 
 @Injectable()
-export class BillingService {
+export class BillingService implements ResettableForTest {
   private readonly logger = new Logger(BillingService.name);
   private obligations = new Map<string, PaymentObligationRecord>();
+
+  resetForTest(): void {
+    this.obligations.clear();
+  }
 
   /**
    * 예약 생성 시 원자적으로 호출되는 납부 의무 생성 인터페이스

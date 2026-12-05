@@ -151,6 +151,7 @@ export default function RecommendationsPage() {
   const [isLoading, setIsLoading] = useState<boolean>(false);
   const [hasQueried, setHasQueried] = useState<boolean>(false);
   const [failureReason, setFailureReason] = useState<string | null>(null);
+  const [requestFailed, setRequestFailed] = useState(false);
 
   async function loadMeta() {
     setIsLoadingMeta(true);
@@ -177,6 +178,10 @@ export default function RecommendationsPage() {
 
   async function handleSearch(e: React.FormEvent) {
     e.preventDefault();
+    await runSearch();
+  }
+
+  async function runSearch() {
     if (isLoadingMeta || metaError) return;
     if (!selectedLifeZone) {
       alert("생활권을 선택해주세요.");
@@ -186,6 +191,7 @@ export default function RecommendationsPage() {
     setIsLoading(true);
     setHasQueried(true);
     setFailureReason(null);
+    setRequestFailed(false);
 
     const currentSessionId = `rec-session-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
     setSessionId(currentSessionId);
@@ -212,8 +218,9 @@ export default function RecommendationsPage() {
 
       setCandidates(result.candidates);
       setFailureReason(result.failureReason ?? null);
-    } catch (err) {
-      setFailureReason(err instanceof Error ? err.message : "추천 결과를 조회하지 못했습니다.");
+    } catch {
+      // IMP-06-R6: 서버 추천이 실패해도 클라이언트가 추천을 대신 계산하지 않는다.
+      setRequestFailed(true);
       setCandidates([]);
     } finally {
       setIsLoading(false);
@@ -358,6 +365,16 @@ export default function RecommendationsPage() {
           {isLoading ? (
             <div style={{ padding: "40px", textAlign: "center", color: "var(--text-muted)" }}>
               조건에 맞는 교육자를 탐색 중입니다...
+            </div>
+          ) : requestFailed ? (
+            <div className="cmt-empty-state" role="alert">
+              <h3 className="cmt-empty-state__title">추천 결과를 조회하지 못했습니다</h3>
+              <p className="cmt-empty-state__desc">잠시 후 다시 시도해주세요.</p>
+              <div className="cmt-empty-state__actions">
+                <Button variant="primary" onClick={() => void runSearch()}>
+                  다시 시도
+                </Button>
+              </div>
             </div>
           ) : candidates.length === 0 ? (
             /* Empty Result & Alternative Actions (SRC-03) */

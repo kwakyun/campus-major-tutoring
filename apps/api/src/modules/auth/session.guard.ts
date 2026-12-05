@@ -45,7 +45,7 @@ export class SessionGuard implements CanActivate {
     const user = await this.verifier.verify(cookieValue);
 
     if (!user) {
-      throw new DomainError("UNAUTHENTICATED", "로그인이 필요합니다.", 401);
+      throw new DomainError("UNAUTHENTICATED", "로그인이 필요합니다.");
     }
 
     (request as Request & { user: typeof user }).user = user;
