@@ -9,6 +9,8 @@ import {
   getTutorPublicAvailability,
   listSubjects,
   listLifeZones,
+  formatReviewSummary,
+  SUBJECT_CATEGORIES,
   type CourseRecord,
   type TutorPublicProfile,
   type TimeWindow,
@@ -16,6 +18,7 @@ import {
   type LifeZoneRecord,
   ApiError,
 } from "../../../lib/api-client";
+import { listCourseReviews, type ReviewRecord } from "../../../lib/api/reviews";
 import { VerificationBadges } from "../../../components/verification-badges";
 import { Avatar } from "../../../components/avatar";
 import { FreelancerNotice } from "../../../components/freelancer-notice";
@@ -38,6 +41,7 @@ export default function CourseDetailPage() {
   const [availability, setAvailability] = useState<TimeWindow[]>([]);
   const [subjects, setSubjects] = useState<SubjectRecord[]>([]);
   const [lifeZones, setLifeZones] = useState<LifeZoneRecord[]>([]);
+  const [reviews, setReviews] = useState<ReviewRecord[]>([]);
 
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [errorText, setErrorText] = useState<string | null>(null);
@@ -72,14 +76,16 @@ export default function CourseDetailPage() {
           tutorId: c.tutorId,
         });
 
-        // Load Tutor Public Profile & Availability
-        const [profile, avail] = await Promise.all([
+        // Load Tutor Public Profile, Availability & Course Reviews
+        const [profile, avail, courseReviews] = await Promise.all([
           getTutorPublicProfile(c.tutorId).catch(() => null),
           getTutorPublicAvailability(c.tutorId).catch(() => ({ tutorId: c.tutorId, windows: [] })),
+          listCourseReviews(c.id).catch(() => [] as ReviewRecord[]),
         ]);
 
         setTutorProfile(profile);
         setAvailability(avail.windows ?? []);
+        setReviews(Array.isArray(courseReviews) ? courseReviews : []);
       } catch (err) {
         if (err instanceof ApiError && err.status === 404) {
           setErrorText("수업을 찾을 수 없거나 현재 비공개 상태입니다.");
@@ -213,8 +219,15 @@ export default function CourseDetailPage() {
 
   const tutorName = tutorProfile?.displayName || "교육자";
   const tutorSchool = tutorProfile?.school || "";
-  const subjectName = subjects.find((s) => s.id === course.subjectId)?.name ?? "전공 튜터링";
+  const subject = subjects.find((s) => s.id === course.subjectId);
+  const subjectCategoryLabel =
+    subject?.categoryLabel ??
+    SUBJECT_CATEGORIES.find((cat) => cat.id === subject?.category)?.label ??
+    null;
+  const subjectName = subject?.name ?? "전공 튜터링";
   const lifeZoneName = lifeZones.find((z) => z.id === course.lifeZoneId)?.name ?? "캠퍼스 인근";
+  const courseMinutes = course.totalMinutes && course.totalMinutes > 0 ? course.totalMinutes : 60;
+  const unitBreakdown = Array.isArray(course.unitBreakdown) ? course.unitBreakdown : [];
 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: "28px", paddingBottom: "100px" }}>
@@ -269,6 +282,20 @@ export default function CourseDetailPage() {
 
       {/* Category & Modality Tags */}
       <div style={{ display: "flex", gap: "8px", flexWrap: "wrap", alignItems: "center" }}>
+        {subjectCategoryLabel && (
+          <span
+            style={{
+              fontSize: "0.78rem",
+              fontWeight: 700,
+              padding: "4px 12px",
+              borderRadius: "var(--radius-full)",
+              background: "var(--bg-ivory)",
+              color: "var(--charcoal-deep)",
+            }}
+          >
+            {subjectCategoryLabel}
+          </span>
+        )}
         <span
           style={{
             fontSize: "0.78rem",
@@ -311,7 +338,9 @@ export default function CourseDetailPage() {
           {course.learningGoal}
         </h1>
         <p style={{ fontSize: "1rem", color: "var(--text-muted)", lineHeight: 1.6 }}>
-          {course.sampleDescription || "어려운 이론 대신, 내 손으로 직접 엑셀보다 빠른 데이터 조작을 경험해보세요."}
+          {course.sampleDescription ||
+            course.expectedOutcome ||
+            "1:1 맞춤 전공 튜터링으로 핵심 개념부터 실전 적용까지 차근차근 익혀보세요."}
         </p>
       </div>
 
@@ -370,7 +399,7 @@ export default function CourseDetailPage() {
             }}
           >
             {/* IMP-01-R5: 후기 데이터가 생기기 전까지 숫자를 만들어 보여주지 않는다. */}
-            {tutorProfile?.teachingEvidence.reviewSummary ?? "아직 후기가 없습니다"}
+            {formatReviewSummary(tutorProfile?.teachingEvidence.reviewSummary)}
           </div>
         </div>
       </Link>
@@ -382,7 +411,7 @@ export default function CourseDetailPage() {
             CURRICULUM
           </span>
           <span style={{ fontSize: "0.8rem", fontWeight: 800, color: "var(--primary-olive)" }}>
-            1시간 속성 완성
+            {courseMinutes}분 집중 수업
           </span>
         </div>
 
@@ -412,7 +441,7 @@ export default function CourseDetailPage() {
               }}
             >
               <span className="material-symbols-outlined" style={{ fontSize: "18px" }}>
-                terminal
+                menu_book
               </span>
             </div>
             <h3 style={{ fontSize: "1.1rem", fontWeight: 800, margin: 0 }}>이런 걸 배워요</h3>
@@ -420,47 +449,86 @@ export default function CourseDetailPage() {
 
           <p style={{ fontSize: "0.92rem", lineHeight: 1.65, margin: 0 }}>
             {course.sampleDescription ||
-              "예제 파일을 직접 다루면서 데이터를 불러오고, 조건에 맞는 데이터를 필터링할 수 있어요. 비전공자 눈높이에 맞춰 에러 해결부터 실무 판다스(Pandas) 기초까지 1시간 안에 압축 정복합니다."}
+              course.expectedOutcome ||
+              "수강생의 현재 수준과 목표에 맞춰 핵심 개념 정리부터 과제·실습 피드백까지 단계별로 진행합니다."}
           </p>
 
-          <div style={{ display: "flex", gap: "6px", flexWrap: "wrap", paddingTop: "4px" }}>
-            <span
+          {unitBreakdown.length > 0 ? (
+            <ol
               style={{
-                background: "var(--bg-surface)",
-                color: "var(--charcoal-deep)",
-                padding: "3px 10px",
-                borderRadius: "var(--radius-full)",
-                fontSize: "0.76rem",
-                fontWeight: 700,
+                margin: 0,
+                padding: "8px 0 0 0",
+                listStyle: "none",
+                display: "flex",
+                flexDirection: "column",
+                gap: "8px",
               }}
             >
-              #Jupyter Notebook
-            </span>
-            <span
-              style={{
-                background: "var(--bg-surface)",
-                color: "var(--charcoal-deep)",
-                padding: "3px 10px",
-                borderRadius: "var(--radius-full)",
-                fontSize: "0.76rem",
-                fontWeight: 700,
-              }}
-            >
-              #Pandas 필터링
-            </span>
-            <span
-              style={{
-                background: "var(--bg-surface)",
-                color: "var(--charcoal-deep)",
-                padding: "3px 10px",
-                borderRadius: "var(--radius-full)",
-                fontSize: "0.76rem",
-                fontWeight: 700,
-              }}
-            >
-              #CSV 입출력
-            </span>
-          </div>
+              {unitBreakdown.map((unit, idx) => (
+                <li
+                  key={`${idx}-${unit.title}`}
+                  style={{
+                    background: "var(--bg-surface)",
+                    borderRadius: "var(--radius-md)",
+                    padding: "10px 14px",
+                    display: "flex",
+                    flexDirection: "column",
+                    gap: "4px",
+                  }}
+                >
+                  <div style={{ fontSize: "0.88rem", fontWeight: 700, color: "var(--charcoal-deep)" }}>
+                    {idx + 1}. {unit.title}
+                  </div>
+                  {unit.description && (
+                    <div style={{ fontSize: "0.82rem", color: "var(--text-muted)", lineHeight: 1.5 }}>
+                      {unit.description}
+                    </div>
+                  )}
+                </li>
+              ))}
+            </ol>
+          ) : (
+            <div style={{ display: "flex", gap: "6px", flexWrap: "wrap", paddingTop: "4px" }}>
+              {subjectCategoryLabel && (
+                <span
+                  style={{
+                    background: "var(--bg-surface)",
+                    color: "var(--charcoal-deep)",
+                    padding: "3px 10px",
+                    borderRadius: "var(--radius-full)",
+                    fontSize: "0.76rem",
+                    fontWeight: 700,
+                  }}
+                >
+                  #{subjectCategoryLabel}
+                </span>
+              )}
+              <span
+                style={{
+                  background: "var(--bg-surface)",
+                  color: "var(--charcoal-deep)",
+                  padding: "3px 10px",
+                  borderRadius: "var(--radius-full)",
+                  fontSize: "0.76rem",
+                  fontWeight: 700,
+                }}
+              >
+                #{subjectName}
+              </span>
+              <span
+                style={{
+                  background: "var(--bg-surface)",
+                  color: "var(--charcoal-deep)",
+                  padding: "3px 10px",
+                  borderRadius: "var(--radius-full)",
+                  fontSize: "0.76rem",
+                  fontWeight: 700,
+                }}
+              >
+                #{lifeZoneName}
+              </span>
+            </div>
+          )}
         </div>
       </section>
 
@@ -498,35 +566,128 @@ export default function CourseDetailPage() {
           />
         </h3>
 
-        <ul
-          style={{
-            listStyle: "none",
-            display: "flex",
-            flexDirection: "column",
-            gap: "8px",
-            fontSize: "0.88rem",
-            color: "var(--text-muted)",
-          }}
-        >
-          <li style={{ display: "flex", alignItems: "flex-start", gap: "8px" }}>
-            <span className="material-symbols-outlined" style={{ fontSize: "18px", color: "var(--primary-olive)" }}>
-              check_circle
+        {course.targetAudience ? (
+          <p style={{ margin: 0, fontSize: "0.9rem", color: "var(--text-muted)", lineHeight: 1.6 }}>
+            {course.targetAudience}
+          </p>
+        ) : (
+          <ul
+            style={{
+              listStyle: "none",
+              padding: 0,
+              margin: 0,
+              display: "flex",
+              flexDirection: "column",
+              gap: "8px",
+              fontSize: "0.88rem",
+              color: "var(--text-muted)",
+            }}
+          >
+            <li style={{ display: "flex", alignItems: "flex-start", gap: "8px" }}>
+              <span className="material-symbols-outlined" style={{ fontSize: "18px", color: "var(--primary-olive)" }}>
+                check_circle
+              </span>
+              <span>전공 핵심 개념을 1:1 눈높이 설명으로 빠르게 정리하고 싶은 분</span>
+            </li>
+            <li style={{ display: "flex", alignItems: "flex-start", gap: "8px" }}>
+              <span className="material-symbols-outlined" style={{ fontSize: "18px", color: "var(--primary-olive)" }}>
+                check_circle
+              </span>
+              <span>과제·시험·실습 막히는 부분을 같은 과목을 이수한 선배와 해결하고 싶은 분</span>
+            </li>
+          </ul>
+        )}
+        {course.prerequisiteLevel && (
+          <div style={{ fontSize: "0.82rem", color: "var(--text-muted)" }}>
+            권장 선수 수준: <strong style={{ color: "var(--charcoal-deep)" }}>{course.prerequisiteLevel}</strong>
+          </div>
+        )}
+      </section>
+
+      {/* Course Reviews */}
+      <section style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
+        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "12px" }}>
+          <h3 style={{ fontSize: "1.05rem", fontWeight: 800, color: "var(--charcoal-deep)", margin: 0 }}>
+            수업 후기 ({reviews.length})
+          </h3>
+          {reviews.length > 0 && (
+            <span style={{ fontSize: "0.86rem", fontWeight: 800, color: "var(--primary-olive)" }}>
+              평균 ★ {(reviews.reduce((sum, r) => sum + r.rating, 0) / reviews.length).toFixed(1)}
             </span>
-            <span>데이터 분석 과제는 있는데 코딩이 처음이라 막막한 대학생</span>
-          </li>
-          <li style={{ display: "flex", alignItems: "flex-start", gap: "8px" }}>
-            <span className="material-symbols-outlined" style={{ fontSize: "18px", color: "var(--primary-olive)" }}>
-              check_circle
-            </span>
-            <span>엑셀 노가다 대신 간단한 파이썬 스크립트로 작업 속도를 올리고 싶은 분</span>
-          </li>
-          <li style={{ display: "flex", alignItems: "flex-start", gap: "8px" }}>
-            <span className="material-symbols-outlined" style={{ fontSize: "18px", color: "var(--primary-olive)" }}>
-              check_circle
-            </span>
-            <span>전공 교수님 질문 전, 같은 과목 들었던 선배와 1:1로 빠르게 점검하고 싶은 분</span>
-          </li>
-        </ul>
+          )}
+        </div>
+        {reviews.length === 0 ? (
+          <div
+            className="cmt-card"
+            style={{
+              padding: "16px 18px",
+              background: "var(--bg-surface)",
+              fontSize: "0.88rem",
+              color: "var(--text-muted)",
+            }}
+          >
+            아직 등록된 수업 후기가 없습니다.
+          </div>
+        ) : (
+          <div style={{ display: "flex", flexDirection: "column", gap: "10px" }}>
+            {reviews.map((r) => {
+              const safeRating = Math.max(0, Math.min(5, Math.round(Number(r.rating) || 0)));
+              const safeTags = Array.isArray(r.tags) ? r.tags : [];
+              return (
+                <div
+                  key={r.id}
+                  className="cmt-card"
+                  style={{
+                    padding: "16px 18px",
+                    background: "var(--bg-surface)",
+                    display: "flex",
+                    flexDirection: "column",
+                    gap: "6px",
+                  }}
+                >
+                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                    <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
+                      <strong style={{ fontSize: "0.88rem", color: "var(--charcoal-deep)" }}>
+                        {r.learnerDisplayName}
+                      </strong>
+                      <span style={{ fontSize: "0.84rem", fontWeight: 800, color: "var(--primary-olive)" }}>
+                        {"★".repeat(safeRating)}
+                        {"☆".repeat(5 - safeRating)}
+                      </span>
+                    </div>
+                    <span style={{ fontSize: "0.78rem", color: "var(--text-muted)" }}>
+                      {new Date(r.createdAt).toLocaleDateString()}
+                    </span>
+                  </div>
+                  {safeTags.length > 0 && (
+                    <div style={{ display: "flex", gap: "6px", flexWrap: "wrap" }}>
+                      {safeTags.map((tag) => (
+                        <span
+                          key={tag}
+                          style={{
+                            fontSize: "0.74rem",
+                            fontWeight: 700,
+                            padding: "2px 8px",
+                            borderRadius: "var(--radius-full)",
+                            background: "var(--bg-ivory)",
+                            color: "var(--charcoal-deep)",
+                          }}
+                        >
+                          #{tag}
+                        </span>
+                      ))}
+                    </div>
+                  )}
+                  {r.comment && (
+                    <p style={{ margin: 0, fontSize: "0.88rem", color: "var(--charcoal-deep)", lineHeight: 1.55 }}>
+                      {r.comment}
+                    </p>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        )}
       </section>
 
       {/* Freelancer Status & Role Notice */}
@@ -573,7 +734,7 @@ export default function CourseDetailPage() {
           }}
         >
           <div>
-            <span style={{ fontSize: "0.76rem", color: "var(--text-muted)" }}>수업료 (60분 기준)</span>
+            <span style={{ fontSize: "0.76rem", color: "var(--text-muted)" }}>수업료 ({courseMinutes}분 기준)</span>
             <div style={{ fontSize: "1.3rem", fontWeight: 800, color: "var(--charcoal-deep)" }}>
               {course.askingPrice.toLocaleString()}원
             </div>

@@ -18,11 +18,9 @@ export function TutorSubnav() {
   return (
     <nav
       aria-label="튜터 센터 메뉴"
+      className="cmt-subnav"
       style={{
-        display: "flex",
-        gap: "8px",
-        flexWrap: "wrap",
-        paddingBottom: "8px",
+        paddingBottom: "10px",
         borderBottom: "1px solid var(--border-subtle)",
       }}
     >
@@ -33,8 +31,9 @@ export function TutorSubnav() {
           <Link
             key={item.href}
             href={item.href}
+            className="cmt-subnav__item"
             style={{
-              padding: "6px 14px",
+              padding: "7px 14px",
               borderRadius: "var(--radius-full)",
               fontSize: "0.84rem",
               fontWeight: 700,

@@ -1,9 +1,9 @@
 import type { ReactNode } from "react";
+import Link from "next/link";
 import "./globals.css";
 import { Navbar } from "../components/navbar";
 import { BottomNav } from "../components/bottom-nav";
 import { PageTransition } from "../components/page-transition";
-import { FreelancerNotice } from "../components/freelancer-notice";
 import { AuthProvider } from "../components/auth-provider";
 
 export const metadata = {
@@ -39,122 +39,46 @@ export default function RootLayout({ children }: { children: ReactNode }) {
           </main>
           <BottomNav />
           <footer className="cmt-footer">
-          <div className="cmt-container">
-            <div className="cmt-footer__grid">
-              <div>
-                <div style={{ display: "flex", alignItems: "center", gap: "8px", marginBottom: "12px" }}>
-                  <div
+            <div className="cmt-container">
+              <div className="cmt-footer__top">
+                <div className="cmt-footer__brand">
+                  <span
                     style={{
-                      width: "24px",
-                      height: "24px",
+                      width: "22px",
+                      height: "22px",
                       borderRadius: "50%",
                       background: "var(--electric-chartreuse)",
-                      display: "flex",
+                      display: "inline-flex",
                       alignItems: "center",
                       justifyContent: "center",
                       color: "#111827",
+                      flexShrink: 0,
                     }}
                   >
-                    <span className="material-symbols-outlined" style={{ fontSize: "14px" }} aria-hidden="true">
+                    <span className="material-symbols-outlined" style={{ fontSize: "13px" }} aria-hidden="true">
                       school
                     </span>
-                  </div>
-                  <h3
-                    style={{
-                      fontSize: "1.0625rem",
-                      fontWeight: 800,
-                      color: "var(--text-main)",
-                      letterSpacing: "-0.02em",
-                    }}
-                  >
-                    전공한시간
-                  </h3>
+                  </span>
+                  <span>전공한시간</span>
                 </div>
-                <p style={{ lineHeight: 1.65, fontSize: "0.9375rem", color: "var(--text-muted)", maxWidth: "460px" }}>
-                  대학생 및 편입준비생을 위한 1:1 전공 학습 매칭 플랫폼. 독립 프리랜서 튜터와의 투명한 협의, 에스크로 결제 보호, 1시간 압축 수업을 지원합니다.
-                </p>
-                <div
-                  style={{
-                    marginTop: "16px",
-                    display: "flex",
-                    flexWrap: "wrap",
-                    gap: "12px 20px",
-                    fontSize: "0.875rem",
-                    color: "var(--text-main)",
-                  }}
-                >
-                  <span>학습자 수수료: <strong>0원</strong></span>
-                  <span>프리랜서 튜터 수수료: <strong>15%</strong></span>
-                  <span>결제 보호: <strong>에스크로 안전 결제</strong></span>
-                  <span>튜터 지위: <strong>독립 프리랜서</strong></span>
-                </div>
+
+                <nav aria-label="푸터 바로가기" className="cmt-footer__links">
+                  <Link href="/courses">수업 탐색</Link>
+                  <Link href="/recommendations">맞춤 추천</Link>
+                  <Link href="/learning-requests">학습 요청</Link>
+                  <Link href="/tutor/dashboard">튜터 센터</Link>
+                </nav>
+
+                <span className="cmt-footer__fee">
+                  학생 0원 · 프리랜서 튜터 15% · 에스크로 보호
+                </span>
               </div>
 
-              <div>
-                <h4
-                  style={{
-                    fontSize: "0.9375rem",
-                    fontWeight: 700,
-                    color: "var(--text-main)",
-                    marginBottom: "12px",
-                  }}
-                >
-                  학습자 탐색
-                </h4>
-                <ul
-                  style={{
-                    listStyle: "none",
-                    display: "flex",
-                    flexDirection: "column",
-                    gap: "10px",
-                    fontSize: "0.875rem",
-                    color: "var(--text-muted)",
-                  }}
-                >
-                  <li><a href="/courses" style={{ transition: "color 0.2s" }}>전체 개설 수업</a></li>
-                  <li><a href="/recommendations" style={{ transition: "color 0.2s" }}>조건·태그 추천</a></li>
-                  <li><a href="/learning-requests/new" style={{ transition: "color 0.2s" }}>맞춤 학습 요청 등록</a></li>
-                  <li><a href="/learning-requests" style={{ transition: "color 0.2s" }}>내 요청 및 대기 신청</a></li>
-                </ul>
-              </div>
-
-              <div>
-                <h4
-                  style={{
-                    fontSize: "0.9375rem",
-                    fontWeight: 700,
-                    color: "var(--text-main)",
-                    marginBottom: "12px",
-                  }}
-                >
-                  프리랜서 튜터 센터
-                </h4>
-                <ul
-                  style={{
-                    listStyle: "none",
-                    display: "flex",
-                    flexDirection: "column",
-                    gap: "10px",
-                    fontSize: "0.875rem",
-                    color: "var(--text-muted)",
-                  }}
-                >
-                  <li><a href="/tutor/courses" style={{ transition: "color 0.2s" }}>내 수업 관리 및 복제</a></li>
-                  <li><a href="/tutor/courses/new" style={{ transition: "color 0.2s" }}>신규 수업 등록</a></li>
-                  <li><a href="/tutor/profile" style={{ transition: "color 0.2s" }}>프로필 및 공식 검증</a></li>
-                  <li><a href="/tutor/availability" style={{ transition: "color 0.2s" }}>수업 가능 시간 관리</a></li>
-                </ul>
-              </div>
+              <p className="cmt-footer__disclaimer">
+                모든 튜터는 플랫폼 소속 직원이 아닌 독립 프리랜서 교육자이며, 전공한시간은 수업 매칭과 에스크로 안전결제를 제공하는 통신판매중개자입니다.
+                &apos;학교·신원 인증됨&apos; 표시는 재학·신원 서류의 진위 확인 상태를 의미하며 강의 능력이나 학업 성취를 보증하지 않고, 자기기재 경력은 튜터 본인이 작성한 내용입니다.
+              </p>
             </div>
-
-            <div style={{ marginBottom: "16px" }}>
-              <FreelancerNotice variant="banner" />
-            </div>
-
-            <div className="cmt-footer__disclaimer">
-              <strong>투명성 및 신뢰성 고지 (SRC-02, SRC-03):</strong> 본 플랫폼의 &apos;학교·신원 인증됨&apos; 표시는 학생증/재학 서류의 진위 확인 상태를 의미하며, 튜터의 강의 능력·편입 합격·학점 취득을 단정하거나 보증하지 않습니다. 등록된 경력 중 &apos;자기기재&apos; 항목은 독립 프리랜서 튜터 본인이 작성한 내용입니다. 모든 수업료는 상호 협의를 거쳐 최종 합의서로 확정되며, 결제 대금은 수업 완료 확인 전까지 에스크로로 보호됩니다.
-            </div>
-          </div>
           </footer>
         </AuthProvider>
       </body>

@@ -9,7 +9,7 @@ import { getDashboardPathForRoles, register } from "../../lib/api/auth";
 import { useOptionalAuth } from "../../components/auth-provider";
 
 type SignupRole = "learner" | "tutor";
-type AffiliationType = "enrolled" | "prep" | "none";
+type AffiliationType = "enrolled" | "none";
 
 export default function SignupPage() {
   const router = useRouter();
@@ -226,9 +226,8 @@ export default function SignupPage() {
               color: "var(--charcoal-deep)",
             }}
           >
-            <option value="enrolled">대학 재학생 / 졸업생</option>
-            <option value="prep">편입준비생 / 수험생</option>
-            <option value="none">기타 (미소속)</option>
+            <option value="enrolled">대학 재학 / 휴학 중</option>
+            <option value="none">졸업생 / 일반 학생</option>
           </select>
         </div>
 

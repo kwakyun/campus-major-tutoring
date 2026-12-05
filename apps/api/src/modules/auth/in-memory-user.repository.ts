@@ -21,7 +21,7 @@ function createSeedUsers(): UserRecord[] {
     {
       userId: "seed-learner-prep-0001",
       email: "learner-prep@campus.ac.kr",
-      displayName: "편입준비생 학습자",
+      displayName: "학생 학습자",
       passwordHash: SEED_PASSWORD_HASH,
       roles: ["learner"],
       identityVerificationStatus: "self_reported",

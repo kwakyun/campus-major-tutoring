@@ -163,7 +163,7 @@ export default function LearningRequestsPage() {
           <p className="cmt-empty-state__desc">
             원하는 수업을 찾지 못하셨다면 목표와 예산을 적어 맞춤 학습 요청을 등록해보세요.
             <br />
-            대학 재학생뿐 아니라 편입준비생, 비전공자 누구나 등록 가능합니다.
+            전공 심화부터 타전공 입문·직무 기초까지 학생 누구나 등록 가능합니다.
           </p>
           <div className="cmt-empty-state__actions">
             <Link href="/learning-requests/new">

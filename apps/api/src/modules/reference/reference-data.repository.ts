@@ -28,6 +28,8 @@ import { Injectable } from "@nestjs/common";
 export interface Subject {
   id: string;
   name: string;
+  category: string;
+  categoryLabel: string;
 }
 
 export interface LifeZone {
@@ -38,10 +40,39 @@ export interface LifeZone {
 @Injectable()
 export class ReferenceDataRepository {
   private readonly subjects: Subject[] = [
-    { id: "00000000-0000-0000-0000-000000000204", name: "파이썬 프로그래밍" },
-    { id: "00000000-0000-0000-0000-000000000201", name: "미시경제학" },
-    { id: "00000000-0000-0000-0000-000000000202", name: "편입영어" },
-    { id: "00000000-0000-0000-0000-000000000203", name: "자료구조와 알고리즘" },
+    // 1. IT · 소프트웨어
+    { id: "00000000-0000-0000-0000-000000000204", name: "파이썬 프로그래밍·데이터 분석", category: "it", categoryLabel: "IT · 소프트웨어" },
+    { id: "00000000-0000-0000-0000-000000000203", name: "자료구조와 알고리즘", category: "it", categoryLabel: "IT · 소프트웨어" },
+    { id: "00000000-0000-0000-0000-000000000205", name: "웹·앱 풀스택 개발", category: "it", categoryLabel: "IT · 소프트웨어" },
+    { id: "00000000-0000-0000-0000-000000000206", name: "AI·머신러닝 기초", category: "it", categoryLabel: "IT · 소프트웨어" },
+
+    // 2. 공학 · 자연과학
+    { id: "00000000-0000-0000-0000-000000000207", name: "공업수학·선형대수", category: "eng", categoryLabel: "공학 · 자연과학" },
+    { id: "00000000-0000-0000-0000-000000000208", name: "기계·전기·전자공학", category: "eng", categoryLabel: "공학 · 자연과학" },
+    { id: "00000000-0000-0000-0000-000000000209", name: "물리·화학·생명과학", category: "eng", categoryLabel: "공학 · 자연과학" },
+
+    // 3. 경영 · 경제 · 상경
+    { id: "00000000-0000-0000-0000-000000000201", name: "미시·거시경제학", category: "biz", categoryLabel: "경영 · 경제 · 상경" },
+    { id: "00000000-0000-0000-0000-000000000210", name: "경영·마케팅·전략", category: "biz", categoryLabel: "경영 · 경제 · 상경" },
+    { id: "00000000-0000-0000-0000-000000000211", name: "회계·재무관리", category: "biz", categoryLabel: "경영 · 경제 · 상경" },
+    { id: "00000000-0000-0000-0000-000000000212", name: "통계·R/SPSS 데이터분석", category: "biz", categoryLabel: "경영 · 경제 · 상경" },
+
+    // 4. 인문 · 사회 · 법학
+    { id: "00000000-0000-0000-0000-000000000213", name: "심리·사회과학", category: "hum", categoryLabel: "인문 · 사회 · 법학" },
+    { id: "00000000-0000-0000-0000-000000000214", name: "법학·행정학", category: "hum", categoryLabel: "인문 · 사회 · 법학" },
+    { id: "00000000-0000-0000-0000-000000000215", name: "학술 글쓰기·프레젠테이션", category: "hum", categoryLabel: "인문 · 사회 · 법학" },
+
+    // 5. 디자인 · 미디어
+    { id: "00000000-0000-0000-0000-000000000216", name: "UI/UX·피그마 디자인", category: "design", categoryLabel: "디자인 · 미디어" },
+    { id: "00000000-0000-0000-0000-000000000217", name: "그래픽·브랜딩 디자인", category: "design", categoryLabel: "디자인 · 미디어" },
+    { id: "00000000-0000-0000-0000-000000000218", name: "영상편집·모션그래픽", category: "design", categoryLabel: "디자인 · 미디어" },
+
+    // 6. 어학 · 글로벌
+    { id: "00000000-0000-0000-0000-000000000202", name: "전공·비즈니스 영어", category: "lang", categoryLabel: "어학 · 글로벌" },
+    { id: "00000000-0000-0000-0000-000000000219", name: "제2외국어·글로벌 소통", category: "lang", categoryLabel: "어학 · 글로벌" },
+
+    // 7. 취업 · 직무 실무
+    { id: "00000000-0000-0000-0000-000000000220", name: "포트폴리오·프로젝트 멘토링", category: "career", categoryLabel: "취업 · 직무 실무" },
   ];
 
   private readonly lifeZones: LifeZone[] = [

@@ -19,7 +19,7 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
 
   return (
     <RoleGuard allowedRoles={["operator"]}>
-      <div style={{ display: "flex", flexDirection: "column", gap: "24px", paddingBottom: "80px" }}>
+      <div style={{ display: "flex", flexDirection: "column", gap: "24px" }}>
         <header
           style={{
             display: "flex",
@@ -32,7 +32,7 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
           }}
         >
           <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: "12px" }}>
-            <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
+            <div style={{ display: "flex", alignItems: "center", gap: "10px", flexWrap: "wrap" }}>
               <span
                 style={{
                   background: "var(--electric-chartreuse)",
@@ -41,6 +41,8 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
                   borderRadius: "var(--radius-full)",
                   fontSize: "0.75rem",
                   fontWeight: 800,
+                  whiteSpace: "nowrap",
+                  flexShrink: 0,
                 }}
               >
                 OPERATOR CONSOLE
@@ -54,7 +56,7 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
             </span>
           </div>
 
-          <nav aria-label="관리자 메뉴" style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
+          <nav aria-label="관리자 메뉴" className="cmt-subnav">
             {ADMIN_NAV_ITEMS.map((item) => {
               const isActive =
                 item.href === "/admin"
@@ -64,6 +66,7 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
                 <Link
                   key={item.href}
                   href={item.href}
+                  className="cmt-subnav__item"
                   style={{
                     padding: "8px 14px",
                     borderRadius: "var(--radius-full)",

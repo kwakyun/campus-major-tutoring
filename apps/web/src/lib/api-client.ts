@@ -47,10 +47,27 @@ export async function fetchWhoAmI(): Promise<WhoAmI | null> {
 // 2. 참조 데이터 (Subjects & Life Zones)
 // ==========================================
 
+export interface SubjectCategoryMeta {
+  id: string;
+  label: string;
+}
+
+export const SUBJECT_CATEGORIES: readonly SubjectCategoryMeta[] = [
+  { id: "all", label: "전체" },
+  { id: "it", label: "IT · 소프트웨어" },
+  { id: "eng", label: "공학 · 자연과학" },
+  { id: "biz", label: "경영 · 경제 · 상경" },
+  { id: "hum", label: "인문 · 사회 · 법학" },
+  { id: "design", label: "디자인 · 미디어" },
+  { id: "lang", label: "어학 · 글로벌" },
+  { id: "career", label: "취업 · 직무 실무" },
+];
+
 export interface SubjectRecord {
   id: string;
   name: string;
   category: string;
+  categoryLabel?: string;
 }
 
 export interface LifeZoneRecord {
@@ -231,10 +248,27 @@ export interface VerificationBadge {
   status: string;
 }
 
+export interface ReviewSummaryInfo {
+  reviewCount: number;
+  averageRating: number | null;
+}
+
 export interface TeachingEvidence {
   sampleDescription: string | null;
   expectedOutcomes: string[];
-  reviewSummary: string | null;
+  reviewSummary: ReviewSummaryInfo | string | null;
+}
+
+export function formatReviewSummary(
+  summary: ReviewSummaryInfo | string | null | undefined,
+): string {
+  if (!summary) return "아직 후기가 없습니다";
+  if (typeof summary === "string") return summary;
+  if (summary.reviewCount <= 0) return "아직 후기가 없습니다";
+  if (summary.averageRating !== null && Number.isFinite(summary.averageRating)) {
+    return `★ ${summary.averageRating.toFixed(1)} (후기 ${summary.reviewCount}건)`;
+  }
+  return `후기 ${summary.reviewCount}건`;
 }
 
 export interface TutorPublicProfile {

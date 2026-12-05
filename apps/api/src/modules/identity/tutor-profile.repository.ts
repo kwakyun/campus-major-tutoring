@@ -34,7 +34,7 @@ const SEED_PROFILES: TutorProfileRecord[] = [
     userId: "seed-tutor-0002",
     selfReportedSchool: "부산대학교",
     selfReportedMajor: "영어영문학과",
-    selfReportedCareer: [{ label: "편입학원 강사 2년", verified: false }],
+    selfReportedCareer: [{ label: "비즈니스 영어 튜터링 2년", verified: false }],
     updatedAt: new Date().toISOString(),
   },
   {

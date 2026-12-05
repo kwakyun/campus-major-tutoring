@@ -9,19 +9,11 @@ import {
   listCourses,
   listLifeZones,
   listSubjects,
+  SUBJECT_CATEGORIES,
   type TutorBadgeSummary,
 } from "../lib/api-client";
 import { VerificationBadges } from "../components/verification-badges";
 import { FreelancerNotice } from "../components/freelancer-notice";
-
-const CATEGORIES = [
-  { id: "all", label: "전체" },
-  { id: "dev", label: "개발 · 코딩" },
-  { id: "design", label: "디자인 · UI" },
-  { id: "biz", label: "경영 · 통계" },
-  { id: "media", label: "영상 · 미디어" },
-  { id: "lang", label: "외국어 · 어학" },
-];
 
 interface HomeClassCard {
   id: string;
@@ -32,14 +24,6 @@ interface HomeClassCard {
   pricePerHour: number;
   durationMinutes: number;
   location: string;
-}
-
-/** 과목 이름으로 홈 카테고리 칩을 정한다. */
-function categoryOf(subjectName: string): string {
-  if (/파이썬|자료구조|알고리즘|프로그래밍|코딩/.test(subjectName)) return "dev";
-  if (/경제|경영|통계|회계/.test(subjectName)) return "biz";
-  if (/영어|외국어|어학/.test(subjectName)) return "lang";
-  return "etc";
 }
 
 export default function HomePage() {
@@ -55,12 +39,12 @@ export default function HomePage() {
     async function load() {
       try {
         const [courses, subjects, zones] = await Promise.all([listCourses({}), listSubjects(), listLifeZones()]);
-        const cards = courses.items.slice(0, 6).map((c) => {
-          const subjectName = subjects.find((s) => s.id === c.subjectId)?.name ?? "기타";
+        const cards = courses.items.map((c) => {
+          const subject = subjects.find((s) => s.id === c.subjectId);
           return {
             id: c.id,
-            category: categoryOf(subjectName),
-            categoryLabel: subjectName,
+            category: subject?.category ?? "etc",
+            categoryLabel: subject?.name ?? "기타",
             title: c.learningGoal,
             tutorId: c.tutorId,
             pricePerHour: c.askingPrice,
@@ -91,10 +75,11 @@ export default function HomePage() {
     }
   }
 
-  const filteredClasses =
+  const filteredClasses = (
     selectedCategory === "all"
       ? classes
-      : classes.filter((c) => c.category === selectedCategory);
+      : classes.filter((c) => c.category === selectedCategory)
+  ).slice(0, 6);
 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: "48px" }}>
@@ -159,7 +144,7 @@ export default function HomePage() {
               maxWidth: "540px",
             }}
           >
-            혼자 해결하기 막막한 전공 과제, 프로젝트, 편입 기초 개념.
+            혼자 해결하기 막막한 전공 과제, 프로젝트, 직무 실무 기초.
             <br />
             같은 생활권 검증된 선배와 1:1 단일 차시로 부담 없이 협의하고 배워보세요.
           </p>
@@ -277,7 +262,7 @@ export default function HomePage() {
             paddingBottom: "6px",
           }}
         >
-          {CATEGORIES.map((cat) => (
+          {SUBJECT_CATEGORIES.map((cat) => (
             <button
               key={cat.id}
               type="button"
@@ -378,12 +363,12 @@ export default function HomePage() {
         </div>
       </section>
 
-      {/* Dual Entry Section: 재학생 vs 편입준비생 (SRC-01 규약 보존) */}
+      {/* Dual Entry Section: 학생 학습 목적별 맞춤 진입 (SRC-01 규약 보존) */}
       <section>
         <div className="cmt-section-header" style={{ textAlign: "center", marginBottom: "24px" }}>
           <h2 className="cmt-section-title">학습 목적에 따른 맞춤 진입</h2>
           <p className="cmt-section-subtitle">
-            재학 여부와 무관하게 모든 학습자에게 열려 있습니다 (대학 재학 강제 없음, SRC-01)
+            재학 여부와 무관하게 모든 학생에게 열려 있습니다 (대학 재학 강제 없음, SRC-01)
           </p>
         </div>
 
@@ -401,14 +386,14 @@ export default function HomePage() {
           >
             <div>
               <div style={{ display: "flex", alignItems: "center", gap: "8px", marginBottom: "14px" }}>
-                <StatusBadge label="재학생·복수전공생" tone="chartreuse" dot />
-                <span style={{ fontSize: "0.82rem", color: "var(--text-muted)" }}>전공 심화 &amp; 과제</span>
+                <StatusBadge label="전공 심화 · 과제 해결" tone="chartreuse" dot />
+                <span style={{ fontSize: "0.82rem", color: "var(--text-muted)" }}>전공 과제 &amp; 시험 대비</span>
               </div>
               <h3 style={{ fontSize: "1.2rem", fontWeight: 800, marginBottom: "10px", color: "var(--charcoal-deep)" }}>
-                &ldquo;이번 학기 프로젝트와 전공 밖 지식이 필요할 때&rdquo;
+                &ldquo;이번 학기 프로젝트와 전공 심화 개념이 필요할 때&rdquo;
               </h3>
               <p style={{ color: "var(--text-muted)", fontSize: "0.9rem", lineHeight: 1.6, marginBottom: "24px" }}>
-                같은 단과대나 인접 학과의 튜터에게 과제 방향성, 실습 환경 설정, 개념 막힘을 1:1로 빠르게 해결받으세요.
+                같은 단과대나 인접 학과의 튜터에게 과제 방향성, 실습 환경 설정, 시험 핵심 개념 막힘을 1:1로 빠르게 해결받으세요.
               </p>
             </div>
             <div style={{ display: "flex", gap: "10px" }}>
@@ -438,25 +423,25 @@ export default function HomePage() {
           >
             <div>
               <div style={{ display: "flex", alignItems: "center", gap: "8px", marginBottom: "14px" }}>
-                <StatusBadge label="편입준비생·비전공자" tone="purple" dot />
-                <span style={{ fontSize: "0.82rem", color: "var(--text-muted)" }}>기초 개념 &amp; 로드맵</span>
+                <StatusBadge label="타전공 · 직무 기초 입문" tone="purple" dot />
+                <span style={{ fontSize: "0.82rem", color: "var(--text-muted)" }}>기초 개념 &amp; 실무 로드맵</span>
               </div>
               <h3 style={{ fontSize: "1.2rem", fontWeight: 800, marginBottom: "10px", color: "var(--charcoal-deep)" }}>
-                &ldquo;지원 학과의 기초 전공 질문과 로드맵 정리&rdquo;
+                &ldquo;새로운 분야의 기초 개념과 실무 로드맵을 잡고 싶을 때&rdquo;
               </h3>
               <p style={{ color: "var(--text-muted)", fontSize: "0.9rem", lineHeight: 1.6, marginBottom: "24px" }}>
-                목표 학과의 선배 교육자에게 전공 선수과목, 학업계획서 조언, 핵심 개념 학습을 1:1 맞춤형으로 준비하세요.
+                복수전공·비전공 입문자도 선배 튜터와 함께 기초 선수 개념부터 프로젝트·포트폴리오·직무 실무까지 1:1 맞춤형으로 배워보세요.
               </p>
             </div>
             <div style={{ display: "flex", gap: "10px" }}>
               <Link href="/courses">
                 <Button variant="primary" size="sm">
-                  편입 추천 수업
+                  기초 입문 수업
                 </Button>
               </Link>
-              <Link href="/learning-requests/new?purpose=transfer_prep">
+              <Link href="/learning-requests/new?purpose=general_intro">
                 <Button variant="outline" size="sm">
-                  편입 맞춤 요청
+                  기초 맞춤 요청
                 </Button>
               </Link>
             </div>

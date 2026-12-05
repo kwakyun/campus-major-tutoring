@@ -89,7 +89,7 @@
   --radius-full: 9999px;
   
   /* Layout */
-  --max-width: 1080px;
+  --max-width: 1240px;
   --header-height: 64px;
 
   /* 공통 포커스 링(키보드 접근성) — 입력 필드 포커스 스타일과 동일한 톤을 버튼·링크·네비게이션에도 통일 적용 */
@@ -117,7 +117,12 @@ html, body {
   line-height: 1.65;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
-  min-height: 100vh;
+  overflow-x: clip;
+  word-break: keep-all;
+  overflow-wrap: break-word;
+  display: flex;
+  flex-direction: column;
+  min-height: 100dvh;
 }
 
 h1, h2, h3, h4, h5, h6 {
@@ -183,14 +188,29 @@ select:focus-visible,
   max-width: var(--max-width);
   margin-left: auto;
   margin-right: auto;
-  padding-left: 20px;
-  padding-right: 20px;
+  padding-left: 14px;
+  padding-right: 14px;
+}
+
+@media (min-width: 640px) {
+  .cmt-container {
+    padding-left: 20px;
+    padding-right: 20px;
+  }
 }
 
 .cmt-main-content {
-  min-height: calc(100vh - var(--header-height) - 180px);
-  padding-top: 28px;
-  padding-bottom: 100px;
+  flex: 1 0 auto;
+  width: 100%;
+  padding-top: 24px;
+  padding-bottom: 96px;
+}
+
+@media (min-width: 1024px) {
+  .cmt-main-content {
+    padding-top: 28px;
+    padding-bottom: 48px;
+  }
 }
 
 /* Header */
@@ -205,6 +225,7 @@ select:focus-visible,
   height: var(--header-height);
   display: flex;
   align-items: center;
+  flex-shrink: 0;
   transition: all 0.2s ease;
 }
 
@@ -212,17 +233,35 @@ select:focus-visible,
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 12px;
   width: 100%;
+  min-width: 0;
+}
+
+.cmt-header__left {
+  display: flex;
+  align-items: center;
+  gap: 24px;
+  min-width: 0;
 }
 
 .cmt-brand {
-  display: flex;
+  display: inline-flex;
   align-items: center;
-  gap: 10px;
-  font-size: 1.15rem;
+  gap: 8px;
+  font-size: 1.05rem;
   font-weight: 800;
   letter-spacing: -0.02em;
   color: var(--charcoal-deep);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+@media (min-width: 640px) {
+  .cmt-brand {
+    font-size: 1.15rem;
+    gap: 10px;
+  }
 }
 
 .cmt-brand__icon {
@@ -235,26 +274,18 @@ select:focus-visible,
   justify-content: center;
   color: var(--charcoal-deep);
   font-weight: bold;
-}
-
-.cmt-brand__badge {
-  font-size: 0.75rem;
-  font-weight: 700;
-  padding: 2px 8px;
-  border-radius: var(--radius-full);
-  background: var(--charcoal-deep);
-  color: var(--electric-chartreuse);
-  letter-spacing: 0.04em;
+  flex-shrink: 0;
 }
 
 /* Navigation Links */
 .cmt-nav {
   display: none;
   align-items: center;
-  gap: 6px;
+  gap: 4px;
+  flex-wrap: nowrap;
 }
 
-@media (min-width: 768px) {
+@media (min-width: 1024px) {
   .cmt-nav {
     display: flex;
   }
@@ -264,9 +295,11 @@ select:focus-visible,
   font-size: 0.88rem;
   font-weight: 600;
   color: var(--text-muted);
-  padding: 8px 16px;
+  padding: 8px 14px;
   border-radius: var(--radius-full);
   transition: all 0.18s ease;
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 
 .cmt-nav__link:hover {
@@ -289,19 +322,76 @@ select:focus-visible,
 .cmt-header__actions {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 8px;
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
+.cmt-header__actions a,
+.cmt-header__actions button {
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 
 .cmt-session-pill {
-  display: flex;
+  display: inline-flex;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
   font-size: 0.82rem;
   background: var(--bg-surface);
   border: 1px solid var(--border-subtle);
-  padding: 6px 14px;
+  padding: 5px 10px;
   border-radius: var(--radius-full);
   box-shadow: var(--shadow-xs);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.cmt-session-pill__icon {
+  display: none;
+  flex-shrink: 0;
+}
+
+.cmt-session-pill__name {
+  font-weight: 700;
+  max-width: 72px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+@media (min-width: 640px) {
+  .cmt-session-pill {
+    gap: 8px;
+    padding: 6px 14px;
+  }
+  .cmt-session-pill__icon {
+    display: inline-block;
+  }
+  .cmt-session-pill__name {
+    max-width: 110px;
+  }
+}
+
+/* Horizontal Scrollable Subnav (TutorSubnav, AdminLayout) */
+.cmt-subnav {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.cmt-subnav::-webkit-scrollbar {
+  display: none;
+}
+
+.cmt-subnav__item {
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 
 /* Mobile Floating Bottom Nav (Stitch Signature) */
@@ -317,7 +407,7 @@ select:focus-visible,
   padding: 0 16px;
 }
 
-@media (min-width: 768px) {
+@media (min-width: 1024px) {
   .cmt-floating-nav-wrapper {
     display: none;
   }
@@ -329,7 +419,7 @@ select:focus-visible,
   align-items: center;
   justify-content: space-around;
   width: 100%;
-  max-width: 440px;
+  max-width: 480px;
   background: rgba(18, 19, 22, 0.94);
   backdrop-filter: blur(20px);
   -webkit-backdrop-filter: blur(20px);
@@ -341,6 +431,7 @@ select:focus-visible,
 
 .cmt-floating-nav__item {
   flex: 1;
+  min-width: 0;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -349,9 +440,11 @@ select:focus-visible,
   border-radius: var(--radius-full);
   color: rgba(255, 255, 255, 0.82);
   transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
-  font-size: 0.75rem;
+  font-size: 0.74rem;
   font-weight: 600;
   gap: 2px;
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 
 .cmt-floating-nav__item:hover {
@@ -893,32 +986,71 @@ select:focus-visible,
 
 /* Footer */
 .cmt-footer {
+  flex-shrink: 0;
   background: var(--bg-cream);
-  border-top: 1px solid rgba(18, 19, 22, 0.06);
-  padding: 48px 0;
+  border-top: 1px solid rgba(18, 19, 22, 0.08);
+  padding: 24px 0;
   color: var(--text-muted);
-  font-size: 0.85rem;
+  font-size: 0.8125rem;
 }
 
-.cmt-footer__grid {
-  display: grid;
-  grid-template-columns: 1fr;
-  gap: 32px;
-  margin-bottom: 32px;
+.cmt-footer__top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 24px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.cmt-footer__brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.95rem;
+  font-weight: 800;
+  color: var(--text-main);
+  letter-spacing: -0.02em;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.cmt-footer__links {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 18px;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--text-main);
+}
+
+.cmt-footer__links a {
+  white-space: nowrap;
+  transition: color 0.15s ease;
+}
+
+.cmt-footer__links a:hover {
+  color: var(--primary-olive);
+}
+
+.cmt-footer__fee {
+  font-size: 0.8125rem;
+  font-weight: 700;
+  color: var(--text-main);
 }
 
 @media (min-width: 768px) {
-  .cmt-footer__grid {
-    grid-template-columns: 2fr 1fr 1fr;
+  .cmt-footer__fee {
+    white-space: nowrap;
   }
 }
 
 .cmt-footer__disclaimer {
-  padding: 16px 20px;
-  background: var(--bg-ivory);
-  border-radius: var(--radius-md);
-  font-size: 0.875rem;
-  line-height: 1.6;
+  margin-top: 12px;
+  font-size: 0.78rem;
+  line-height: 1.55;
   color: var(--text-muted);
 }
 
@@ -1055,22 +1187,9 @@ select:focus-visible,
   pointer-events: none;
 }
 
-/* 화면 전환(네비게이션) UX — 지금까지는 페이지를 이동하면 내용이 그냥 뚝 바뀌어서
-   "화면이 넘어갔다"는 느낌 없이 갑작스러웠음. layout.tsx의 PageTransition이 경로가 바뀔 때마다
-   이 클래스가 붙은 요소를 새로 마운트시켜, 아래로 살짝 밀려 올라오며 페이드인되는 전환을 준다. */
+/* 정적 페이지 래퍼 — 라우트 전환 시 상하 슬라이드/출렁임 없이 안정적으로 유지 */
 .cmt-page-transition {
-  animation: cmt-page-fade-in 0.32s cubic-bezier(0.16, 1, 0.3, 1);
-}
-
-@keyframes cmt-page-fade-in {
-  from {
-    opacity: 0;
-    transform: translateY(8px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
+  width: 100%;
 }
 
 /* ============================================================
@@ -1295,6 +1414,7 @@ select:focus-visible,
 }
 
 [data-theme="brutal"] .cmt-footer__disclaimer {
+  padding: 10px 12px;
   border: 1.5px solid var(--brut-border-color);
 }
 
@@ -1344,7 +1464,7 @@ select:focus-visible,
 }
 
 [data-theme="brutal"] .cmt-page-transition {
-  animation: cmt-page-fade-in 0.18s linear;
+  width: 100%;
 }
 
 /* Theme toggle button (theme-toggle.tsx) */
@@ -1386,7 +1506,7 @@ select:focus-visible,
   box-shadow: var(--shadow-sm);
 }
 
-@media (min-width: 768px) {
+@media (min-width: 1024px) {
   .cmt-theme-toggle {
     bottom: 24px;
   }

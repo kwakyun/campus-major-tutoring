@@ -6,6 +6,7 @@ import { useParams, useRouter } from "next/navigation";
 import {
   getTutorPublicProfile,
   listCourses,
+  formatReviewSummary,
   type CourseRecord,
   type TutorPublicProfile,
 } from "../../../lib/api-client";
@@ -43,9 +44,9 @@ export default function EducatorProfilePage() {
         ]);
         if (!isMounted) return;
         setProfile(p);
-        setReviews(tutorReviews);
+        setReviews(Array.isArray(tutorReviews) ? tutorReviews : []);
         // IMP-01-R8: 공개(published) 수업 중 이 튜터의 수업만 보여준다.
-        setCourses(list.items.filter((c) => c.tutorId === tutorId));
+        setCourses(Array.isArray(list?.items) ? list.items.filter((c) => c.tutorId === tutorId) : []);
       } catch (err) {
         if (!isMounted) return;
         setErrorText(err instanceof Error ? err.message : "교육자 정보를 불러오지 못했습니다.");
@@ -129,6 +130,9 @@ export default function EducatorProfilePage() {
           </p>
         )}
         <VerificationBadges badges={profile?.verificationBadges} size="md" />
+        <p style={{ margin: 0, fontSize: "0.84rem", color: "var(--text-muted)" }}>
+          {formatReviewSummary(evidence?.reviewSummary)}
+        </p>
       </section>
 
       {evidence && (evidence.sampleDescription || evidence.expectedOutcomes.length > 0) && (
@@ -191,49 +195,53 @@ export default function EducatorProfilePage() {
           </p>
         ) : (
           <div style={{ display: "flex", flexDirection: "column", gap: "10px" }}>
-            {reviews.map((r) => (
-              <div
-                key={r.id}
-                className="cmt-card"
-                style={{ padding: "16px 18px", background: "var(--bg-surface)", display: "flex", flexDirection: "column", gap: "6px" }}
-              >
-                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                  <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
-                    <strong style={{ fontSize: "0.88rem", color: "var(--charcoal-deep)" }}>{r.learnerDisplayName}</strong>
-                    <span style={{ fontSize: "0.84rem", fontWeight: 800, color: "var(--primary-olive)" }}>
-                      {"★".repeat(r.rating)}{"☆".repeat(5 - r.rating)}
+            {reviews.map((r) => {
+              const safeRating = Math.max(0, Math.min(5, Math.round(Number(r.rating) || 0)));
+              const safeTags = Array.isArray(r.tags) ? r.tags : [];
+              return (
+                <div
+                  key={r.id}
+                  className="cmt-card"
+                  style={{ padding: "16px 18px", background: "var(--bg-surface)", display: "flex", flexDirection: "column", gap: "6px" }}
+                >
+                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                    <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
+                      <strong style={{ fontSize: "0.88rem", color: "var(--charcoal-deep)" }}>{r.learnerDisplayName}</strong>
+                      <span style={{ fontSize: "0.84rem", fontWeight: 800, color: "var(--primary-olive)" }}>
+                        {"★".repeat(safeRating)}{"☆".repeat(5 - safeRating)}
+                      </span>
+                    </div>
+                    <span style={{ fontSize: "0.78rem", color: "var(--text-muted)" }}>
+                      {new Date(r.createdAt).toLocaleDateString()}
                     </span>
                   </div>
-                  <span style={{ fontSize: "0.78rem", color: "var(--text-muted)" }}>
-                    {new Date(r.createdAt).toLocaleDateString()}
-                  </span>
+                  {safeTags.length > 0 && (
+                    <div style={{ display: "flex", gap: "6px", flexWrap: "wrap" }}>
+                      {safeTags.map((tag) => (
+                        <span
+                          key={tag}
+                          style={{
+                            fontSize: "0.74rem",
+                            fontWeight: 700,
+                            padding: "2px 8px",
+                            borderRadius: "var(--radius-full)",
+                            background: "var(--bg-ivory)",
+                            color: "var(--charcoal-deep)",
+                          }}
+                        >
+                          #{tag}
+                        </span>
+                      ))}
+                    </div>
+                  )}
+                  {r.comment && (
+                    <p style={{ margin: 0, fontSize: "0.88rem", color: "var(--charcoal-deep)", lineHeight: 1.55 }}>
+                      {r.comment}
+                    </p>
+                  )}
                 </div>
-                {r.tags.length > 0 && (
-                  <div style={{ display: "flex", gap: "6px", flexWrap: "wrap" }}>
-                    {r.tags.map((tag) => (
-                      <span
-                        key={tag}
-                        style={{
-                          fontSize: "0.74rem",
-                          fontWeight: 700,
-                          padding: "2px 8px",
-                          borderRadius: "var(--radius-full)",
-                          background: "var(--bg-ivory)",
-                          color: "var(--charcoal-deep)",
-                        }}
-                      >
-                        #{tag}
-                      </span>
-                    ))}
-                  </div>
-                )}
-                {r.comment && (
-                  <p style={{ margin: 0, fontSize: "0.88rem", color: "var(--charcoal-deep)", lineHeight: 1.55 }}>
-                    {r.comment}
-                  </p>
-                )}
-              </div>
-            ))}
+              );
+            })}
           </div>
         )}
       </section>

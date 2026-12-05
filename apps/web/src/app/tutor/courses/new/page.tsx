@@ -9,6 +9,7 @@ import {
   listSubjects,
   listLifeZones,
   fetchWhoAmI,
+  SUBJECT_CATEGORIES,
   type SubjectRecord,
   type LifeZoneRecord,
   type UnitBreakdownItem,
@@ -37,7 +38,7 @@ function NewCourseContent() {
 
   const [units, setUnits] = useState<UnitBreakdownItem[]>([
     { title: "1단원: 핵심 개념 이해 및 질의응답", description: "주요 이론 및 배경 지식 1:1 점검" },
-    { title: "2단원: 실습 과제 및 코드 리뷰", description: "작성한 코드 디버깅 및 피드백" },
+    { title: "2단원: 실습 과제 및 피드백 리뷰", description: "작성한 과제·프로젝트 점검 및 개선 피드백" },
   ]);
 
   // AI 커리큘럼 초안 생성 (에드혹 추가, MVP 기록(git 태그 mvp-final)).
@@ -92,7 +93,7 @@ function NewCourseContent() {
 
   async function handleGenerateDraft() {
     if (!aiTopic.trim()) {
-      setDraftError("가르치고 싶은 분야를 입력해주세요. (예: 자료구조, 편입영어 독해)");
+      setDraftError("가르치고 싶은 분야를 입력해주세요. (예: 자료구조, UI/UX 피그마, 비즈니스 영어)");
       return;
     }
 
@@ -176,6 +177,26 @@ function NewCourseContent() {
     }
   }
 
+  const knownCategoryIds = new Set(SUBJECT_CATEGORIES.filter((c) => c.id !== "all").map((c) => c.id));
+  const groupedSubjects = [
+    ...SUBJECT_CATEGORIES.filter((c) => c.id !== "all")
+      .map((cat) => ({
+        categoryId: cat.id,
+        categoryLabel: cat.label,
+        items: subjects.filter((s) => s.category === cat.id),
+      }))
+      .filter((group) => group.items.length > 0),
+    ...(subjects.some((s) => !knownCategoryIds.has(s.category))
+      ? [
+          {
+            categoryId: "other",
+            categoryLabel: "기타 분야",
+            items: subjects.filter((s) => !knownCategoryIds.has(s.category)),
+          },
+        ]
+      : []),
+  ];
+
   return (
     <div style={{ maxWidth: "720px", margin: "0 auto", display: "flex", flexDirection: "column", gap: "24px" }}>
       <TutorSubnav />
@@ -207,7 +228,7 @@ function NewCourseContent() {
             type="text"
             value={aiTopic}
             onChange={(e) => setAiTopic(e.target.value)}
-            placeholder="예: 자료구조, 미시경제학, 편입영어 독해"
+            placeholder="예: 자료구조, 공업수학, UI/UX 피그마, 비즈니스 영어"
             className="cmt-form-field__input"
             style={{ flex: "1 1 240px" }}
           />
@@ -262,10 +283,14 @@ function NewCourseContent() {
               value={subjectId}
               onChange={(e: React.ChangeEvent<HTMLSelectElement>) => setSubjectId(e.target.value)}
             >
-              {subjects.map((s) => (
-                <option key={s.id} value={s.id}>
-                  {s.name} ({s.category})
-                </option>
+              {groupedSubjects.map((group) => (
+                <optgroup key={group.categoryId} label={group.categoryLabel}>
+                  {group.items.map((s) => (
+                    <option key={s.id} value={s.id}>
+                      {s.name}
+                    </option>
+                  ))}
+                </optgroup>
               ))}
             </FormField>
 
@@ -292,7 +317,7 @@ function NewCourseContent() {
             required
             value={learningGoal}
             onChange={(e: React.ChangeEvent<HTMLInputElement>) => setLearningGoal(e.target.value)}
-            placeholder="예: 60분 완성 자료구조 연결 리스트 & 트리 구현 마스터"
+            placeholder="예: 60분 완성 자료구조 트리 구현 / 피그마 UI 디자인 시스템 마스터"
             helperText="학습자가 탐색 목록에서 가장 먼저 확인하는 수업 명칭이자 목표입니다."
           />
 
@@ -329,7 +354,8 @@ function NewCourseContent() {
               <option value="introductory">비전공자 입문</option>
               <option value="intermediate">전공 기초/중급</option>
               <option value="advanced">전공 심화</option>
-              <option value="exam_prep">편입/시험 대비</option>
+              <option value="exam_prep">전공 시험·과제 대비</option>
+              <option value="career_prep">직무·포트폴리오 준비</option>
             </FormField>
 
             <FormField
@@ -337,7 +363,7 @@ function NewCourseContent() {
               fieldId="course-audience"
               value={targetAudience}
               onChange={(e: React.ChangeEvent<HTMLInputElement>) => setTargetAudience(e.target.value)}
-              placeholder="예: 자료구조 과제에서 포인터 개념이 막힌 비전공자"
+              placeholder="예: 전공 과제가 막힌 재학생, 직무 포트폴리오를 준비하는 취준생"
             />
           </div>
 
@@ -357,7 +383,7 @@ function NewCourseContent() {
             fieldId="course-outcome"
             value={expectedOutcome}
             onChange={(e: React.ChangeEvent<HTMLInputElement>) => setExpectedOutcome(e.target.value)}
-            placeholder="예: 연결 리스트 삽입/삭제 완전 동작 C 코드 및 메모리 구조 다이어그램 이해"
+            placeholder="예: 연결 리스트 동작 코드 또는 피그마 반응형 컴포넌트 1세트 산출물"
             helperText="과대광고 및 합격보장 문구는 금지되며, 구체적인 산출물 위주로 작성하세요."
           />
 

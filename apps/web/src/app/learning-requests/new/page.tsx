@@ -16,9 +16,9 @@ import { RoleGuard } from "../../../components/role-guard";
 function NewLearningRequestForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const initialPurpose = searchParams?.get("purpose") === "transfer_prep" ? "transfer_prep" : "enrolled_prep";
+  const initialPurpose = searchParams?.get("purpose") === "general_intro" ? "general_intro" : "enrolled_prep";
 
-  const [purpose, setPurpose] = useState<"enrolled_prep" | "transfer_prep">(initialPurpose);
+  const [purpose, setPurpose] = useState<"enrolled_prep" | "general_intro">(initialPurpose);
   const [goal, setGoal] = useState("");
   const [level, setLevel] = useState("수준 확인 필요");
   const [deadline, setDeadline] = useState("");
@@ -71,7 +71,7 @@ function NewLearningRequestForm() {
           max: Number(budgetMax) || undefined,
         },
         lifeZoneId,
-        purposeType: purpose,
+        purposeType: purpose === "enrolled_prep" ? "enrolled_prep" : undefined,
       });
 
       alert("학습 요청서가 성공적으로 등록되었습니다. 내 요청 목록으로 이동합니다.");
@@ -110,7 +110,7 @@ function NewLearningRequestForm() {
           {/* 1. 학습 목적 구분 (SRC-01) */}
           <div style={{ marginBottom: "20px" }}>
             <label style={{ fontSize: "0.88rem", fontWeight: 700, display: "block", marginBottom: "8px" }}>
-              학습자 구분 (대학 재학 증빙 불필요, SRC-01)
+              학습 목적 구분 (대학 재학 증빙 불필요, SRC-01)
             </label>
             <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "10px" }}>
               <button
@@ -126,7 +126,7 @@ function NewLearningRequestForm() {
                 }}
               >
                 <div style={{ fontWeight: 700, fontSize: "0.92rem", color: "var(--text-main)" }}>
-                  재학생 / 복수전공생
+                  전공 과제 · 시험 대비
                 </div>
                 <div style={{ fontSize: "0.78rem", color: "var(--text-muted)", marginTop: "2px" }}>
                   학기 과제, 실습, 전공 심화 개념 정리
@@ -135,21 +135,21 @@ function NewLearningRequestForm() {
 
               <button
                 type="button"
-                onClick={() => setPurpose("transfer_prep")}
+                onClick={() => setPurpose("general_intro")}
                 style={{
                   padding: "12px",
                   borderRadius: "var(--radius-md)",
-                  border: `2px solid ${purpose === "transfer_prep" ? "var(--primary)" : "var(--border-subtle)"}`,
-                  background: purpose === "transfer_prep" ? "var(--primary-light)" : "var(--bg-surface)",
+                  border: `2px solid ${purpose === "general_intro" ? "var(--primary)" : "var(--border-subtle)"}`,
+                  background: purpose === "general_intro" ? "var(--primary-light)" : "var(--bg-surface)",
                   textAlign: "left",
                   cursor: "pointer",
                 }}
               >
                 <div style={{ fontWeight: 700, fontSize: "0.92rem", color: "var(--text-main)" }}>
-                  편입준비생 / 비전공자
+                  타전공 · 직무 기초 입문
                 </div>
                 <div style={{ fontSize: "0.78rem", color: "var(--text-muted)", marginTop: "2px" }}>
-                  지원 학과 기초 개념, 전공 면접 질문 정리
+                  타전공 기초 개념, 프로젝트·직무 실무 입문
                 </div>
               </button>
             </div>

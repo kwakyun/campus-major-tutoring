@@ -46,9 +46,9 @@ export interface CreateLearningRequestInput {
  * 처리(상태 전이 + 실패 사유 기록)만 다룬다.
  *
  * 2026-09-19: 사용자 요청("데이터셋을 더미데이터로 구성")에 따라 더미 학습 요청 2건을
- * 시드한다. 첫 번째(learning-request-seed-1)는 편입준비생(seed-learner-prep-0001,
+ * 시드한다. 첫 번째(learning-request-seed-1)는 일반 학생(seed-learner-prep-0001,
  * SRC-01 — 학교 미재학이어도 정상 요청)이며, 같은 생활권에 아직 맞는 시간대의
- * 편입영어 교육자를 찾지 못해 운영자가 waitlisted로 처리했다는 시나리오로
+ * 전공·비즈니스 영어 교육자를 찾지 못해 운영자가 waitlisted로 처리했다는 시나리오로
  * matching/waitlist-entries.repository.ts의 시드 대기 신청과 짝을 이룬다(SRC-03).
  */
 const SEED_LIFE_ZONE_MAIN = "00000000-0000-0000-0000-000000000101"; // 부산대학교 정문~부산대역 생활권
@@ -56,7 +56,7 @@ const SEED_REQUESTS: LearningRequestRecord[] = [
   {
     id: "learning-request-seed-1",
     learnerId: "seed-learner-prep-0001",
-    goal: "편입 영어 독해 기초부터 시작하고 싶습니다",
+    goal: "전공·비즈니스 영어 독해 기초부터 시작하고 싶습니다",
     level: null,
     deadline: null,
     budgetRange: null,
@@ -65,7 +65,7 @@ const SEED_REQUESTS: LearningRequestRecord[] = [
     acquisitionChannel: "community_post",
     status: "waitlisted",
     matchingFailureReason: "time_mismatch",
-    operatorNote: "생활권 내 편입영어 교육자와 희망 시간대가 아직 맞지 않아 대기 신청으로 안내함",
+    operatorNote: "생활권 내 전공·비즈니스 영어 교육자와 희망 시간대가 아직 맞지 않아 대기 신청으로 안내함",
     createdAt: new Date().toISOString(),
   },
   {

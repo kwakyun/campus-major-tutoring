@@ -7,6 +7,7 @@ import {
   listCourses,
   listSubjects,
   listLifeZones,
+  SUBJECT_CATEGORIES,
   type CourseRecord,
   type SubjectRecord,
   type LifeZoneRecord,
@@ -15,21 +16,15 @@ import {
 } from "../../lib/api-client";
 import { VerificationBadges } from "../../components/verification-badges";
 import { FreelancerNotice } from "../../components/freelancer-notice";
-import { Button, StatusBadge } from "@campus-major-tutoring/ui";
-
-const CATEGORY_TABS = [
-  { id: "all", label: "전체" },
-  { id: "dev", label: "개발 · 코딩" },
-  { id: "design", label: "디자인" },
-  { id: "biz", label: "경영 · 통계" },
-  { id: "media", label: "영상 · 미디어" },
-  { id: "lang", label: "외국어" },
-  { id: "etc", label: "기타" },
-];
+import { Button } from "@campus-major-tutoring/ui";
 
 function CoursesPageContent() {
   const searchParams = useSearchParams();
   const initialQuery = searchParams.get("q") ?? "";
+  const initialCategoryParam = searchParams.get("category");
+  const initialCategory = SUBJECT_CATEGORIES.some((cat) => cat.id === initialCategoryParam)
+    ? (initialCategoryParam as string)
+    : "all";
 
   const [courses, setCourses] = useState<CourseRecord[]>([]);
   const [subjects, setSubjects] = useState<SubjectRecord[]>([]);
@@ -37,7 +32,7 @@ function CoursesPageContent() {
   const [tutorSummaries, setTutorSummaries] = useState<Record<string, TutorBadgeSummary>>({});
 
   const [searchKeyword, setSearchKeyword] = useState<string>(initialQuery);
-  const [selectedCategoryTab, setSelectedCategoryTab] = useState<string>("all");
+  const [selectedCategoryTab, setSelectedCategoryTab] = useState<string>(initialCategory);
   const [selectedSubject, setSelectedSubject] = useState<string>("");
   const [selectedLifeZone, setSelectedLifeZone] = useState<string>("");
   const [isLoading, setIsLoading] = useState<boolean>(true);
@@ -80,63 +75,46 @@ function CoursesPageContent() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selectedSubject, selectedLifeZone]);
 
+  function getSubject(id: string): SubjectRecord | undefined {
+    return subjects.find((s) => s.id === id);
+  }
+
   function getSubjectName(id: string) {
-    return subjects.find((s) => s.id === id)?.name ?? id;
+    return getSubject(id)?.name ?? id;
   }
 
   function getLifeZoneName(id: string) {
     return lifeZones.find((z) => z.id === id)?.name ?? id;
   }
 
-  function matchesCategory(course: CourseRecord, categoryId: string) {
-    if (categoryId === "all") return true;
-    const subName = getSubjectName(course.subjectId).toLowerCase();
-    const goal = course.learningGoal.toLowerCase();
-    const desc = (course.sampleDescription ?? "").toLowerCase();
-    if (categoryId === "dev") {
-      return (
-        subName.includes("파이썬") ||
-        subName.includes("자료구조") ||
-        subName.includes("알고리즘") ||
-        subName.includes("코딩") ||
-        goal.includes("파이썬") ||
-        goal.includes("자료구조") ||
-        goal.includes("알고리즘") ||
-        goal.includes("코딩") ||
-        goal.includes("개발") ||
-        desc.includes("파이썬") ||
-        desc.includes("코드")
-      );
+  function handleCategoryTabClick(categoryId: string) {
+    setSelectedCategoryTab(categoryId);
+    if (categoryId !== "all" && selectedSubject) {
+      const currentSub = getSubject(selectedSubject);
+      if (currentSub && currentSub.category !== categoryId) {
+        setSelectedSubject("");
+      }
     }
-    if (categoryId === "biz") {
-      return (
-        subName.includes("경제") ||
-        subName.includes("경영") ||
-        subName.includes("통계") ||
-        goal.includes("경제") ||
-        goal.includes("경영") ||
-        goal.includes("통계")
-      );
-    }
-    if (categoryId === "lang") {
-      return (
-        subName.includes("영어") ||
-        subName.includes("외국어") ||
-        goal.includes("영어")
-      );
-    }
-    return false;
   }
 
-  // Filter courses by category tab and search keyword
+  const visibleSubjects =
+    selectedCategoryTab === "all"
+      ? subjects
+      : subjects.filter((sub) => sub.category === selectedCategoryTab);
+
+  // Filter courses by category tab (subject.category) and search keyword
   const filteredCourses = courses.filter((c) => {
-    if (!matchesCategory(c, selectedCategoryTab)) return false;
+    const subject = getSubject(c.subjectId);
+    if (selectedCategoryTab !== "all" && subject?.category !== selectedCategoryTab) {
+      return false;
+    }
     if (!searchKeyword.trim()) return true;
     const q = searchKeyword.toLowerCase();
     const titleMatch = c.learningGoal.toLowerCase().includes(q);
     const descMatch = (c.sampleDescription ?? "").toLowerCase().includes(q);
-    const subjectMatch = getSubjectName(c.subjectId).toLowerCase().includes(q);
-    return titleMatch || descMatch || subjectMatch;
+    const subjectMatch = (subject?.name ?? c.subjectId).toLowerCase().includes(q);
+    const categoryMatch = (subject?.categoryLabel ?? "").toLowerCase().includes(q);
+    return titleMatch || descMatch || subjectMatch || categoryMatch;
   });
 
   return (
@@ -224,11 +202,11 @@ function CoursesPageContent() {
       {/* Horizontal Category Chips */}
       <section style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
         <div style={{ display: "flex", gap: "8px", overflowX: "auto", paddingBottom: "4px" }}>
-          {CATEGORY_TABS.map((cat) => (
+          {SUBJECT_CATEGORIES.map((cat) => (
             <button
               key={cat.id}
               type="button"
-              onClick={() => setSelectedCategoryTab(cat.id)}
+              onClick={() => handleCategoryTabClick(cat.id)}
               className={`category-chip ${
                 selectedCategoryTab === cat.id ? "category-chip--active" : ""
               }`}
@@ -276,10 +254,16 @@ function CoursesPageContent() {
                 fontWeight: 600,
               }}
             >
-              <option value="">전공 전체</option>
-              {subjects.map((sub) => (
+              <option value="">
+                {selectedCategoryTab === "all"
+                  ? "전공·분야 전체"
+                  : `${SUBJECT_CATEGORIES.find((c) => c.id === selectedCategoryTab)?.label ?? "선택 분야"} 전체`}
+              </option>
+              {visibleSubjects.map((sub) => (
                 <option key={sub.id} value={sub.id}>
-                  {sub.name}
+                  {selectedCategoryTab === "all" && sub.categoryLabel
+                    ? `[${sub.categoryLabel}] ${sub.name}`
+                    : sub.name}
                 </option>
               ))}
             </select>
@@ -309,10 +293,11 @@ function CoursesPageContent() {
             </select>
           </div>
 
-          {(selectedSubject || selectedLifeZone || searchKeyword) && (
+          {(selectedCategoryTab !== "all" || selectedSubject || selectedLifeZone || searchKeyword) && (
             <button
               type="button"
               onClick={() => {
+                setSelectedCategoryTab("all");
                 setSelectedSubject("");
                 setSelectedLifeZone("");
                 setSearchKeyword("");
@@ -402,7 +387,9 @@ function CoursesPageContent() {
       ) : (
         <div style={{ display: "flex", flexDirection: "column", gap: "18px" }}>
           {filteredCourses.map((c) => {
-            const subjectName = getSubjectName(c.subjectId);
+            const subject = getSubject(c.subjectId);
+            const subjectName = subject?.name ?? c.subjectId;
+            const categoryLabel = subject?.categoryLabel;
             const lifeZoneName = getLifeZoneName(c.lifeZoneId);
 
             return (
@@ -419,7 +406,22 @@ function CoursesPageContent() {
               >
                 {/* Card Top: Badges and Price */}
                 <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: "8px" }}>
-                  <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
+                  <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
+                    {categoryLabel && (
+                      <span
+                        style={{
+                          padding: "3px 10px",
+                          borderRadius: "var(--radius-full)",
+                          background: "var(--bg-ivory)",
+                          color: "var(--text-muted)",
+                          fontSize: "0.74rem",
+                          fontWeight: 700,
+                          border: "1px solid var(--border-subtle)",
+                        }}
+                      >
+                        {categoryLabel}
+                      </span>
+                    )}
                     <span
                       style={{
                         padding: "3px 10px",

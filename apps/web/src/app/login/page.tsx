@@ -10,17 +10,12 @@ import { useOptionalAuth } from "../../components/auth-provider";
 
 const DEMO_ACCOUNTS = [
   {
-    label: "학생 (편입준비생)",
-    email: "learner-prep@campus.ac.kr",
-    password: "Password123!",
-  },
-  {
-    label: "학생 (재학생)",
+    label: "학생",
     email: "learner-enrolled@campus.ac.kr",
     password: "Password123!",
   },
   {
-    label: "튜터 (인증 대기)",
+    label: "튜터",
     email: "tutor@campus.ac.kr",
     password: "Password123!",
   },
@@ -30,7 +25,7 @@ const DEMO_ACCOUNTS = [
     password: "Password123!",
   },
   {
-    label: "관리자 (운영자)",
+    label: "관리자",
     email: "operator@campus.ac.kr",
     password: "Password123!",
   },

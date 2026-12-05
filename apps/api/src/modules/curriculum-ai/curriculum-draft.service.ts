@@ -133,8 +133,9 @@ export class CurriculumDraftService {
       case "심화":
         return "심화";
       case "exam_prep":
-      case "편입":
-        return "편입/시험대비";
+      case "시험대비":
+      case "자격대비":
+        return "전공/자격 대비";
       default:
         return "기초";
     }

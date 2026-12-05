@@ -24,7 +24,7 @@ const SEED_REVIEWS: ReviewRecord[] = [
     courseId: "course-seed-cs-1",
     tutorId: "seed-tutor-0003",
     learnerId: "seed-learner-prep-0001",
-    learnerDisplayName: "편입준비생 학습자",
+    learnerDisplayName: "학생 학습자",
     rating: 5,
     tags: ["실습 중심", "맞춤 피드백"],
     comment: "연결리스트와 트리 순회 코드를 직접 같이 짜보며 이해할 수 있어 좋았습니다.",

@@ -265,7 +265,7 @@ export default function RecommendationsPage() {
               fieldId="rec-goal"
               value={goal}
               onChange={(e: React.ChangeEvent<HTMLInputElement>) => setGoal(e.target.value)}
-              placeholder="예: 자료구조 기초 개념, 파이썬 알고리즘 실습, 편입 전공 면접"
+              placeholder="예: 자료구조 기초 개념, 파이썬 알고리즘 실습, 전공 프로젝트"
               helperText="해당 키워드가 포함된 수업을 선호 조건으로 우선 평가합니다."
             />
 
@@ -322,7 +322,7 @@ export default function RecommendationsPage() {
                   checked={targetLevel === "introductory"}
                   onChange={() => setTargetLevel("introductory")}
                 />
-                비전공자/입문
+                타전공 · 기초 입문
               </label>
               <label style={{ fontSize: "0.85rem", display: "flex", alignItems: "center", gap: "4px" }}>
                 <input
@@ -342,7 +342,7 @@ export default function RecommendationsPage() {
                   checked={targetLevel === "exam_prep"}
                   onChange={() => setTargetLevel("exam_prep")}
                 />
-                편입/시험 대비
+                전공 시험 · 과제 대비
               </label>
             </div>
 
