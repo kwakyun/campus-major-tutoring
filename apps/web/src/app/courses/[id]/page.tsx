@@ -17,6 +17,10 @@ import {
   ApiError,
 } from "../../../lib/api-client";
 import { VerificationBadges } from "../../../components/verification-badges";
+import { Avatar } from "../../../components/avatar";
+import { FreelancerNotice } from "../../../components/freelancer-notice";
+import { useOptionalAuth } from "../../../components/auth-provider";
+import { createConversation, createProposal } from "../../../lib/api/chat";
 import { eventTracker } from "../../../lib/event-tracker";
 import { Button, StatusBadge } from "@campus-major-tutoring/ui";
 
@@ -27,6 +31,7 @@ export default function CourseDetailPage() {
   const params = useParams();
   const router = useRouter();
   const courseId = typeof params?.id === "string" ? params.id : "";
+  const { user } = useOptionalAuth();
 
   const [course, setCourse] = useState<CourseRecord | null>(null);
   const [tutorProfile, setTutorProfile] = useState<TutorPublicProfile | null>(null);
@@ -36,8 +41,10 @@ export default function CourseDetailPage() {
 
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [errorText, setErrorText] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
+  const [isStartingInquiry, setIsStartingInquiry] = useState<boolean>(false);
 
-  // Stitch Price Suggestion Modal
+  // Price Suggestion Modal
   const [isPriceModalOpen, setIsPriceModalOpen] = useState(false);
   const [suggestedPrice, setSuggestedPrice] = useState(23000);
   const [isSubmittingProposal, setIsSubmittingProposal] = useState(false);
@@ -87,22 +94,98 @@ export default function CourseDetailPage() {
     void fetchAll();
   }, [courseId]);
 
-  function handleStartInquiry() {
-    if (!course) return;
-    eventTracker.track("inquiry_started", {
-      courseId: course.id,
-      tutorId: course.tutorId,
-    });
-    router.push(`/chat/${course.id}`);
+  const isSelfCourse = Boolean(user && course && user.userId === course.tutorId);
+  const isLearnerCapable = Boolean(user?.roles.includes("learner"));
+
+  function redirectToLogin() {
+    router.push(`/login?next=${encodeURIComponent(`/courses/${courseId}`)}`);
   }
 
-  function handleSubmitProposal() {
-    setIsSubmittingProposal(true);
-    setTimeout(() => {
-      setIsSubmittingProposal(false);
+  async function handleStartInquiry() {
+    if (!course) return;
+    if (!user) {
+      redirectToLogin();
+      return;
+    }
+    if (isSelfCourse) {
+      setActionError("본인이 개설한 수업에는 1:1 문의를 시작할 수 없습니다.");
+      return;
+    }
+    if (!isLearnerCapable) {
+      setActionError("학생(학습자) 계정으로 로그인한 경우에만 1:1 문의를 시작할 수 있습니다.");
+      return;
+    }
+
+    setActionError(null);
+    setIsStartingInquiry(true);
+    try {
+      eventTracker.track("inquiry_started", {
+        courseId: course.id,
+        tutorId: course.tutorId,
+      });
+      const conv = await createConversation(course.id);
+      router.push(`/chat/${conv.id}`);
+    } catch (err) {
+      if (err instanceof ApiError && err.status === 401) {
+        redirectToLogin();
+        return;
+      }
+      setActionError(err instanceof Error ? err.message : "협의방을 생성하지 못했습니다.");
+    } finally {
+      setIsStartingInquiry(false);
+    }
+  }
+
+  async function handleSubmitProposal() {
+    if (!course) return;
+    if (!user) {
       setIsPriceModalOpen(false);
-      router.push(`/chat/${course?.id || courseId}?price=${suggestedPrice}`);
-    }, 600);
+      redirectToLogin();
+      return;
+    }
+    if (isSelfCourse) {
+      setActionError("본인이 개설한 수업에는 가격 제안을 보낼 수 없습니다.");
+      return;
+    }
+    if (!isLearnerCapable) {
+      setActionError("학생(학습자) 계정으로 로그인한 경우에만 가격을 제안할 수 있습니다.");
+      return;
+    }
+    if (!Number.isFinite(suggestedPrice) || suggestedPrice < 0) {
+      setActionError("올바른 희망 수업료를 입력해주세요.");
+      return;
+    }
+
+    setActionError(null);
+    setIsSubmittingProposal(true);
+    try {
+      const conv = await createConversation(course.id);
+      const start = new Date(Date.now() + 24 * 60 * 60 * 1000);
+      start.setHours(19, 0, 0, 0);
+      const durationMinutes = course.totalMinutes && course.totalMinutes > 0 ? course.totalMinutes : 60;
+      const end = new Date(start.getTime() + durationMinutes * 60 * 1000);
+      const zoneName = lifeZones.find((z) => z.id === course.lifeZoneId)?.name ?? "캠퍼스 인근 / 온라인 협의";
+
+      await createProposal(conv.id, {
+        scheduledStart: start.toISOString(),
+        scheduledEnd: end.toISOString(),
+        totalMinutes: durationMinutes,
+        location: zoneName,
+        agreedPriceAmount: Math.round(suggestedPrice),
+        learningGoal: course.learningGoal,
+      });
+      setIsPriceModalOpen(false);
+      router.push(`/chat/${conv.id}`);
+    } catch (err) {
+      if (err instanceof ApiError && err.status === 401) {
+        setIsPriceModalOpen(false);
+        redirectToLogin();
+        return;
+      }
+      setActionError(err instanceof Error ? err.message : "가격 제안을 전송하지 못했습니다.");
+    } finally {
+      setIsSubmittingProposal(false);
+    }
   }
 
   if (isLoading) {
@@ -130,6 +213,8 @@ export default function CourseDetailPage() {
 
   const tutorName = tutorProfile?.displayName || "교육자";
   const tutorSchool = tutorProfile?.school || "";
+  const subjectName = subjects.find((s) => s.id === course.subjectId)?.name ?? "전공 튜터링";
+  const lifeZoneName = lifeZones.find((z) => z.id === course.lifeZoneId)?.name ?? "캠퍼스 인근";
 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: "28px", paddingBottom: "100px" }}>
@@ -194,7 +279,7 @@ export default function CourseDetailPage() {
             color: "var(--charcoal-deep)",
           }}
         >
-          컴퓨터공학
+          {subjectName}
         </span>
         <span
           style={{
@@ -206,31 +291,9 @@ export default function CourseDetailPage() {
             color: "var(--charcoal-deep)",
           }}
         >
-          1:1 대면 실습
+          {lifeZoneName}
         </span>
-        <span
-          style={{
-            fontSize: "0.78rem",
-            fontWeight: 700,
-            padding: "4px 12px",
-            borderRadius: "var(--radius-full)",
-            background: "var(--charcoal-deep)",
-            color: "var(--bg-surface)",
-            display: "inline-flex",
-            alignItems: "center",
-            gap: "6px",
-          }}
-        >
-          <span
-            style={{
-              width: "6px",
-              height: "6px",
-              borderRadius: "50%",
-              background: "var(--electric-chartreuse)",
-            }}
-          />
-          매칭 즉시 조율
-        </span>
+        <FreelancerNotice variant="badge" />
       </div>
 
       {/* Course Title & Learning Goal */}
@@ -267,13 +330,7 @@ export default function CourseDetailPage() {
           }}
         >
           <div style={{ display: "flex", alignItems: "center", gap: "16px" }}>
-            <div style={{ position: "relative", width: "56px", height: "56px", flexShrink: 0 }}>
-              <img
-                src="https://lh3.googleusercontent.com/aida/AEtjO1U3mLRypOOKx4id9M6iuUQhphqR9HXhAOCUG_mgTHO63WufFMNEOdGLW-XVqFNzUPBth48EeT97F1au47qj3CaWzWwvjarWrHgjOd5o4PHF3ri9b4oC4VXL59cMUmJ7dMrP-FUXuy7EvZgCHrGDCkxYy8i7mY5-sfAecHClhoz0ea8eiecf0MzEFdYTQSPmCC0g5XjvTxVbvvh4ZjbjiXNW6IyI-DLvYj1smOy81OfUmcS42oVqgm6hxeI"
-                alt={tutorName}
-                style={{ width: "100%", height: "100%", borderRadius: "50%", objectFit: "cover" }}
-              />
-            </div>
+            <Avatar name={tutorName} role="tutor" size="lg" />
 
             <div style={{ flex: 1, minWidth: 0 }}>
               <div style={{ display: "flex", alignItems: "center", gap: "8px", marginBottom: "2px" }}>
@@ -472,7 +529,24 @@ export default function CourseDetailPage() {
         </ul>
       </section>
 
-      {/* Fixed Bottom Negotiation Bar (Stitch 3._class_detail) */}
+      {/* Freelancer Status & Role Notice */}
+      <FreelancerNotice variant="banner" />
+
+      {(isSelfCourse || (user && !isLearnerCapable)) && (
+        <div className="cmt-notice cmt-notice--warning" role="status">
+          {isSelfCourse
+            ? "본인이 개설한 수업입니다. 자기 거래 방지 정책에 따라 본인 수업에는 문의·예약할 수 없습니다."
+            : "현재 튜터/운영자 전용 계정으로 로그인되어 있습니다. 학생(학습자) 계정으로 로그인하면 1:1 문의와 가격 제안이 가능합니다."}
+        </div>
+      )}
+
+      {actionError && (
+        <div className="cmt-notice cmt-notice--critical" role="alert">
+          {actionError}
+        </div>
+      )}
+
+      {/* Fixed Bottom Negotiation Bar */}
       <div
         style={{
           position: "fixed",
@@ -508,7 +582,15 @@ export default function CourseDetailPage() {
           <div style={{ display: "flex", gap: "8px" }}>
             <button
               type="button"
-              onClick={() => setIsPriceModalOpen(true)}
+              onClick={() => {
+                if (!user) {
+                  redirectToLogin();
+                  return;
+                }
+                setActionError(null);
+                setIsPriceModalOpen(true);
+              }}
+              disabled={isSelfCourse || (Boolean(user) && !isLearnerCapable)}
               style={{
                 padding: "12px 16px",
                 borderRadius: "var(--radius-full)",
@@ -517,7 +599,8 @@ export default function CourseDetailPage() {
                 border: "none",
                 fontWeight: 700,
                 fontSize: "0.88rem",
-                cursor: "pointer",
+                cursor: isSelfCourse || (Boolean(user) && !isLearnerCapable) ? "not-allowed" : "pointer",
+                opacity: isSelfCourse || (Boolean(user) && !isLearnerCapable) ? 0.5 : 1,
                 transition: "all 0.2s",
               }}
             >
@@ -526,6 +609,7 @@ export default function CourseDetailPage() {
             <button
               type="button"
               onClick={handleStartInquiry}
+              disabled={isStartingInquiry || isSelfCourse || (Boolean(user) && !isLearnerCapable)}
               style={{
                 padding: "12px 20px",
                 borderRadius: "var(--radius-full)",
@@ -534,14 +618,15 @@ export default function CourseDetailPage() {
                 border: "none",
                 fontWeight: 700,
                 fontSize: "0.88rem",
-                cursor: "pointer",
+                cursor: isStartingInquiry || isSelfCourse || (Boolean(user) && !isLearnerCapable) ? "not-allowed" : "pointer",
+                opacity: isSelfCourse || (Boolean(user) && !isLearnerCapable) ? 0.5 : 1,
                 display: "flex",
                 alignItems: "center",
                 gap: "6px",
                 boxShadow: "var(--shadow-md)",
               }}
             >
-              <span>1:1 문의 / 매칭</span>
+              <span>{isStartingInquiry ? "연결 중..." : user ? "1:1 문의 / 매칭" : "로그인 후 문의하기"}</span>
               <span className="material-symbols-outlined" style={{ fontSize: "18px" }}>
                 chat_bubble
               </span>

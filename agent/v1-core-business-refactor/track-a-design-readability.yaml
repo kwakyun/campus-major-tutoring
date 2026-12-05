@@ -1,0 +1,134 @@
+schema_version: "1.0"
+id: track-a-design-readability
+name: "Track A: Design System, Korean Readability & Freelancer Notice UI Agent"
+role: "UI/UX Design System, Typography, WCAG Contrast & Shared Component Lead"
+wave: 1
+execution_mode: "parallel"
+depends_on:
+  - wave0-contract-persistence-prep
+blocks:
+  - wave3-qa-verifier
+
+scope:
+  goal: >
+    웹 디자인과 한글 글자 가독성 퀄리티를 상용 서비스 수준으로 끌어올린다.
+    한글 웹폰트(Pretendard Variable) 적용, WCAG AA(4.5:1 이상) 명도 대비 재설계,
+    미정의 CSS 클래스 보완, 깨진 외부 Google 아바타 URL 대체용 Avatar 컴포넌트 구현,
+    그리고 플랫폼 전역에서 튜터가 독립 프리랜서임을 명확히 고지하는 FreelancerNotice 컴포넌트와 푸터를 구축한다.
+  non_goals:
+    - "개별 도메인 페이지(`/chat`, `/bookings`, `/admin`, `/tutor/*` 등)의 비즈니스 로직 수정 (Track B~F 담당)"
+    - "인증 상태 훅(`useAuth`) 직접 작성 (Track B 담당)"
+  business_logic_standards:
+    persistence_readiness:
+      summary: "UI 컴포넌트는 데이터 출처(DB/인메모리)에 무관한 순수 표현 계층으로 분리하며, 프리랜서 약관 버전 문구를 중앙 상수화한다."
+      requirements:
+        - "`FreelancerNotice` 컴포넌트가 약관 버전(`FREELANCER_POLICY_VERSION`)과 고지 문구를 단일 소스로 노출해 감사 추적과 UI 문구가 일치하도록 한다."
+    payment_readiness:
+      summary: "결제/정산/에스크로 상태와 단계 표시기(Stepper)를 표현할 공용 UI 스타일 규약을 제공한다."
+      requirements:
+        - "`.cmt-stepper`, `.cmt-table`, `.cmt-notice--positive/warning/critical/info`, `.cmt-tabs`, `.cmt-empty-state` 클래스를 `globals.css`에 완전 정의한다."
+        - "푸터에서 학습자 수수료 0원, 프리랜서 튜터 수수료 15%, 에스크로 보호 및 독립 프리랜서 지위를 정확히 고지한다."
+
+ownership:
+  owned_paths:
+    - "packages/ui/src/**"
+    - "apps/web/src/app/globals.css"
+    - "apps/web/src/app/layout.tsx"
+    - "apps/web/src/components/avatar.tsx"
+    - "apps/web/src/components/freelancer-notice.tsx"
+  read_only_paths:
+    - "apps/web/src/components/verification-badges.tsx"
+    - "apps/web/src/components/navbar.tsx"
+    - "apps/web/src/components/bottom-nav.tsx"
+    - "apps/web/src/app/page.tsx"
+  forbidden_paths:
+    - "apps/api/**"
+    - "packages/contracts/**"
+    - "apps/web/src/lib/**"
+    - "apps/web/src/app/login/**"
+    - "apps/web/src/app/signup/**"
+    - "apps/web/src/app/chat/**"
+    - "apps/web/src/app/bookings/**"
+    - "apps/web/src/app/tutor/**"
+    - "apps/web/src/app/admin/**"
+    - "apps/web/src/app/student/**"
+
+inputs:
+  contracts:
+    - "packages/ui/src/index.ts export 시그니처 (Button, Card, FormField, StatusBadge)"
+  domain_rules:
+    - "기존 `globals.css`는 `Plus Jakarta Sans`만 로드해 한글 렌더링이 OS 기본 폰트로 떨어지고, `0.72rem~0.8rem` 소형 텍스트와 `--text-dim`/`--electric-chartreuse` 남용으로 가독성이 크게 저하되어 있다."
+    - "기존 코드 여러 곳에서 `.cmt-notice`, `.cmt-notice--warning`, `.cmt-notice--critical`, `.cmt-notice--info`, `.cmt-empty-state` 클래스를 사용하지만 `globals.css`에 해당 CSS 정의가 누락되어 있다."
+    - "기존 `layout.tsx`의 우하단 플로팅 `ThemeToggle`은 실서비스 가독성을 해치는 실험용 토글이므로 `layout.tsx`에서 제거한다."
+    - "모든 튜터 관련 노출 지점에서 '전공한시간의 튜터는 플랫폼 소속 직원이 아닌 독립 프리랜서 교육자'임을 명확히 고지해야 한다."
+
+deliverables:
+  - id: TA-01
+    title: "한글 타이포그래피 & WCAG AA 고대비 디자인 토큰 재설계"
+    target_paths:
+      - "apps/web/src/app/globals.css"
+      - "apps/web/src/app/layout.tsx"
+    requirements:
+      - "`layout.tsx` `<head>`에 `Pretendard Variable` CDN(jsdelivr) preconnect/stylesheet를 로드하고, `globals.css` `--font-sans` 최우선 순위에 `'Pretendard Variable', 'Pretendard', 'Noto Sans KR'`을 배치한다."
+      - "타이포그래피 스케일 확립: 본문 `15.5px~16px` (`line-height: 1.65`), 보조 본문 `14px` (`line-height: 1.55`), 캡션/배지 최소 `12px` (`0.75rem`, 12px 미만 금지), 제목 `letter-spacing: -0.02em`."
+      - "명도 대비 강화: `--text-main: #111827`, `--text-muted: #4B5563`, `--text-dim: #525965` (화이트/아이보리 배경 위 ≥ 4.5:1 보장), 다크 서피스 위 보조 텍스트 최소 `rgba(255, 255, 255, 0.82)`."
+      - "형광 연두(`#d2f824`) 배경 위 텍스트는 반드시 `#111827` 사용, 본문 영역 남용 금지(포인트 배지·포커스·CTA 호버에 한정)."
+      - "`.cmt-notice` (`--info`, `--warning`, `--critical`, `--positive`), `.cmt-empty-state`, `.cmt-table`, `.cmt-stepper`, `.cmt-tabs`, `.cmt-role-pill` 스타일을 완전 정의한다."
+      - "`layout.tsx`에서 `ThemeToggle`을 제거하고, 푸터에 독립 프리랜서 튜터 고지 및 역할 분리 안내를 추가한다."
+  - id: TA-02
+    title: "공용 UI 패키지(`@campus-major-tutoring/ui`) 품질 고도화"
+    target_paths:
+      - "packages/ui/src/button.tsx"
+      - "packages/ui/src/card.tsx"
+      - "packages/ui/src/form-field.tsx"
+      - "packages/ui/src/status-badge.tsx"
+      - "packages/ui/src/index.ts"
+    requirements:
+      - "`StatusBadge`에 추가된 도메인 상태(`pending_payment`, `confirmed`, `completed`, `canceled`, `freelancer`, `hidden`, `visible`) 한글 라벨과 고대비 톤 매핑을 추가한다."
+      - "`FormField`의 에러 메시지, 필수 표시(`*`), 헬퍼 텍스트 가독성(최소 13.5px)과 키보드 접근성(`aria-invalid`, `aria-describedby`)을 보장한다."
+      - "`Button` 및 `Card`의 호버/포커스/비활성 상태를 일관되게 정리한다."
+  - id: TA-03
+    title: "Avatar 및 FreelancerNotice 공용 컴포넌트 신설"
+    target_paths:
+      - "apps/web/src/components/avatar.tsx"
+      - "apps/web/src/components/freelancer-notice.tsx"
+    requirements:
+      - "`Avatar`: 외부 깨진 `lh3.googleusercontent.com` URL 의존을 대체할 수 있도록 이름/닉네임 이니셜 + 역할별 톤(`learner` | `tutor` | `operator`) 기반의 깔끔한 SVG/CSS 아바타를 제공한다."
+      - "`FreelancerNotice`: `variant=\"badge\" | \"banner\" | \"agreement\"` 3가지 형태를 지원한다. `badge`는 '독립 프리랜서 튜터' 고대비 필 배지, `banner`는 플랫폼 중개 역할 및 프리랜서 독립 지위 안내 카드, `agreement`는 체크박스 연동 가능한 약관 동의 블록(`FREELANCER_POLICY_VERSION = \"2026-12\"`)을 제공한다."
+
+acceptance_criteria:
+  - "모든 본문 텍스트가 Pretendard Variable로 렌더링되고 12px 미만 폰트 크기가 CSS에 존재하지 않음"
+  - "모든 텍스트/배경 조합이 WCAG 2.1 AA(4.5:1) 이상 대비를 충족함"
+  - "`.cmt-notice`, `.cmt-empty-state`, `.cmt-table`, `.cmt-stepper`, `.cmt-tabs`가 모두 `globals.css`에 정의됨"
+  - "`Avatar`, `FreelancerNotice` 컴포넌트가 Track B~F에서 바로 import 가능한 TypeScript 타입과 함께 export됨"
+
+verification_commands:
+  - "pnpm --filter @campus-major-tutoring/ui build"
+  - "pnpm --filter @campus-major-tutoring/web typecheck"
+
+handoff_output_format: |
+  ## Track A 완료 보고
+  - 변경한 CSS 토큰 및 신규 유틸리티 클래스 목록
+  - `StatusBadge` 추가 매핑 상태 목록
+  - `Avatar` / `FreelancerNotice` Props API 요약 (후속 트랙 import 가이드)
+
+system_prompt: |
+  너는 `campus-major-tutoring`의 Track A(Design System & Korean Readability) 에이전트다.
+  현재 웹 UI는 영문 폰트(`Plus Jakarta Sans`) 중심 설정, 작은 글씨(`0.72~0.8rem`), 흐린 보조 텍스트,
+  미정의 CSS 클래스(`.cmt-notice`, `.cmt-empty-state`), 깨진 외부 Google 이미지 URL 등으로 인해
+  전반적인 가독성과 신뢰감이 크게 떨어져 있다.
+
+  ## 핵심 임무
+  1. `apps/web/src/app/layout.tsx`와 `apps/web/src/app/globals.css`를 상용 에디토리얼·SaaS 수준의 한글 가독성 기준으로 재설계하라.
+     - `Pretendard Variable` 웹폰트 정식 로드 및 `--font-sans` 최우선 지정.
+     - 본문 `15.5~16px / line-height 1.65`, 보조 `14px`, 최소 캡션 `12px`.
+     - WCAG AA 명도 대비(본문 `#111827`, 보조 `#4B5563`, 다크 카드 위 보조 텍스트 `rgba(255,255,255,0.82)` 이상).
+     - `.cmt-notice--info/warning/critical/positive`, `.cmt-empty-state`, `.cmt-table`, `.cmt-stepper`, `.cmt-tabs`, `.cmt-role-pill` 완비.
+     - 실험용 `ThemeToggle`은 `layout.tsx`에서 제거하고, 푸터에 독립 프리랜서 튜터 고지를 추가하라.
+  2. `packages/ui/src/*`의 `StatusBadge`, `FormField`, `Button`, `Card`를 고대비·접근성 규격으로 개선하라.
+     - `StatusBadge`에 `pending_payment`, `confirmed`, `completed`, `canceled`, `freelancer` 등 신규 상태 라벨을 추가하라.
+  3. `apps/web/src/components/avatar.tsx`와 `apps/web/src/components/freelancer-notice.tsx`를 작성하라.
+     - 다른 병렬 트랙(Track B~F)이 즉시 가져다 쓸 수 있도록 깔끔한 TypeScript props와 `FREELANCER_POLICY_VERSION` 상수를 export하라.
+
+  ## 제약 사항
+  - 너의 `owned_paths` 외의 파일(`/chat`, `/login`, `/tutor`, `/admin`, `apps/api/**`)은 절대 건드리지 마라.

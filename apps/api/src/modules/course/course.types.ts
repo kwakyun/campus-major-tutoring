@@ -43,6 +43,7 @@ export interface CourseRecord {
   feeBps: number | null;
   policyVersionId: string | null;
   status: CourseStatus;
+  reviewReason?: string | null;
   curriculumSource: CurriculumSource;
   createdAt: string;
   updatedAt: string;
@@ -63,7 +64,7 @@ export const COURSE_STATUS_TRANSITIONS: Record<CourseStatus, CourseStatus[]> = {
   draft: ["pending_review"],
   pending_review: ["published", "draft"],
   published: ["unpublished"],
-  unpublished: [],
+  unpublished: ["pending_review"],
 };
 
 /**

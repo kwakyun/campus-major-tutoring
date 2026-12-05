@@ -1,41 +1,55 @@
-import { CanActivate, ExecutionContext, Injectable } from "@nestjs/common";
+import { CanActivate, ExecutionContext, Inject, Injectable, Optional } from "@nestjs/common";
 import type { Request } from "express";
 import { DomainError } from "../../common/errors";
-import { DevSessionVerifier, SessionVerifier } from "./session-verifier";
+import {
+  sharedFallbackSessionRepository,
+  sharedFallbackUserRepository,
+} from "./in-memory-user.repository";
+import {
+  CompositeSessionVerifier,
+  DevSessionVerifier,
+  SessionVerifier,
+  SignedSessionVerifier,
+} from "./session-verifier";
+import {
+  AUTH_SESSION_REPOSITORY,
+  type AuthSessionRepositoryPort,
+  USER_REPOSITORY,
+  type UserRepositoryPort,
+} from "./user.repository.port";
 
 export const SESSION_COOKIE_NAME = "session";
 
 /**
  * 세션 검증 가드.
  *
- * - 쿠키 인증 자체는 main.ts의 cookie-parser로 파싱된 값을 사용한다.
- * - 변경 요청(POST/PUT/PATCH/DELETE) 보호는 SameSite=Lax 이상 쿠키 설정 + Origin 검사로
- *   처리하며, 이 가드는 인증(누구인가)만 담당하고 인가(무엇을 할 수 있는가)는
- *   RolesGuard/리소스별 검사로 분리한다.
- * - 운영(APP_ENV=production)에서는 DevSessionVerifier를 사용하지 않는다.
+ * - 서명된 HttpOnly 세션 쿠키(`v1.<payload>.<hmac>`)를 최우선으로 검증한다.
+ * - APP_ENV !== "production" 환경에서는 기존 통합/블랙박스 테스트 호환을 위해 `dev-*` 쿠키를 폴백 허용한다.
+ * - 운영(APP_ENV=production)에서는 DevSessionVerifier를 절대 비활성화한다.
  */
 @Injectable()
 export class SessionGuard implements CanActivate {
   private readonly verifier: SessionVerifier;
 
-  constructor() {
+  constructor(
+    @Optional() @Inject(USER_REPOSITORY) userRepo?: UserRepositoryPort,
+    @Optional() @Inject(AUTH_SESSION_REPOSITORY) sessionRepo?: AuthSessionRepositoryPort,
+  ) {
     const appEnv = process.env.APP_ENV ?? "local";
     const bypassEnabled = process.env.AUTH_TEST_BYPASS === "true";
+
+    const resolvedUserRepo = userRepo ?? sharedFallbackUserRepository;
+    const resolvedSessionRepo = sessionRepo ?? sharedFallbackSessionRepository;
+    const signedVerifier = new SignedSessionVerifier(resolvedUserRepo, resolvedSessionRepo);
 
     if (appEnv === "production") {
       if (bypassEnabled) {
         // 방어적 이중 차단(main.ts에서도 부팅 자체를 막는다).
         throw new Error("AUTH_TEST_BYPASS=true는 production에서 허용되지 않습니다.");
       }
-      // 실제 Supabase Auth 연동은 계약 미체결로 아직 구현되지 않았다.
-      // 여기서는 명시적으로 미구현 상태를 드러내기 위해 항상 거절하는 검증기를 사용한다.
-      this.verifier = {
-        async verify() {
-          return null;
-        },
-      };
+      this.verifier = signedVerifier;
     } else {
-      this.verifier = new DevSessionVerifier();
+      this.verifier = new CompositeSessionVerifier(signedVerifier, new DevSessionVerifier());
     }
   }
 

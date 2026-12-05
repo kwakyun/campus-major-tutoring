@@ -329,6 +329,32 @@ export class CoursesRepository implements ResettableForTest {
     return [...this.courses.values()].filter((c) => c.tutorId === tutorId);
   }
 
+  listAll(status?: CourseStatus): CourseRecord[] {
+    const all = [...this.courses.values()];
+    if (status) {
+      return all.filter((c) => c.status === status);
+    }
+    return all;
+  }
+
+  adminReview(id: string, decision: "approve" | "reject", reason?: string): CourseRecord {
+    const record = this.courses.get(id);
+    if (!record) {
+      throw new DomainError("NOT_FOUND", "수업을 찾을 수 없습니다.");
+    }
+    if (record.status !== "pending_review") {
+      throw new DomainError(
+        "CONDITION_NOT_MET",
+        "심사 대기(pending_review) 상태의 수업만 승인 또는 반려할 수 있습니다.",
+      );
+    }
+
+    record.status = decision === "approve" ? "published" : "draft";
+    record.reviewReason = reason?.trim() || null;
+    record.updatedAt = new Date().toISOString();
+    return record;
+  }
+
   update(id: string, tutorId: string, patch: UpdateCourseInput): CourseRecord {
     const record = this.requireOwned(id, tutorId);
 

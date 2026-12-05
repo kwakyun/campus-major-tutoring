@@ -1,8 +1,6 @@
-@import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200&display=swap');
-
 :root {
   /* Typography */
-  --font-sans: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Pretendard", "Apple SD Gothic Neo", "Segoe UI", Roboto, "Noto Sans KR", sans-serif;
+  --font-sans: "Pretendard Variable", "Pretendard", "Noto Sans KR", "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Segoe UI", Roboto, sans-serif;
   
   /* Brand Palette (Chartreuse & Charcoal Editorial) */
   --charcoal-deep: #121316;
@@ -29,14 +27,12 @@
   --accent-light: #f5f3ec;
   --accent-lime: #d2f824;
   
-  /* Texts */
-  --text-main: #121316;
-  --text-muted: #464838;
-  /* 2026-09-19 가독성 개선: 기존 #777966은 밝은 배경 위에서 WCAG AA 본문 대비(4.5:1)를 만족하지 못했음
-     (cream 배경 4.24:1, white 배경 4.46:1 — 계산 근거 docs/qa/ux-foundation-recheck-2026-09-19.md 참고).
-     동일 색상 계열을 유지하면서 배경 대비 5.4~5.7:1을 확보하도록 살짝 어둡게 조정. */
-  --text-dim: #666856;
+  /* Texts (WCAG 2.1 AA >= 4.5:1 on white/cream/ivory) */
+  --text-main: #111827;
+  --text-muted: #4b5563;
+  --text-dim: #525965;
   --text-on-dark: #fbf9f4;
+  --text-on-dark-muted: rgba(255, 255, 255, 0.82);
 
   /* Borders */
   --border-subtle: #e8e6df;
@@ -47,11 +43,11 @@
   
   /* Status Tones */
   --tone-chartreuse-bg: #d2f824;
-  --tone-chartreuse-text: #121316;
+  --tone-chartreuse-text: #111827;
   --tone-chartreuse-border: #bbd155;
 
   --tone-lime-bg: #d8ee6f;
-  --tone-lime-text: #121316;
+  --tone-lime-text: #111827;
   --tone-lime-border: #bbd155;
 
   --tone-positive-bg: #eaf7db;
@@ -66,16 +62,16 @@
   --tone-critical-text: #991b1b;
   --tone-critical-border: #fca5a5;
   
-  --tone-info-bg: #f5f3ec;
-  --tone-info-text: #121316;
-  --tone-info-border: #e2e2e6;
-  
+  --tone-info-bg: #eef2ff;
+  --tone-info-text: #1e3a8a;
+  --tone-info-border: #c7d2fe;
+
   --tone-purple-bg: #f3e8ff;
   --tone-purple-text: #6b21a8;
   --tone-purple-border: #d8b4fe;
 
   --tone-neutral-bg: #f5f3ec;
-  --tone-neutral-text: #464838;
+  --tone-neutral-text: #4b5563;
   --tone-neutral-border: #e2e2e6;
   
   /* Shadows (Pebble Soft Elevation) */
@@ -114,10 +110,10 @@ html {
 
 html, body {
   font-family: var(--font-sans);
+  font-size: 1rem;
   background-color: var(--bg-cream);
   color: var(--text-main);
-  /* 가독성 개선: 1.5 → 1.65. 본문 텍스트 줄간격을 넓혀 문단이 촘촘해 보이지 않도록 함.
-     큰 제목까지 늘어지지 않도록 아래 h1~h6 규칙에서 별도로 좁혀준다. */
+  /* 본문 16px / line-height 1.65 (한글 가독성 최적화) */
   line-height: 1.65;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
@@ -125,8 +121,9 @@ html, body {
 }
 
 h1, h2, h3, h4, h5, h6 {
-  line-height: 1.22;
-  letter-spacing: -0.01em;
+  line-height: 1.25;
+  letter-spacing: -0.02em;
+  color: var(--text-main);
 }
 
 p {
@@ -241,13 +238,13 @@ select:focus-visible,
 }
 
 .cmt-brand__badge {
-  font-size: 0.7rem;
+  font-size: 0.75rem;
   font-weight: 700;
   padding: 2px 8px;
   border-radius: var(--radius-full);
   background: var(--charcoal-deep);
   color: var(--electric-chartreuse);
-  letter-spacing: 0.05em;
+  letter-spacing: 0.04em;
 }
 
 /* Navigation Links */
@@ -350,11 +347,9 @@ select:focus-visible,
   justify-content: center;
   height: 48px;
   border-radius: var(--radius-full);
-  color: rgba(255, 255, 255, 0.65);
+  color: rgba(255, 255, 255, 0.82);
   transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
-  /* 가독성 개선: 0.68rem(약 11px)은 라벨 텍스트로 읽기엔 너무 작았음 → 0.72rem(약 11.5px)로 상향.
-     하단 탭 5개가 한 줄에 들어가야 하는 제약상 본문 크기까지는 못 키우지만 최소한의 가독 폭 확보. */
-  font-size: 0.72rem;
+  font-size: 0.75rem;
   font-weight: 600;
   gap: 2px;
 }
@@ -370,7 +365,7 @@ select:focus-visible,
 
 .cmt-floating-nav__item--active {
   background: var(--electric-chartreuse);
-  color: var(--charcoal-deep) !important;
+  color: #111827 !important;
   font-weight: 800;
   box-shadow: 0 0 16px rgba(210, 248, 36, 0.4);
 }
@@ -413,7 +408,7 @@ select:focus-visible,
 
 .cmt-button--primary:hover:not(:disabled) {
   background: var(--electric-chartreuse);
-  color: var(--charcoal-deep);
+  color: #111827;
   box-shadow: var(--shadow-glow);
 }
 
@@ -563,12 +558,12 @@ select:focus-visible,
 }
 
 .cmt-status-badge--sm {
-  font-size: 0.72rem;
-  padding: 2px 8px;
+  font-size: 0.75rem;
+  padding: 2px 9px;
 }
 
 .cmt-status-badge--md {
-  font-size: 0.8rem;
+  font-size: 0.875rem;
   padding: 4px 12px;
 }
 
@@ -621,9 +616,9 @@ select:focus-visible,
 }
 
 .cmt-form-field__label {
-  font-size: 0.86rem;
+  font-size: 0.875rem;
   font-weight: 700;
-  color: var(--charcoal-deep);
+  color: var(--text-main);
 }
 
 /* 필수 입력 표시(*) — 컴포넌트(form-field.tsx)는 이 클래스를 렌더링하지만 지금까지 스타일이
@@ -638,21 +633,21 @@ select:focus-visible,
 .cmt-form-field__select,
 .cmt-form-field__textarea {
   font-family: var(--font-sans);
-  font-size: 0.92rem;
-  padding: 12px 18px;
+  font-size: 0.9375rem;
+  line-height: 1.55;
+  padding: 12px 16px;
   border-radius: var(--radius-md);
-  /* 가독성/입력 UX 개선: 기존 --border-subtle은 입력창 배경(흰색)과 거의 구분되지 않았음(대비 1.2:1).
-     --border-input(대비 ≈3.2:1)로 교체해 "여기가 입력 가능한 영역"임을 시각적으로 분명히 함. */
   border: 1px solid var(--border-input);
   background: var(--bg-surface);
-  color: var(--charcoal-deep);
+  color: var(--text-main);
   outline: none;
   transition: all 0.2s ease;
 }
 
 .cmt-form-field__input::placeholder,
 .cmt-form-field__textarea::placeholder {
-  color: rgba(18, 19, 22, 0.4);
+  color: var(--text-dim);
+  opacity: 0.85;
 }
 
 .cmt-form-field__input:focus,
@@ -692,14 +687,14 @@ select:focus-visible,
    전혀 적용되지 않던 버그도 함께 수정(기존엔 __hint만 정의되어 있었음). */
 .cmt-form-field__hint,
 .cmt-form-field__helper {
-  font-size: 0.84rem;
-  line-height: 1.5;
+  font-size: 0.875rem;
+  line-height: 1.55;
   color: var(--text-muted);
 }
 
 .cmt-form-field__error {
-  font-size: 0.84rem;
-  line-height: 1.5;
+  font-size: 0.875rem;
+  line-height: 1.55;
   font-weight: 600;
   color: var(--tone-critical-text);
   display: flex;
@@ -774,7 +769,8 @@ select:focus-visible,
 }
 
 .cmt-search-bar__input::placeholder {
-  color: rgba(18, 19, 22, 0.4);
+  color: var(--text-dim);
+  opacity: 0.85;
 }
 
 .cmt-search-bar__input:focus-visible {
@@ -790,8 +786,8 @@ select:focus-visible,
   padding: 4px 12px;
   border-radius: var(--radius-full);
   background: var(--electric-chartreuse);
-  color: var(--charcoal-deep);
-  font-size: 0.78rem;
+  color: #111827;
+  font-size: 0.75rem;
   font-weight: 800;
   box-shadow: 0 2px 8px rgba(210, 248, 36, 0.3);
 }
@@ -918,10 +914,10 @@ select:focus-visible,
 }
 
 .cmt-footer__disclaimer {
-  padding: 16px;
+  padding: 16px 20px;
   background: var(--bg-ivory);
   border-radius: var(--radius-md);
-  font-size: 0.78rem;
+  font-size: 0.875rem;
   line-height: 1.6;
   color: var(--text-muted);
 }
@@ -1394,4 +1390,470 @@ select:focus-visible,
   .cmt-theme-toggle {
     bottom: 24px;
   }
+}
+
+/* ============================================================
+   Notices (.cmt-notice)
+   ============================================================ */
+.cmt-notice {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 14px 18px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--tone-info-border);
+  background: var(--tone-info-bg);
+  color: var(--tone-info-text);
+  font-size: 0.9375rem;
+  line-height: 1.6;
+}
+
+.cmt-notice__title {
+  font-weight: 700;
+  font-size: 0.9375rem;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.cmt-notice--info {
+  background: var(--tone-info-bg);
+  border-color: var(--tone-info-border);
+  color: var(--tone-info-text);
+}
+
+.cmt-notice--warning {
+  background: var(--tone-warning-bg);
+  border-color: var(--tone-warning-border);
+  color: var(--tone-warning-text);
+}
+
+.cmt-notice--critical {
+  background: var(--tone-critical-bg);
+  border-color: var(--tone-critical-border);
+  color: var(--tone-critical-text);
+}
+
+.cmt-notice--positive {
+  background: var(--tone-positive-bg);
+  border-color: var(--tone-positive-border);
+  color: var(--tone-positive-text);
+}
+
+/* ============================================================
+   Empty State (.cmt-empty-state)
+   ============================================================ */
+.cmt-empty-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 48px 24px;
+  border-radius: var(--radius-lg);
+  background: var(--bg-surface);
+  border: 1px dashed var(--border-strong);
+  gap: 12px;
+}
+
+.cmt-empty-state__icon {
+  width: 52px;
+  height: 52px;
+  border-radius: var(--radius-full);
+  background: var(--bg-ivory);
+  color: var(--text-muted);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.cmt-empty-state__title {
+  font-size: 1.125rem;
+  font-weight: 800;
+  color: var(--text-main);
+  letter-spacing: -0.02em;
+}
+
+.cmt-empty-state__desc {
+  font-size: 0.9375rem;
+  line-height: 1.6;
+  color: var(--text-muted);
+  max-width: 440px;
+}
+
+.cmt-empty-state__actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+  margin-top: 8px;
+}
+
+/* ============================================================
+   Data Table (.cmt-table)
+   ============================================================ */
+.cmt-table-wrap {
+  width: 100%;
+  overflow-x: auto;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-surface);
+}
+
+.cmt-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.875rem;
+  line-height: 1.55;
+  color: var(--text-main);
+  text-align: left;
+}
+
+.cmt-table thead th {
+  background: var(--bg-ivory);
+  color: var(--text-main);
+  font-weight: 700;
+  font-size: 0.8125rem;
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--border-strong);
+  white-space: nowrap;
+}
+
+.cmt-table tbody td {
+  padding: 14px 16px;
+  border-bottom: 1px solid var(--border-subtle);
+  vertical-align: middle;
+  color: var(--text-main);
+}
+
+.cmt-table tbody tr:last-child td {
+  border-bottom: none;
+}
+
+.cmt-table tbody tr:hover {
+  background: var(--bg-cream);
+}
+
+/* ============================================================
+   Stepper (.cmt-stepper) — Payment / Escrow / Booking Progress
+   ============================================================ */
+.cmt-stepper {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  list-style: none;
+  padding: 16px 20px;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-lg);
+  overflow-x: auto;
+}
+
+.cmt-stepper__step {
+  flex: 1;
+  min-width: 110px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  position: relative;
+}
+
+.cmt-stepper__marker {
+  width: 28px;
+  height: 28px;
+  border-radius: var(--radius-full);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.8125rem;
+  font-weight: 800;
+  background: var(--bg-ivory);
+  color: var(--text-muted);
+  border: 1.5px solid var(--border-strong);
+}
+
+.cmt-stepper__label {
+  font-size: 0.875rem;
+  font-weight: 700;
+  color: var(--text-muted);
+}
+
+.cmt-stepper__desc {
+  font-size: 0.75rem;
+  line-height: 1.45;
+  color: var(--text-dim);
+}
+
+.cmt-stepper__step--active .cmt-stepper__marker {
+  background: var(--electric-chartreuse);
+  color: #111827;
+  border-color: #111827;
+}
+
+.cmt-stepper__step--active .cmt-stepper__label {
+  color: var(--text-main);
+}
+
+.cmt-stepper__step--done .cmt-stepper__marker {
+  background: var(--charcoal-deep);
+  color: var(--electric-chartreuse);
+  border-color: var(--charcoal-deep);
+}
+
+.cmt-stepper__step--done .cmt-stepper__label {
+  color: var(--text-main);
+}
+
+/* ============================================================
+   Tabs (.cmt-tabs)
+   ============================================================ */
+.cmt-tabs {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.cmt-tabs__list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 4px;
+  background: var(--bg-ivory);
+  border-radius: var(--radius-full);
+  border: 1px solid var(--border-subtle);
+}
+
+.cmt-tabs__tab {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 8px 18px;
+  border: none;
+  border-radius: var(--radius-full);
+  background: transparent;
+  color: var(--text-muted);
+  font-family: var(--font-sans);
+  font-size: 0.875rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.18s ease;
+}
+
+.cmt-tabs__tab:hover {
+  color: var(--text-main);
+}
+
+.cmt-tabs__tab:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+
+.cmt-tabs__tab--active {
+  background: var(--bg-surface);
+  color: var(--text-main);
+  font-weight: 700;
+  box-shadow: var(--shadow-xs);
+}
+
+.cmt-tabs__panel {
+  outline: none;
+}
+
+/* ============================================================
+   Role Pill (.cmt-role-pill)
+   ============================================================ */
+.cmt-role-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 10px;
+  border-radius: var(--radius-full);
+  font-size: 0.75rem;
+  font-weight: 700;
+  line-height: 1.4;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+  background: var(--bg-ivory);
+  color: var(--text-main);
+  border: 1px solid var(--border-strong);
+}
+
+.cmt-role-pill--learner {
+  background: var(--tone-info-bg);
+  color: var(--tone-info-text);
+  border-color: var(--tone-info-border);
+}
+
+.cmt-role-pill--tutor {
+  background: var(--tone-positive-bg);
+  color: var(--tone-positive-text);
+  border-color: var(--tone-positive-border);
+}
+
+.cmt-role-pill--operator {
+  background: var(--tone-purple-bg);
+  color: var(--tone-purple-text);
+  border-color: var(--tone-purple-border);
+}
+
+.cmt-role-pill--freelancer {
+  background: var(--electric-chartreuse);
+  color: #111827;
+  border-color: var(--tone-chartreuse-border);
+}
+
+/* ============================================================
+   Avatar (.cmt-avatar)
+   ============================================================ */
+.cmt-avatar {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--radius-full);
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  user-select: none;
+  flex-shrink: 0;
+  overflow: hidden;
+  border: 1.5px solid rgba(17, 24, 39, 0.1);
+}
+
+.cmt-avatar--sm {
+  width: 28px;
+  height: 28px;
+  font-size: 0.75rem;
+}
+
+.cmt-avatar--md {
+  width: 38px;
+  height: 38px;
+  font-size: 0.875rem;
+}
+
+.cmt-avatar--lg {
+  width: 52px;
+  height: 52px;
+  font-size: 1.125rem;
+}
+
+.cmt-avatar--xl {
+  width: 72px;
+  height: 72px;
+  font-size: 1.5rem;
+}
+
+.cmt-avatar--learner {
+  background: var(--tone-info-bg);
+  color: var(--tone-info-text);
+}
+
+.cmt-avatar--tutor {
+  background: var(--electric-chartreuse);
+  color: #111827;
+}
+
+.cmt-avatar--operator {
+  background: var(--charcoal-deep);
+  color: var(--electric-chartreuse);
+}
+
+/* ============================================================
+   Freelancer Notice (.cmt-freelancer-notice)
+   ============================================================ */
+.cmt-freelancer-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 10px;
+  border-radius: var(--radius-full);
+  background: var(--electric-chartreuse);
+  color: #111827;
+  border: 1px solid var(--tone-chartreuse-border);
+  font-size: 0.75rem;
+  font-weight: 800;
+  line-height: 1.4;
+  white-space: nowrap;
+}
+
+.cmt-freelancer-banner {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 16px 20px;
+  border-radius: var(--radius-lg);
+  background: var(--bg-ivory);
+  border: 1px solid var(--border-strong);
+  color: var(--text-main);
+  font-size: 0.875rem;
+  line-height: 1.6;
+}
+
+.cmt-freelancer-banner__header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.cmt-freelancer-banner__title {
+  font-size: 0.9375rem;
+  font-weight: 800;
+  color: var(--text-main);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.cmt-freelancer-banner__version {
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: var(--text-dim);
+}
+
+.cmt-freelancer-agreement {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 16px 18px;
+  border-radius: var(--radius-md);
+  background: var(--bg-surface);
+  border: 1px solid var(--border-input);
+  font-size: 0.875rem;
+  line-height: 1.6;
+  color: var(--text-main);
+}
+
+.cmt-freelancer-agreement__check {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  cursor: pointer;
+  font-weight: 700;
+  color: var(--text-main);
+}
+
+.cmt-freelancer-agreement__checkbox {
+  width: 18px;
+  height: 18px;
+  margin-top: 3px;
+  accent-color: var(--charcoal-deep);
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+/* ============================================================
+   Card disabled/focus states
+   ============================================================ */
+.cmt-card--interactive:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring), var(--shadow-md);
+}
+
+.cmt-card[aria-disabled="true"] {
+  opacity: 0.6;
+  pointer-events: none;
 }

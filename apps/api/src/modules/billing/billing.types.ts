@@ -1,9 +1,19 @@
+import type { PaymentMethod } from "./payment-gateway.port";
+
+export type { PaymentMethod };
+
 export type ObligationStatus =
   | "pending"
   | "authorized"
   | "captured"
   | "refunded"
   | "cancelled";
+
+export type PaymentTransactionStatus =
+  | "authorized"
+  | "captured"
+  | "refunded"
+  | "failed";
 
 export interface PaymentObligationRecord {
   id: string;
@@ -21,6 +31,19 @@ export interface PaymentObligationRecord {
   updatedAt: string;
 }
 
+export interface PaymentTransactionRecord {
+  id: string;
+  bookingId: string;
+  idempotencyKey: string;
+  gatewayMode: string;
+  paymentMethod: PaymentMethod;
+  amount: number;
+  receiptNo: string;
+  status: PaymentTransactionStatus;
+  createdAt: string;
+  updatedAt: string;
+}
+
 export interface CreatePaymentObligationInput {
   bookingId: string;
   learnerId: string;
@@ -28,4 +51,30 @@ export interface CreatePaymentObligationInput {
   agreedPriceAmount: number;
   depositAmount?: number;
   educatorFeeBps?: number;
+}
+
+export interface TutorSettlementItem {
+  obligationId: string;
+  bookingId: string;
+  learnerId: string;
+  totalAmount: number;
+  educatorFeeBps: number;
+  educatorFeeAmount: number;
+  tutorPayoutAmount: number;
+  status: ObligationStatus;
+  receiptNo?: string;
+  paymentMethod?: PaymentMethod;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface TutorSettlementSummary {
+  tutorId: string;
+  feeRateBps: number;
+  pendingAmount: number;
+  authorizedEscrowAmount: number;
+  capturedPayoutAmount: number;
+  totalPlatformFeeAmount: number;
+  totalCount: number;
+  items: TutorSettlementItem[];
 }

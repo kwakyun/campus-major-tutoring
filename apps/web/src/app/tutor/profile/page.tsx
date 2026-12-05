@@ -1,53 +1,81 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import Link from "next/link";
+import { useEffect, useState, type FormEvent } from "react";
 import {
-  fetchWhoAmI,
+  ApiError,
   getTutorPublicProfile,
   upsertTutorProfile,
   type TutorCareerItem,
-  type WhoAmI,
-  ApiError,
 } from "../../../lib/api-client";
+import { apiEndpoint } from "../../../lib/generated/api-operations";
+import { request } from "../../../lib/api/http";
 import { Button, Card, CardBody, FormField, StatusBadge } from "@campus-major-tutoring/ui";
+import { useOptionalAuth } from "../../../components/auth-provider";
+import { FreelancerNotice } from "../../../components/freelancer-notice";
+import { RoleGuard } from "../../../components/role-guard";
+import { TutorSubnav } from "../_components/tutor-subnav";
 
-export default function TutorProfilePage() {
-  const [currentUser, setCurrentUser] = useState<WhoAmI | null>(null);
+type VerificationType = "school_enrollment" | "major" | "career" | "certification";
+
+interface VerificationRecord {
+  id: string;
+  userId: string;
+  type: VerificationType;
+  evidenceKey: string;
+  status: "pending" | "verified" | "rejected";
+  rejectionReason?: string | null;
+  createdAt: string;
+}
+
+const VERIFICATION_TYPE_LABELS: Record<VerificationType, string> = {
+  school_enrollment: "재학 / 졸업 증명",
+  major: "전공 이수 확인",
+  career: "경력 / 활동 증빙",
+  certification: "자격증 / 어학 성적",
+};
+
+function TutorProfileContent() {
+  const { user } = useOptionalAuth();
   const [school, setSchool] = useState("");
   const [major, setMajor] = useState("");
-  const [careers, setCareers] = useState<TutorCareerItem[]>([
-    { label: "", verified: false },
-  ]);
+  const [careers, setCareers] = useState<TutorCareerItem[]>([{ label: "", verified: false }]);
+
+  const [verifications, setVerifications] = useState<VerificationRecord[]>([]);
+  const [verType, setVerType] = useState<VerificationType>("school_enrollment");
+  const [evidenceKey, setEvidenceKey] = useState("");
 
   const [isLoading, setIsLoading] = useState(true);
-  const [isSaving, setIsSaving] = useState(false);
+  const [isSavingProfile, setIsSavingProfile] = useState(false);
+  const [isSubmittingVer, setIsSubmittingVer] = useState(false);
   const [errorText, setErrorText] = useState<string | null>(null);
   const [successText, setSuccessText] = useState<string | null>(null);
+  const [verSuccessText, setVerSuccessText] = useState<string | null>(null);
+
+  async function loadAll(userId: string) {
+    setIsLoading(true);
+    setErrorText(null);
+    try {
+      const [profile, myVers] = await Promise.all([
+        getTutorPublicProfile(userId).catch(() => null),
+        request<VerificationRecord[]>(apiEndpoint("GET /verifications")).catch(() => [] as VerificationRecord[]),
+      ]);
+      if (profile) {
+        setSchool(profile.school ?? "");
+        setMajor(profile.major ?? "");
+      }
+      setVerifications(Array.isArray(myVers) ? myVers : []);
+    } catch (err) {
+      setErrorText(err instanceof Error ? err.message : "프로필 조회에 실패했습니다.");
+    } finally {
+      setIsLoading(false);
+    }
+  }
 
   useEffect(() => {
-    async function load() {
-      setIsLoading(true);
-      setErrorText(null);
-      try {
-        const user = await fetchWhoAmI();
-        setCurrentUser(user);
-
-        if (user && user.roles.includes("tutor")) {
-          const profile = await getTutorPublicProfile(user.userId).catch(() => null);
-          if (profile) {
-            setSchool(profile.school ?? "");
-            setMajor(profile.major ?? "");
-          }
-        }
-      } catch (err) {
-        setErrorText(err instanceof Error ? err.message : "프로필 조회에 실패했습니다.");
-      } finally {
-        setIsLoading(false);
-      }
+    if (user?.userId) {
+      void loadAll(user.userId);
     }
-    void load();
-  }, []);
+  }, [user?.userId]);
 
   function handleAddCareer() {
     setCareers([...careers, { label: "", verified: false }]);
@@ -55,7 +83,7 @@ export default function TutorProfilePage() {
 
   function handleCareerChange(index: number, val: string) {
     const next = [...careers];
-    next[index].label = val;
+    next[index] = { ...next[index], label: val };
     setCareers(next);
   }
 
@@ -63,9 +91,9 @@ export default function TutorProfilePage() {
     setCareers(careers.filter((_, i) => i !== index));
   }
 
-  async function handleSave(e: React.FormEvent) {
+  async function handleSaveProfile(e: FormEvent) {
     e.preventDefault();
-    setIsSaving(true);
+    setIsSavingProfile(true);
     setErrorText(null);
     setSuccessText(null);
 
@@ -76,158 +104,275 @@ export default function TutorProfilePage() {
         selfReportedMajor: major.trim() || undefined,
         selfReportedCareer: validCareers,
       });
-
-      setSuccessText("교육자 자기기재 프로필이 성공적으로 저장되었습니다.");
+      setSuccessText("교육자 자기기재 프로필이 저장되었습니다.");
     } catch (err) {
-      if (err instanceof ApiError && err.status === 403) {
-        setErrorText("교육자(tutor) 권한이 필요합니다. 상단에서 세션을 tutor로 설정해주세요.");
-      } else {
-        setErrorText(err instanceof Error ? err.message : "프로필 저장 중 오류가 발생했습니다.");
-      }
+      setErrorText(err instanceof Error ? err.message : "프로필 저장 중 오류가 발생했습니다.");
     } finally {
-      setIsSaving(false);
+      setIsSavingProfile(false);
     }
   }
 
-  const isTutor = currentUser?.roles.includes("tutor");
+  async function handleSubmitVerification(e: FormEvent) {
+    e.preventDefault();
+    setErrorText(null);
+    setVerSuccessText(null);
+
+    if (!evidenceKey.trim()) {
+      setErrorText("증빙 서류 파일명 또는 키를 입력해주세요.");
+      return;
+    }
+
+    setIsSubmittingVer(true);
+    try {
+      const created = await request<VerificationRecord>(apiEndpoint("POST /verifications"), {
+        body: JSON.stringify({
+          type: verType,
+          evidenceKey: evidenceKey.trim(),
+        }),
+      });
+      setVerifications((prev) => [created, ...prev]);
+      setEvidenceKey("");
+      setVerSuccessText("인증 서류가 제출되었습니다. 관리자 심사 후 배지가 부여됩니다.");
+    } catch (err) {
+      if (err instanceof ApiError) {
+        setErrorText(`${err.code}: ${err.message}`);
+      } else {
+        setErrorText("인증 서류 제출 중 오류가 발생했습니다.");
+      }
+    } finally {
+      setIsSubmittingVer(false);
+    }
+  }
 
   return (
-    <div style={{ maxWidth: "680px", margin: "0 auto", display: "flex", flexDirection: "column", gap: "24px" }}>
+    <div style={{ maxWidth: "760px", margin: "0 auto", display: "flex", flexDirection: "column", gap: "24px" }}>
+      <TutorSubnav />
+
       <div className="cmt-section-header">
-        <div style={{ display: "flex", gap: "12px", marginBottom: "8px", fontSize: "0.85rem" }}>
-          <Link href="/tutor/courses" style={{ color: "var(--text-muted)" }}>
-            내 수업 관리
-          </Link>
-          <span>·</span>
-          <span style={{ color: "var(--primary)", fontWeight: 700 }}>프로필 및 경력</span>
-          <span>·</span>
-          <Link href="/tutor/availability" style={{ color: "var(--text-muted)" }}>
-            가능 시간 설정
-          </Link>
+        <div>
+          <span style={{ fontSize: "0.78rem", fontWeight: 800, color: "var(--primary-olive)", letterSpacing: "0.04em" }}>
+            TUTOR PROFILE &amp; VERIFICATION
+          </span>
+          <h1 style={{ margin: "4px 0 6px 0", fontSize: "1.9rem", fontWeight: 800, color: "var(--charcoal-deep)" }}>
+            튜터 프로필 및 공식 인증
+          </h1>
+          <p style={{ margin: 0, fontSize: "0.9rem", color: "var(--text-muted)" }}>
+            독립 프리랜서 활동 고지 확인, 자기기재 학력·경력 관리 및 공식 인증 서류를 제출할 수 있습니다.
+          </p>
         </div>
-        <h1 className="cmt-section-title">교육자 프로필 및 경력 관리</h1>
-        <p className="cmt-section-subtitle">
-          자기기재 정보와 공식 검증 정보를 분리하여 학습자에게 투명하게 제공합니다.
-        </p>
+        {user && (
+          <StatusBadge
+            label={
+              user.freelancerAcknowledgedAt
+                ? `프리랜서 동의 완료 (${new Date(user.freelancerAcknowledgedAt).toLocaleDateString()})`
+                : "프리랜서 고지 확인됨"
+            }
+            tone="positive"
+          />
+        )}
       </div>
 
-      {!isTutor && !isLoading && (
-        <div className="cmt-notice cmt-notice--warning">
-          현재 세션은 교육자(tutor) 역할이 아닙니다. 교육자 프로필을 저장하려면 상단에서 <strong>tutor 세션</strong>으로 전환해주세요.
-          <div style={{ marginTop: "8px" }}>
-            <Link href="/login">
-              <Button size="sm">세션 설정 페이지로 이동</Button>
-            </Link>
-          </div>
+      <FreelancerNotice variant="banner" />
+
+      {errorText && (
+        <div
+          role="alert"
+          style={{
+            padding: "12px 16px",
+            borderRadius: "var(--radius-md)",
+            background: "var(--tone-critical-bg)",
+            color: "var(--tone-critical-text)",
+            fontSize: "0.86rem",
+          }}
+        >
+          {errorText}
         </div>
       )}
 
-      {/* Verification Status Banner (SRC-02) */}
-      <Card padding="md" style={{ background: "var(--bg-subtle)" }}>
+      {/* 1. 자기기재 프로필 */}
+      <Card padding="lg">
         <CardBody>
-          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "10px" }}>
-            <div>
-              <div style={{ fontWeight: 700, fontSize: "0.95rem", marginBottom: "4px" }}>
-                현재 공식 신원 확인 상태
+          <h2 style={{ margin: "0 0 14px 0", fontSize: "1.1rem", fontWeight: 800, color: "var(--charcoal-deep)" }}>
+            자기기재 프로필 (Self-Reported)
+          </h2>
+          {isLoading ? (
+            <p style={{ color: "var(--text-muted)" }}>프로필 정보를 불러오는 중...</p>
+          ) : (
+            <form onSubmit={handleSaveProfile} style={{ display: "flex", flexDirection: "column", gap: "16px" }}>
+              <FormField
+                label="출신/소속 대학교"
+                fieldId="tutor-school"
+                value={school}
+                onChange={(e) => setSchool(e.target.value)}
+                placeholder="예: 부산대학교"
+              />
+              <FormField
+                label="전공"
+                fieldId="tutor-major"
+                value={major}
+                onChange={(e) => setMajor(e.target.value)}
+                placeholder="예: 컴퓨터공학과"
+              />
+
+              <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                  <label style={{ fontSize: "0.85rem", fontWeight: 700, color: "var(--charcoal-deep)" }}>
+                    자기기재 경력 / 활동
+                  </label>
+                  <Button type="button" size="sm" variant="secondary" onClick={handleAddCareer}>
+                    + 경력 추가
+                  </Button>
+                </div>
+                {careers.map((c, idx) => (
+                  <div key={idx} style={{ display: "flex", gap: "8px" }}>
+                    <input
+                      type="text"
+                      value={c.label}
+                      onChange={(e) => handleCareerChange(idx, e.target.value)}
+                      placeholder="예: 자료구조 전공튜터링 멘토 2학기"
+                      className="cmt-form-field__input"
+                      style={{ flex: 1 }}
+                    />
+                    {careers.length > 1 && (
+                      <Button type="button" size="sm" variant="ghost" onClick={() => handleRemoveCareer(idx)}>
+                        삭제
+                      </Button>
+                    )}
+                  </div>
+                ))}
               </div>
-              <p style={{ fontSize: "0.82rem", color: "var(--text-muted)" }}>
-                학생증 및 재학 서류 증빙을 통해 공식 인증 배지를 부여받을 수 있습니다.
-              </p>
-            </div>
-            <StatusBadge
-              label={currentUser?.identityVerificationStatus ?? "self_reported"}
-              size="md"
-            />
-          </div>
+
+              {successText && (
+                <div
+                  style={{
+                    padding: "10px 14px",
+                    borderRadius: "var(--radius-sm)",
+                    background: "var(--tone-positive-bg)",
+                    color: "var(--tone-positive-text)",
+                    fontSize: "0.85rem",
+                  }}
+                >
+                  {successText}
+                </div>
+              )}
+
+              <div>
+                <Button type="submit" isLoading={isSavingProfile} disabled={isSavingProfile}>
+                  자기기재 프로필 저장
+                </Button>
+              </div>
+            </form>
+          )}
         </CardBody>
       </Card>
 
-      {/* Profile Form */}
+      {/* 2. 공식 신원/재학 인증 서류 제출 */}
       <Card padding="lg">
-        <form onSubmit={handleSave}>
-          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "12px" }}>
-            <FormField
-              label="소속 학교 (자기기재)"
-              fieldId="tutor-school"
-              value={school}
-              onChange={(e: React.ChangeEvent<HTMLInputElement>) => setSchool(e.target.value)}
-              placeholder="예: 한국대학교 (재학 또는 졸업)"
-              helperText="학생증 인증 전까지는 '자기기재'로 노출됩니다."
-            />
+        <CardBody>
+          <h2 style={{ margin: "0 0 6px 0", fontSize: "1.1rem", fontWeight: 800, color: "var(--charcoal-deep)" }}>
+            공식 신원·학력 인증 서류 제출 (POST /verifications)
+          </h2>
+          <p style={{ margin: "0 0 16px 0", fontSize: "0.84rem", color: "var(--text-muted)" }}>
+            제출된 서류는 운영자 심사 후 공개 프로필에 인증 배지로 표시됩니다.
+          </p>
 
-            <FormField
-              label="전공 학과 (자기기재)"
-              fieldId="tutor-major"
-              value={major}
-              onChange={(e: React.ChangeEvent<HTMLInputElement>) => setMajor(e.target.value)}
-              placeholder="예: 컴퓨터공학과 / 데이터사이언스"
-              helperText="실제 개설할 수업 과목과 관련된 전공을 적어주세요."
-            />
-          </div>
+          <form onSubmit={handleSubmitVerification} style={{ display: "flex", flexDirection: "column", gap: "14px", marginBottom: "20px" }}>
+            <div style={{ display: "grid", gridTemplateColumns: "1fr 2fr", gap: "12px", alignItems: "end" }}>
+              <div style={{ display: "flex", flexDirection: "column", gap: "6px" }}>
+                <label htmlFor="ver-type" style={{ fontSize: "0.84rem", fontWeight: 700, color: "var(--charcoal-deep)" }}>
+                  인증 유형
+                </label>
+                <select
+                  id="ver-type"
+                  value={verType}
+                  onChange={(e) => setVerType(e.target.value as VerificationType)}
+                  className="cmt-form-field__input"
+                >
+                  <option value="school_enrollment">재학 / 졸업 증명</option>
+                  <option value="major">전공 이수 확인</option>
+                  <option value="career">경력 / 활동 증빙</option>
+                  <option value="certification">자격증 / 어학 성적</option>
+                </select>
+              </div>
+              <FormField
+                label="증빙 서류 키 / 파일 경로"
+                fieldId="ver-evidence-key"
+                value={evidenceKey}
+                onChange={(e) => setEvidenceKey(e.target.value)}
+                placeholder="예: uploads/student-id-2026.pdf"
+              />
+            </div>
 
-          {/* Career Section */}
-          <div style={{ marginTop: "12px", marginBottom: "20px" }}>
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "8px" }}>
-              <label style={{ fontSize: "0.88rem", fontWeight: 700 }}>
-                수업 및 전공 관련 경력 (자기기재)
-              </label>
-              <Button size="sm" variant="outline" type="button" onClick={handleAddCareer}>
-                + 경력 항목 추가
+            {verSuccessText && (
+              <div
+                style={{
+                  padding: "10px 14px",
+                  borderRadius: "var(--radius-sm)",
+                  background: "var(--tone-positive-bg)",
+                  color: "var(--tone-positive-text)",
+                  fontSize: "0.85rem",
+                }}
+              >
+                {verSuccessText}
+              </div>
+            )}
+
+            <div>
+              <Button type="submit" isLoading={isSubmittingVer} disabled={isSubmittingVer}>
+                인증 서류 제출하기
               </Button>
             </div>
-            <p style={{ fontSize: "0.8rem", color: "var(--text-muted)", marginBottom: "12px" }}>
-              검증되지 않은 경력이나 자격은 상세 페이지에서 &apos;자기기재&apos;로 명확히 라벨링됩니다.
-            </p>
+          </form>
 
-            <div style={{ display: "flex", flexDirection: "column", gap: "10px" }}>
-              {careers.map((career, idx) => (
-                <div key={idx} style={{ display: "flex", gap: "8px", alignItems: "center" }}>
-                  <input
-                    type="text"
-                    value={career.label}
-                    onChange={(e) => handleCareerChange(idx, e.target.value)}
-                    placeholder="예: 알고리즘 학부 학점 A+, 오픈소스 프로젝트 컨트리뷰터, 교내 튜터링 1회 활동"
-                    className="cmt-form-field__input"
-                    style={{ flex: 1 }}
+          <h3 style={{ margin: "0 0 10px 0", fontSize: "0.95rem", fontWeight: 800, color: "var(--charcoal-deep)" }}>
+            제출한 인증 신청 내역 ({verifications.length})
+          </h3>
+          {verifications.length === 0 ? (
+            <p style={{ margin: 0, fontSize: "0.85rem", color: "var(--text-muted)" }}>
+              아직 제출한 인증 서류가 없습니다.
+            </p>
+          ) : (
+            <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
+              {verifications.map((v) => (
+                <div
+                  key={v.id}
+                  style={{
+                    display: "flex",
+                    justifyContent: "space-between",
+                    alignItems: "center",
+                    padding: "10px 14px",
+                    borderRadius: "var(--radius-sm)",
+                    background: "var(--bg-ivory)",
+                    gap: "12px",
+                  }}
+                >
+                  <div>
+                    <div style={{ fontWeight: 700, fontSize: "0.88rem", color: "var(--charcoal-deep)" }}>
+                      {VERIFICATION_TYPE_LABELS[v.type] ?? v.type}
+                    </div>
+                    <div style={{ fontSize: "0.78rem", color: "var(--text-muted)" }}>
+                      증빙: {v.evidenceKey}
+                    </div>
+                  </div>
+                  <StatusBadge
+                    label={v.status}
+                    tone={v.status === "verified" ? "positive" : v.status === "rejected" ? "critical" : "warning"}
+                    size="sm"
                   />
-                  {careers.length > 1 && (
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      type="button"
-                      onClick={() => handleRemoveCareer(idx)}
-                    >
-                      삭제
-                    </Button>
-                  )}
                 </div>
               ))}
             </div>
-          </div>
-
-          {errorText && (
-            <div className="cmt-notice cmt-notice--critical" role="alert">
-              {errorText}
-            </div>
           )}
-
-          {successText && (
-            <div className="cmt-notice cmt-notice--info" role="status">
-              {successText}
-            </div>
-          )}
-
-          <div style={{ display: "flex", justifyContent: "flex-end", marginTop: "20px" }}>
-            <Button type="submit" variant="primary" isLoading={isSaving} disabled={!isTutor}>
-              프로필 저장 완료
-            </Button>
-          </div>
-        </form>
+        </CardBody>
       </Card>
-
-      <div className="cmt-notice cmt-notice--info">
-        <strong>🔒 개인정보 및 명칭 보호:</strong> 전공한시간은 교육자의 실명과 연락처를 공개 화면에 노출하지 않고 &apos;교육자-xxxx&apos; 형태의 비식별 닉네임으로 보호합니다. 공식 인증 및 협의 단계에서만 시스템상 안전하게 관리됩니다.
-      </div>
     </div>
+  );
+}
+
+export default function TutorProfilePage() {
+  return (
+    <RoleGuard allowedRoles={["tutor"]}>
+      <TutorProfileContent />
+    </RoleGuard>
   );
 }

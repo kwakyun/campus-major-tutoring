@@ -1,45 +1,160 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
+import { Button } from "@campus-major-tutoring/ui";
+import { useOptionalAuth } from "../../../../components/auth-provider";
+import { FreelancerNotice } from "../../../../components/freelancer-notice";
+import { createProposal, getConversation, type ProposalRecord } from "../../../../lib/api/chat";
+
+function toLocalDateTimeInput(isoOrDate: string | Date): string {
+  const d = typeof isoOrDate === "string" ? new Date(isoOrDate) : isoOrDate;
+  if (Number.isNaN(d.getTime())) return "";
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+
+function getDefaultStartInput(): string {
+  const tomorrow = new Date(Date.now() + 24 * 60 * 60 * 1000);
+  tomorrow.setHours(19, 0, 0, 0);
+  return toLocalDateTimeInput(tomorrow);
+}
+
+const VENUE_PRESETS = [
+  "캠퍼스 정문 인근 스터디룸 (대면)",
+  "캠퍼스 인근 조용한 스터디카페 (대면)",
+  "온라인 비대면 (Google Meet / Zoom)",
+];
 
 export default function ProposalEditPage() {
   const params = useParams();
   const router = useRouter();
-  const chatId = typeof params?.id === "string" ? params.id : "sample-1";
+  const { user, isLoading: authLoading } = useOptionalAuth();
+  const chatId = typeof params?.id === "string" ? params.id : "";
 
-  const [duration, setDuration] = useState<number>(90);
-  const [price, setPrice] = useState<number>(27000);
-  const [curriculumScope, setCurriculumScope] = useState<string>(
-    "데이터 불러오기 + 판다스 필터링 + 간단한 시각화 실습 (1:1 코드 리뷰 포함)",
-  );
-  const [venue, setVenue] = useState<string>("hongik-studyroom");
-  const [preferredDate, setPreferredDate] = useState<string>("2025-05-18T19:00");
+  const [previousProposal, setPreviousProposal] = useState<ProposalRecord | null>(null);
+  const [courseTitle, setCourseTitle] = useState<string>("1:1 전공 맞춤 수업");
+  const [duration, setDuration] = useState<number>(60);
+  const [price, setPrice] = useState<number>(25000);
+  const [learningGoal, setLearningGoal] = useState<string>("");
+  const [location, setLocation] = useState<string>(VENUE_PRESETS[0]);
+  const [scheduledStartInput, setScheduledStartInput] = useState<string>(getDefaultStartInput);
+  const [isLoading, setIsLoading] = useState<boolean>(true);
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
+  const [errorText, setErrorText] = useState<string | null>(null);
 
-  function handleSelectDuration(dur: number, basePrice: number) {
-    setDuration(dur);
-    setPrice(basePrice);
+  useEffect(() => {
+    if (authLoading || !user || !chatId) {
+      if (!authLoading && !user) setIsLoading(false);
+      return;
+    }
+
+    let isMounted = true;
+    async function load() {
+      setIsLoading(true);
+      try {
+        const detail = await getConversation(chatId);
+        if (!isMounted) return;
+        setCourseTitle(detail.conversation.courseTitle ?? "1:1 전공 맞춤 수업");
+        if (detail.currentProposal) {
+          const p = detail.currentProposal;
+          setPreviousProposal(p);
+          setDuration(p.totalMinutes || 60);
+          setPrice(p.agreedPriceAmount);
+          setLearningGoal(p.learningGoal);
+          setLocation(p.location);
+          const localDt = toLocalDateTimeInput(p.scheduledStart);
+          if (localDt) setScheduledStartInput(localDt);
+        } else {
+          setLearningGoal(detail.conversation.courseTitle ?? "핵심 개념 정리 및 1:1 실습 피드백");
+        }
+      } catch (err) {
+        if (!isMounted) return;
+        setErrorText(err instanceof Error ? err.message : "협의방 정보를 불러오지 못했습니다.");
+      } finally {
+        if (isMounted) setIsLoading(false);
+      }
+    }
+
+    void load();
+    return () => {
+      isMounted = false;
+    };
+  }, [authLoading, chatId, user]);
+
+  async function handleSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    if (isSubmitting) return;
+    setErrorText(null);
+
+    const startMs = Date.parse(scheduledStartInput);
+    if (!Number.isFinite(startMs)) {
+      setErrorText("올바른 수업 시작 날짜와 시각을 선택해주세요.");
+      return;
+    }
+    if (!location.trim()) {
+      setErrorText("수업 진행 장소를 입력해주세요.");
+      return;
+    }
+    if (!learningGoal.trim()) {
+      setErrorText("세부 학습 목표를 입력해주세요.");
+      return;
+    }
+    if (!Number.isSafeInteger(price) || price < 0) {
+      setErrorText("수업료는 0원 이상의 정수로 입력해주세요.");
+      return;
+    }
+
+    const scheduledStart = new Date(startMs).toISOString();
+    const scheduledEnd = new Date(startMs + duration * 60 * 1000).toISOString();
+
+    setIsSubmitting(true);
+    try {
+      await createProposal(chatId, {
+        scheduledStart,
+        scheduledEnd,
+        totalMinutes: duration,
+        location: location.trim(),
+        agreedPriceAmount: price,
+        learningGoal: learningGoal.trim(),
+      });
+      router.push(`/chat/${chatId}`);
+    } catch (err) {
+      setErrorText(err instanceof Error ? err.message : "제안서를 발행하지 못했습니다.");
+    } finally {
+      setIsSubmitting(false);
+    }
   }
 
-  function handleSubmit(e: React.FormEvent) {
-    e.preventDefault();
-    setIsSubmitting(true);
-    setTimeout(() => {
-      setIsSubmitting(false);
-      router.push(`/chat/${chatId}?price=${price}`);
-    }, 600);
+  if (!authLoading && !user) {
+    return (
+      <div className="cmt-empty-state" style={{ marginTop: "40px" }}>
+        <h2 style={{ fontSize: "1.15rem", fontWeight: 800, color: "var(--charcoal-deep)", margin: 0 }}>
+          로그인이 필요합니다
+        </h2>
+        <Link href={`/login?next=${encodeURIComponent(`/chat/${chatId}/proposal-edit`)}`}>
+          <Button variant="primary">로그인하러 가기</Button>
+        </Link>
+      </div>
+    );
+  }
+
+  if (isLoading) {
+    return (
+      <div style={{ padding: "60px 0", textAlign: "center", color: "var(--text-muted)" }}>
+        제안서 양식을 준비하는 중입니다...
+      </div>
+    );
   }
 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: "24px", paddingBottom: "80px" }}>
       {/* Top Header */}
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
-        <button
-          type="button"
-          onClick={() => router.back()}
+        <Link
+          href={`/chat/${chatId}`}
           style={{
-            border: "none",
             background: "var(--bg-ivory)",
             color: "var(--charcoal-deep)",
             width: "36px",
@@ -48,280 +163,256 @@ export default function ProposalEditPage() {
             display: "flex",
             alignItems: "center",
             justifyContent: "center",
-            cursor: "pointer",
           }}
-          aria-label="뒤로 가기"
+          aria-label="채팅방으로 돌아가기"
         >
           <span className="material-symbols-outlined" style={{ fontSize: "20px" }}>
             arrow_back
           </span>
-        </button>
-        <span style={{ fontSize: "0.9rem", fontWeight: 700, color: "var(--charcoal-deep)" }}>
-          새로운 제안 작성
+        </Link>
+        <span style={{ fontSize: "0.95rem", fontWeight: 800, color: "var(--charcoal-deep)" }}>
+          {previousProposal ? `조건 수정 제안 (v${previousProposal.version + 1})` : "새 수업 조건 제안서 작성"}
         </span>
         <div style={{ width: "36px" }} />
       </div>
 
-      {/* Previous Proposal Collapsible Drawer (Stitch 6._revised_proposal) */}
-      <details
-        style={{
-          background: "var(--bg-ivory)",
-          borderRadius: "var(--radius-lg)",
-          overflow: "hidden",
-          border: "1px solid rgba(18,19,22,0.06)",
-        }}
-      >
-        <summary
+      {errorText && (
+        <div role="alert" className="cmt-notice cmt-notice--critical">
+          {errorText}
+        </div>
+      )}
+
+      {/* Previous Proposal Collapsible Drawer */}
+      {previousProposal && (
+        <details
           style={{
-            padding: "16px 20px",
-            fontWeight: 700,
-            fontSize: "0.88rem",
-            cursor: "pointer",
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "space-between",
-            color: "var(--charcoal-deep)",
-            userSelect: "none",
+            background: "var(--bg-ivory)",
+            borderRadius: "var(--radius-lg)",
+            overflow: "hidden",
+            border: "1px solid var(--border-subtle)",
           }}
         >
-          <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
-            <span
-              style={{
-                width: "6px",
-                height: "6px",
-                borderRadius: "50%",
-                background: "var(--text-dim)",
-              }}
-            />
-            <span>이전 제안 (참고용)</span>
-          </div>
-          <span style={{ fontSize: "0.8rem", color: "var(--text-muted)" }}>기존 합의안 열기 ▼</span>
-        </summary>
-        <div
-          style={{
-            padding: "0 20px 16px 20px",
-            display: "flex",
-            flexDirection: "column",
-            gap: "8px",
-            fontSize: "0.82rem",
-            color: "var(--text-muted)",
-          }}
-        >
-          <div
+          <summary
             style={{
-              background: "var(--bg-surface)",
-              padding: "12px 16px",
-              borderRadius: "var(--radius-md)",
+              padding: "16px 20px",
+              fontWeight: 700,
+              fontSize: "0.9rem",
+              cursor: "pointer",
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "space-between",
+              color: "var(--charcoal-deep)",
+              userSelect: "none",
             }}
           >
-            <div style={{ fontWeight: 700, color: "var(--charcoal-deep)", marginBottom: "4px" }}>
-              파이썬 데이터 처리 기초
+            <span>이전 제안서 (v{previousProposal.version} · 참고용)</span>
+            <span style={{ fontSize: "0.82rem", color: "var(--text-muted)" }}>열어보기 ▼</span>
+          </summary>
+          <div style={{ padding: "0 20px 16px 20px", fontSize: "0.875rem", color: "var(--text-muted)" }}>
+            <div style={{ background: "var(--bg-surface)", padding: "12px 16px", borderRadius: "var(--radius-md)" }}>
+              <div style={{ fontWeight: 700, color: "var(--charcoal-deep)", marginBottom: "4px" }}>
+                {previousProposal.learningGoal}
+              </div>
+              <div>
+                {previousProposal.totalMinutes}분 · ₩{previousProposal.agreedPriceAmount.toLocaleString()}원 ·{" "}
+                {new Date(previousProposal.scheduledStart).toLocaleString("ko-KR")} · {previousProposal.location}
+              </div>
             </div>
-            <div>60분 · 22,000원 · 목 19:00 · 비대면 화상 회의실</div>
           </div>
-        </div>
-      </details>
+        </details>
+      )}
 
-      {/* Negotiation Form */}
       <form onSubmit={handleSubmit} style={{ display: "flex", flexDirection: "column", gap: "24px" }}>
-        {/* 1. Lesson Duration Selection */}
-        <div style={{ display: "flex", flexDirection: "column", gap: "10px" }}>
-          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
-            <label style={{ fontSize: "0.95rem", fontWeight: 800, color: "var(--charcoal-deep)" }}>
-              1. 수업 시간 선택
-            </label>
-            <span style={{ fontSize: "0.78rem", color: "var(--primary-olive)", fontWeight: 700 }}>
-              +30분 연장 권장 ★
-            </span>
-          </div>
+        {/* 1. Lesson Date & Time */}
+        <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
+          <label htmlFor="proposal-start-time" style={{ fontSize: "0.95rem", fontWeight: 800, color: "var(--charcoal-deep)" }}>
+            1. 수업 일시 선택
+          </label>
+          <input
+            id="proposal-start-time"
+            type="datetime-local"
+            value={scheduledStartInput}
+            onChange={(e) => setScheduledStartInput(e.target.value)}
+            required
+            style={{
+              padding: "12px 16px",
+              borderRadius: "var(--radius-md)",
+              border: "1px solid var(--border-subtle)",
+              background: "var(--bg-surface)",
+              color: "var(--charcoal-deep)",
+              fontSize: "0.95rem",
+            }}
+          />
+        </div>
 
+        {/* 2. Lesson Duration */}
+        <div style={{ display: "flex", flexDirection: "column", gap: "10px" }}>
+          <label style={{ fontSize: "0.95rem", fontWeight: 800, color: "var(--charcoal-deep)" }}>
+            2. 수업 시간 선택
+          </label>
           <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: "10px" }}>
-            {[
-              { mins: 60, cost: 22000 },
-              { mins: 90, cost: 27000 },
-              { mins: 120, cost: 34000 },
-            ].map((opt) => {
-              const isSelected = duration === opt.mins;
+            {[60, 90, 120].map((mins) => {
+              const isSelected = duration === mins;
               return (
                 <button
-                  key={opt.mins}
+                  key={mins}
                   type="button"
-                  onClick={() => handleSelectDuration(opt.mins, opt.cost)}
+                  onClick={() => setDuration(mins)}
                   style={{
                     padding: "14px 8px",
                     borderRadius: "var(--radius-full)",
-                    border: "none",
+                    border: "1px solid var(--border-subtle)",
                     background: isSelected ? "var(--charcoal-deep)" : "var(--bg-ivory)",
                     color: isSelected ? "var(--bg-surface)" : "var(--charcoal-deep)",
                     fontWeight: 700,
-                    fontSize: "0.88rem",
+                    fontSize: "0.9rem",
                     cursor: "pointer",
-                    boxShadow: isSelected ? "var(--shadow-sm)" : "none",
-                    transition: "all 0.2s",
                   }}
                 >
-                  {opt.mins}분
+                  {mins}분
                 </button>
               );
             })}
           </div>
         </div>
 
-        {/* 2. Curriculum Scope */}
+        {/* 3. Learning Goal */}
         <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
-          <label style={{ fontSize: "0.95rem", fontWeight: 800, color: "var(--charcoal-deep)" }}>
-            2. 수업 범위 조율
+          <label htmlFor="proposal-goal" style={{ fontSize: "0.95rem", fontWeight: 800, color: "var(--charcoal-deep)" }}>
+            3. 학습 목표 및 범위 ({courseTitle})
           </label>
-          <div
+          <textarea
+            id="proposal-goal"
+            rows={3}
+            value={learningGoal}
+            onChange={(e) => setLearningGoal(e.target.value)}
+            placeholder="세부 학습 목표 및 커리큘럼을 입력하세요"
+            required
             style={{
-              background: "var(--bg-surface)",
+              width: "100%",
+              padding: "14px 16px",
               borderRadius: "var(--radius-lg)",
-              padding: "16px",
-              boxShadow: "var(--shadow-xs)",
+              border: "1px solid var(--border-subtle)",
+              background: "var(--bg-surface)",
+              fontSize: "0.94rem",
+              color: "var(--charcoal-deep)",
+              lineHeight: 1.6,
             }}
-          >
-            <textarea
-              rows={3}
-              value={curriculumScope}
-              onChange={(e) => setCurriculumScope(e.target.value)}
-              placeholder="세부 학습 목표 및 커리큘럼을 입력하세요"
-              style={{
-                width: "100%",
-                border: "none",
-                outline: "none",
-                background: "transparent",
-                fontSize: "0.88rem",
-                color: "var(--charcoal-deep)",
-                resize: "none",
-                lineHeight: 1.6,
-              }}
-            />
-            <div style={{ textAlign: "right", fontSize: "0.75rem", color: "var(--text-dim)", paddingTop: "6px" }}>
-              맞춤 실습형 피드백 포함
-            </div>
-          </div>
+          />
         </div>
 
-        {/* 3. Proposed Fee */}
+        {/* 4. Proposed Fee */}
         <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
-          <label style={{ fontSize: "0.95rem", fontWeight: 800, color: "var(--charcoal-deep)" }}>
-            3. 희망 수업료 설정
+          <label htmlFor="proposal-price" style={{ fontSize: "0.95rem", fontWeight: 800, color: "var(--charcoal-deep)" }}>
+            4. 제안 수업료 설정
           </label>
           <div
             style={{
               background: "var(--bg-surface)",
               borderRadius: "var(--radius-lg)",
               padding: "20px",
+              border: "1px solid var(--border-subtle)",
               display: "flex",
               flexDirection: "column",
               gap: "12px",
-              boxShadow: "var(--shadow-xs)",
             }}
           >
             <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
-              <span style={{ fontSize: "0.85rem", color: "var(--text-muted)" }}>수업료 (KRW)</span>
-              <div style={{ display: "flex", alignItems: "center", gap: "4px" }}>
+              <span style={{ fontSize: "0.9rem", color: "var(--text-muted)" }}>총 수업료 (KRW)</span>
+              <div style={{ display: "flex", alignItems: "center", gap: "6px" }}>
                 <input
+                  id="proposal-price"
                   type="number"
-                  step="1000"
+                  min={0}
+                  step={1000}
                   value={price}
-                  onChange={(e) => setPrice(Number(e.target.value))}
+                  onChange={(e) => setPrice(Math.max(0, Math.round(Number(e.target.value) || 0)))}
                   style={{
                     fontSize: "1.4rem",
                     fontWeight: 800,
                     color: "var(--charcoal-deep)",
                     textAlign: "right",
-                    width: "110px",
-                    border: "none",
-                    outline: "none",
+                    width: "130px",
+                    border: "1px solid var(--border-subtle)",
+                    borderRadius: "var(--radius-sm)",
+                    padding: "4px 8px",
                   }}
                 />
                 <span style={{ fontSize: "1.1rem", fontWeight: 700 }}>원</span>
               </div>
             </div>
 
-            <input
-              type="range"
-              min={15000}
-              max={50000}
-              step={1000}
-              value={price}
-              onChange={(e) => setPrice(Number(e.target.value))}
-              style={{ width: "100%", accentColor: "var(--charcoal-deep)" }}
-            />
-
             <div
               style={{
                 display: "flex",
                 justifyContent: "space-between",
-                paddingTop: "8px",
-                borderTop: "1px solid rgba(18,19,22,0.06)",
-                fontSize: "0.78rem",
+                flexWrap: "wrap",
+                gap: "8px",
+                paddingTop: "10px",
+                borderTop: "1px solid var(--border-subtle)",
+                fontSize: "0.82rem",
                 color: "var(--text-muted)",
               }}
             >
               <span>학습자 수수료: 0원</span>
-              <span>교육자 정산액: {Math.round(price * 0.85).toLocaleString()}원 (15% 공제)</span>
+              <span>독립 프리랜서 튜터 정산액: {Math.round(price * 0.85).toLocaleString()}원 (플랫폼 수수료 15% 공제)</span>
             </div>
           </div>
         </div>
 
-        {/* 4. Preferred Venue */}
+        {/* 5. Preferred Venue */}
         <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
-          <label style={{ fontSize: "0.95rem", fontWeight: 800, color: "var(--charcoal-deep)" }}>
-            4. 진행 장소
+          <label htmlFor="proposal-location" style={{ fontSize: "0.95rem", fontWeight: 800, color: "var(--charcoal-deep)" }}>
+            5. 진행 장소
           </label>
-          <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
-            {[
-              { id: "hongik-studyroom", label: "홍익대 정문 인근 스터디룸 (대면)" },
-              { id: "sinchon-cafe", label: "신촌 조용한 스터디카페 (대면)" },
-              { id: "online-meet", label: "온라인 비대면 (Google Meet)" },
-            ].map((v) => {
-              const isSelected = venue === v.id;
+          <div style={{ display: "flex", gap: "8px", flexWrap: "wrap", marginBottom: "6px" }}>
+            {VENUE_PRESETS.map((preset) => {
+              const isSelected = location === preset;
               return (
                 <button
-                  key={v.id}
+                  key={preset}
                   type="button"
-                  onClick={() => setVenue(v.id)}
+                  onClick={() => setLocation(preset)}
                   style={{
-                    padding: "10px 16px",
+                    padding: "8px 14px",
                     borderRadius: "var(--radius-full)",
-                    border: "none",
+                    border: "1px solid var(--border-subtle)",
                     background: isSelected ? "var(--charcoal-deep)" : "var(--bg-ivory)",
                     color: isSelected ? "var(--bg-surface)" : "var(--charcoal-deep)",
                     fontWeight: 600,
-                    fontSize: "0.82rem",
+                    fontSize: "0.84rem",
                     cursor: "pointer",
                   }}
                 >
-                  {v.label}
+                  {preset}
                 </button>
               );
             })}
           </div>
+          <input
+            id="proposal-location"
+            type="text"
+            value={location}
+            onChange={(e) => setLocation(e.target.value)}
+            placeholder="구체적인 장소 또는 화상 회의 방식을 입력하세요"
+            required
+            style={{
+              padding: "12px 16px",
+              borderRadius: "var(--radius-md)",
+              border: "1px solid var(--border-subtle)",
+              background: "var(--bg-surface)",
+              color: "var(--charcoal-deep)",
+              fontSize: "0.94rem",
+            }}
+          />
         </div>
 
+        <FreelancerNotice variant="banner" />
+
         {/* Submit CTA */}
-        <button
-          type="submit"
-          disabled={isSubmitting}
-          style={{
-            width: "100%",
-            padding: "16px",
-            borderRadius: "var(--radius-full)",
-            background: isSubmitting ? "var(--electric-chartreuse)" : "var(--charcoal-deep)",
-            color: isSubmitting ? "var(--charcoal-deep)" : "var(--bg-surface)",
-            border: "none",
-            fontWeight: 800,
-            fontSize: "1rem",
-            cursor: "pointer",
-            marginTop: "12px",
-            boxShadow: "var(--shadow-md)",
-            transition: "all 0.2s",
-          }}
-        >
-          {isSubmitting ? "수정된 제안 전송 중..." : "수정된 제안 전송하기"}
-        </button>
+        <Button type="submit" variant="primary" size="lg" disabled={isSubmitting}>
+          {isSubmitting ? "제안서 발행 중..." : previousProposal ? "수정된 제안서 발행하기" : "공식 제안서 발행하기"}
+        </Button>
       </form>
     </div>
   );

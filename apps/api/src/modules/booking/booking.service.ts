@@ -1,31 +1,50 @@
-import { Injectable, Logger } from "@nestjs/common";
+import { Inject, Injectable, Logger } from "@nestjs/common";
 import { randomUUID } from "node:crypto";
 import { intervalsOverlap } from "@campus-major-tutoring/domain-time";
 import { BookingCreatedEvent, DomainEventBus } from "../../common/domain-events";
 import { DomainError } from "../../common/errors";
+import { IdempotencyStore } from "../../common/idempotency.store";
+import { UNIT_OF_WORK, type UnitOfWork } from "../../common/persistence/unit-of-work";
 import { BillingService } from "../billing/billing.service";
+import type { PaymentMethod } from "../billing/billing.types";
 import { NegotiationService } from "../negotiation/negotiation.service";
-import { BookingRepository } from "./booking.repository";
-import { BookingRecord, CreateBookingResponse } from "./booking.types";
+import { BOOKING_REPOSITORY, type BookingRepositoryPort } from "./booking.repository.port";
+import {
+  BookingDetailResponse,
+  BookingRecord,
+  CreateBookingResponse,
+  PayBookingInput,
+} from "./booking.types";
 
 const interval = (start: string, end: string) => ({ startAt: new Date(start), endAt: new Date(end) });
+const VALID_PAYMENT_METHODS: ReadonlySet<PaymentMethod> = new Set([
+  "card",
+  "bank_transfer",
+  "easy_pay",
+]);
 
 @Injectable()
 export class BookingService {
   private readonly logger = new Logger(BookingService.name);
 
   constructor(
-    private readonly bookings: BookingRepository,
+    @Inject(BOOKING_REPOSITORY) private readonly bookings: BookingRepositoryPort,
     private readonly negotiation: NegotiationService,
     private readonly billing: BillingService,
     private readonly events: DomainEventBus,
+    private readonly idempotency: IdempotencyStore,
+    @Inject(UNIT_OF_WORK) private readonly uow: UnitOfWork,
   ) {}
 
   /**
    * 최종 합의된 제안서로 예약과 납부 의무를 만든다.
    * created=false면 같은 협의방·제안서로 이미 만든 예약을 그대로 돌려준 것이다(IMP-02-R9).
    */
-  createBooking(conversationId: string, proposalId: string, requestedByUserId: string): { created: boolean; response: CreateBookingResponse } {
+  createBooking(
+    conversationId: string,
+    proposalId: string,
+    requestedByUserId: string,
+  ): { created: boolean; response: CreateBookingResponse } {
     const conv = this.negotiation.requireParticipant(conversationId, requestedByUserId);
 
     const existing = this.bookings.findByConversationAndProposal(conversationId, proposalId);
@@ -43,7 +62,10 @@ export class BookingService {
       throw new DomainError("STALE_PROPOSAL", "최신 버전의 제안서가 아닙니다.");
     }
     if (proposal.status !== "agreed" || !proposal.agreedByLearner || !proposal.agreedByTutor) {
-      throw new DomainError("CONDITION_NOT_MET", "양측이 모두 동의(agreed)한 최종 제안서만 예약으로 전환할 수 있습니다.");
+      throw new DomainError(
+        "CONDITION_NOT_MET",
+        "양측이 모두 동의(agreed)한 최종 제안서만 예약으로 전환할 수 있습니다.",
+      );
     }
 
     // IMP-04: 같은 튜터의 확정 점유 시간과 [start, end) 규칙으로 겹치는지 본다. 맞닿음은 허용한다.
@@ -52,7 +74,10 @@ export class BookingService {
       .listOccupationsByTutor(conv.tutorId)
       .some((occ) => intervalsOverlap(interval(occ.start, occ.end), requested));
     if (conflict) {
-      throw new DomainError("SCHEDULE_CONFLICT", "교육자의 해당 시간대에 이미 다른 예약이 확정되어 있어 시간을 점유할 수 없습니다.");
+      throw new DomainError(
+        "SCHEDULE_CONFLICT",
+        "교육자의 해당 시간대에 이미 다른 예약이 확정되어 있어 시간을 점유할 수 없습니다.",
+      );
     }
 
     const now = new Date().toISOString();
@@ -117,33 +142,183 @@ export class BookingService {
     return booking;
   }
 
+  getBookingDetail(bookingId: string, userId: string): BookingDetailResponse {
+    const booking = this.requireParticipant(bookingId, userId);
+    const obligation = this.billing.getObligationByBooking(bookingId) ?? null;
+    const latestTransaction = this.billing.getLatestTransactionByBooking(bookingId) ?? null;
+    return { booking, obligation, latestTransaction };
+  }
+
+  /**
+   * Track E(ReviewsService) 등 외부 모듈에서 후기 자격 검증을 위해 사용하는 읽기 전용 조회 메서드.
+   */
+  getBookingForReview(bookingId: string): BookingRecord | undefined {
+    return this.bookings.findById(bookingId);
+  }
+
   listBookingsByUser(userId: string): BookingRecord[] {
     return this.bookings.listByUser(userId);
   }
 
   /**
-   * 모의 결제. 실제 결제는 M3 에스크로로 대체된다.
-   * IMP-07-R3: APP_ENV=local + PAYMENT_MODE=fake에서만 동작하고, 그 밖에서는 상태를 바꾸지 않는다.
+   * 예약 결제 승인(테스트 에스크로 게이트웨이 + 멱등성 + 프리랜서 고지 동의 검증).
    */
-  confirmPayment(bookingId: string, requestedByUserId: string): BookingRecord {
+  async confirmPayment(
+    bookingId: string,
+    requestedByUserId: string,
+    input: PayBookingInput = {},
+    idempotencyKey?: string,
+  ): Promise<BookingDetailResponse> {
     const b = this.requireParticipant(bookingId, requestedByUserId);
     if (b.learnerId !== requestedByUserId) {
       throw new DomainError("FORBIDDEN", "예약한 학습자만 결제를 진행할 수 있습니다.");
     }
-    if ((process.env.APP_ENV ?? "local") !== "local" || (process.env.PAYMENT_MODE ?? "fake") !== "fake") {
-      throw new DomainError("CONDITION_NOT_MET", "모의 결제는 로컬 개발 환경(PAYMENT_MODE=fake)에서만 가능합니다.");
+
+    if (input?.freelancerNoticeAccepted !== true) {
+      throw new DomainError(
+        "VALIDATION_ERROR",
+        "튜터가 독립 프리랜서임을 확인하고 동의해야 결제를 진행할 수 있습니다.",
+      );
     }
-    if (b.status === "confirmed") return b;
-    // 방어 코드: 저장 데이터가 예상 밖 상태면 결제를 진행하지 않는다.
-    if ((b.status as string) !== "pending_payment") {
+
+    const paymentMethod = input.paymentMethod ?? "card";
+    if (!VALID_PAYMENT_METHODS.has(paymentMethod)) {
+      throw new DomainError(
+        "VALIDATION_ERROR",
+        "지원하지 않는 결제 수단입니다. (card, bank_transfer, easy_pay 중 선택)",
+      );
+    }
+
+    const trimmedKey = idempotencyKey?.trim();
+    const idempotencyBody = {
+      paymentMethod,
+      freelancerNoticeAccepted: input.freelancerNoticeAccepted,
+    };
+
+    if (trimmedKey) {
+      const cached = this.idempotency.checkExisting(
+        requestedByUserId,
+        `booking-pay:${bookingId}`,
+        trimmedKey,
+        idempotencyBody,
+      ) as BookingDetailResponse | null;
+      if (cached) {
+        return cached;
+      }
+    }
+
+    if (b.status === "confirmed") {
+      return this.getBookingDetail(bookingId, requestedByUserId);
+    }
+
+    if (b.status !== "pending_payment") {
       throw new DomainError("CONDITION_NOT_MET", "결제 대기 중인 예약만 결제할 수 있습니다.");
     }
-    if (!this.billing.getObligationByBooking(bookingId)) {
-      throw new DomainError("CONDITION_NOT_MET", "납부 정보를 확인할 수 없습니다.");
+
+    const result = await this.uow.runInTransaction(async () => {
+      const effectiveKey = trimmedKey || `auto-${bookingId}-${randomUUID().slice(0, 8)}`;
+      const { obligation, transaction } = await this.billing.authorizeEscrow({
+        bookingId,
+        learnerId: requestedByUserId,
+        paymentMethod,
+        idempotencyKey: effectiveKey,
+      });
+
+      b.status = "confirmed";
+      b.paymentMethod = paymentMethod;
+      b.receiptNo = transaction.receiptNo;
+      b.paidAt = transaction.createdAt;
+      b.freelancerNoticeAccepted = true;
+      b.updatedAt = transaction.createdAt;
+      this.bookings.save(b);
+
+      return {
+        booking: b,
+        obligation,
+        latestTransaction: transaction,
+      };
+    });
+
+    if (trimmedKey) {
+      this.idempotency.save(
+        requestedByUserId,
+        `booking-pay:${bookingId}`,
+        trimmedKey,
+        idempotencyBody,
+        result,
+      );
     }
-    b.status = "confirmed";
-    b.updatedAt = new Date().toISOString();
-    this.billing.markAuthorized(bookingId);
-    return b;
+
+    return result;
+  }
+
+  /**
+   * 확정된 수업을 완료 처리하고 에스크로 정산을 확정(captured)한다.
+   */
+  async completeBooking(
+    bookingId: string,
+    requestedByUserId: string,
+  ): Promise<BookingDetailResponse> {
+    const b = this.requireParticipant(bookingId, requestedByUserId);
+
+    if (b.status === "completed") {
+      return this.getBookingDetail(bookingId, requestedByUserId);
+    }
+    if (b.status !== "confirmed") {
+      throw new DomainError("CONDITION_NOT_MET", "결제 확정(confirmed) 상태의 수업만 완료 처리할 수 있습니다.");
+    }
+
+    return this.uow.runInTransaction(async () => {
+      const { obligation, transaction } = await this.billing.captureEscrow(bookingId);
+      const now = new Date().toISOString();
+      b.status = "completed";
+      b.completedAt = now;
+      b.updatedAt = now;
+      this.bookings.save(b);
+
+      this.logger.log(`[BookingCompleted] ${bookingId} by ${requestedByUserId}`);
+      return {
+        booking: b,
+        obligation,
+        latestTransaction: transaction ?? null,
+      };
+    });
+  }
+
+  /**
+   * 예약을 취소하고 튜터 시간 점유를 해제하며, 기결제 건은 환불 처리한다.
+   */
+  async cancelBooking(
+    bookingId: string,
+    requestedByUserId: string,
+    reason?: string,
+  ): Promise<BookingDetailResponse> {
+    const b = this.requireParticipant(bookingId, requestedByUserId);
+
+    if (b.status === "canceled") {
+      return this.getBookingDetail(bookingId, requestedByUserId);
+    }
+    if (b.status !== "pending_payment" && b.status !== "confirmed") {
+      throw new DomainError("CONDITION_NOT_MET", "완료된 수업은 취소할 수 없습니다.");
+    }
+
+    return this.uow.runInTransaction(async () => {
+      const { obligation, transaction } = await this.billing.refundEscrow(bookingId, reason);
+      this.bookings.releaseOccupationByBooking(bookingId);
+
+      const now = new Date().toISOString();
+      b.status = "canceled";
+      b.canceledAt = now;
+      b.cancelReason = reason?.trim() || undefined;
+      b.updatedAt = now;
+      this.bookings.save(b);
+
+      this.logger.log(`[BookingCanceled] ${bookingId} by ${requestedByUserId}`);
+      return {
+        booking: b,
+        obligation: obligation ?? null,
+        latestTransaction: transaction ?? null,
+      };
+    });
   }
 }

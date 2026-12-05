@@ -13,6 +13,7 @@ import {
   type ReasonCode,
 } from "../../lib/api-client";
 import { eventTracker } from "../../lib/event-tracker";
+import { FreelancerNotice } from "../../components/freelancer-notice";
 import { Button, Card, CardBody, CardFooter, FormField, StatusBadge } from "@campus-major-tutoring/ui";
 
 /**
@@ -111,10 +112,12 @@ function ImpressionCandidateCard({
               fontSize: "0.82rem",
               paddingTop: "8px",
               borderTop: "1px dashed var(--border-subtle)",
+              gap: "8px",
+              flexWrap: "wrap",
             }}
           >
             <span style={{ fontWeight: 600 }}>{anonymousTutorLabel}</span>
-            <StatusBadge label="학교·신원 확인됨" tone="positive" size="sm" />
+            <FreelancerNotice variant="badge" />
           </div>
         </CardBody>
 

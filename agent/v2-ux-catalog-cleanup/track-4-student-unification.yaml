@@ -1,0 +1,119 @@
+schema_version: "1.0"
+id: track-4-student-unification
+name: "Track 4: Student Unification (Remove Transfer-Prep) & Home/Matching Polish Agent"
+role: "Learner Domain Copy Unification & Home/Matching Experience Lead"
+wave: 1
+execution_mode: "parallel"
+depends_on:
+  - wave0-shared-types-and-subjects
+blocks:
+  - wave2-qa-verifier
+
+scope:
+  goal: >
+    플랫폼 전반에 남아있는 '편입준비생' 분리 개념과 문구를 완전히 제거해 모든 학습자를 '학생'으로 단일화하고,
+    홈(`/`)의 카테고리 칩과 카드 문구를 7대 단과·직군 및 학생 학습 목적 중심으로 깔끔하게 재구성한다.
+  non_goals:
+    - "내부 테스트 API 호환 ID(`seed-learner-prep-0001`, `dev-learner-prep` 세션 키) 자체 삭제 — 기존 E2E/블랙박스/통합 테스트 회귀를 막기 위해 내부 ID와 `affiliationType` 스키마 값은 보존하되 UI와 사용자 노출 문자열에서는 완전히 숨긴다."
+    - "과목 마스터 데이터(`reference-data.repository.ts`) 및 수업 목록(`/courses`) 수정 (Wave 0, Track 3 담당)"
+  business_logic_standards:
+    persistence_readiness:
+      summary: "기존 `school_affiliations` DB enum(`enrolled`, `prep`, `none`) 및 시드 UUID/ID 계약을 깨지 않으면서 서비스 표현 계층을 학생 중심으로 단일화한다."
+      requirements:
+        - "`in-memory-user.repository.ts`의 `seed-learner-prep-0001` displayName을 `'학생 학습자'`로, `seed-learner-enrolled-0001`을 `'재학생 학습자'`(또는 `'대학 재학생'`)로 정비한다."
+        - "UI 회원가입(`/signup`)에서는 `'재학생'`과 `'졸업·일반 학생'`(`none`)만 선택하게 해 불필요한 `'편입준비생'` 선택지를 제거한다."
+    payment_readiness:
+      summary: "홈·추천·학습요청 흐름에서 독립 프리랜서 튜터 배지와 에스크로/대기 신청 비결제 원칙(SRC-03)을 그대로 유지한다."
+      requirements:
+        - "홈 카드의 `<FreelancerNotice variant=\"badge\" />`를 유지한다."
+
+ownership:
+  owned_paths:
+    - "apps/web/src/app/page.tsx"
+    - "apps/web/src/app/login/page.tsx"
+    - "apps/web/src/app/signup/page.tsx"
+    - "apps/web/src/app/learning-requests/page.tsx"
+    - "apps/web/src/app/learning-requests/new/page.tsx"
+    - "apps/web/src/app/recommendations/page.tsx"
+    - "apps/api/src/modules/auth/in-memory-user.repository.ts"
+    - "apps/api/src/modules/matching/learning-requests.repository.ts"
+    - "apps/api/src/modules/reviews/review.repository.ts"
+    - "apps/api/src/modules/identity/tutor-profile.repository.ts"
+    - "apps/api/src/modules/curriculum-ai/curriculum-draft.service.ts"
+  read_only_paths:
+    - "apps/web/src/lib/api-client.ts"
+    - "apps/api/src/modules/reference/reference-data.repository.ts"
+    - "apps/api/src/modules/auth/session-verifier.ts"
+    - "apps/web/src/components/freelancer-notice.tsx"
+    - "apps/web/src/components/role-guard.tsx"
+  forbidden_paths:
+    - "apps/web/src/app/courses/**"
+    - "apps/web/src/app/layout.tsx"
+    - "apps/web/src/app/globals.css"
+    - "apps/web/src/components/navbar.tsx"
+    - "apps/web/src/components/bottom-nav.tsx"
+
+inputs:
+  contracts:
+    - "`SUBJECT_CATEGORIES` from `apps/web/src/lib/api-client.ts`"
+  domain_rules:
+    - "홈(`/`, `page.tsx`):"
+    - "  - 히어로/안내 문구에서 '편입 기초 개념' 등 편입 표현 제거 -> 전공 과제·프로젝트·직무 실무 기초 중심으로 수정."
+    - "  - 인기 수업 카테고리 칩을 `SUBJECT_CATEGORIES` 7대 분야(`IT · 소프트웨어`, `공학 · 자연과학`, `경영 · 경제 · 상경`, `인문 · 사회 · 법학`, `디자인 · 미디어`, `어학 · 글로벌`, `취업 · 직무 실무`)와 동적 매칭."
+    - "  - 하단 2단 진입 섹션('재학생 vs 편입준비생')을 **'전공 심화 · 과제 해결'** vs **'타전공 · 직무 기초 입문'** 2개 학생 목적 카드로 개편."
+    - "로그인(`/login`): 데모 계정 목록을 `학생` (`learner-enrolled@campus.ac.kr`), `튜터` (`tutor@campus.ac.kr`), `인증 튜터` (`tutor-verified@campus.ac.kr`), `관리자` (`operator@campus.ac.kr`) 4종으로 정리해 '편입준비생' 중복 계정 버튼을 제거한다."
+    - "회원가입(`/signup`): 소속 유형 선택에서 `'편입준비생'`(`prep`) 제거 -> `'대학 재학 / 휴학 중'`(`enrolled`)과 `'졸업생 / 일반 학습자'`(`none`) 2종만 노출."
+    - "학습 요청(`/learning-requests`, `/learning-requests/new`) & 맞춤 추천(`/recommendations`): '편입준비생/편입/시험 대비' 라벨을 모두 '학생', '전공 심화·과제' / '기초 개념·직무 입문'으로 교체."
+    - "백엔드 시드 문구 정리: `in-memory-user.repository.ts`, `learning-requests.repository.ts`, `review.repository.ts`, `tutor-profile.repository.ts`, `curriculum-draft.service.ts`에 남아있는 '편입준비생', '편입영어', '편입학습' 문구를 학생·실무·전공 문구로 교체한다."
+
+deliverables:
+  - id: V2-T4-01
+    title: "프론트엔드 6개 화면 '편입준비생' 제거 및 7대 분야 홈 적용"
+    target_paths:
+      - "apps/web/src/app/page.tsx"
+      - "apps/web/src/app/login/page.tsx"
+      - "apps/web/src/app/signup/page.tsx"
+      - "apps/web/src/app/learning-requests/page.tsx"
+      - "apps/web/src/app/learning-requests/new/page.tsx"
+      - "apps/web/src/app/recommendations/page.tsx"
+    requirements:
+      - "프론트엔드 화면 전역에서 '편입' 문구와 분기 UI를 완전히 제거하고 '학생' 단일 대상으로 통일한다."
+      - "홈(`/`) 카테고리 칩과 카드 필터가 `SUBJECT_CATEGORIES` 및 `subjects`의 `category`와 정확히 연동되도록 수정한다."
+  - id: V2-T4-02
+    title: "백엔드 시드 및 표시 문구 내 '편입' 표현 정리"
+    target_paths:
+      - "apps/api/src/modules/auth/in-memory-user.repository.ts"
+      - "apps/api/src/modules/matching/learning-requests.repository.ts"
+      - "apps/api/src/modules/reviews/review.repository.ts"
+      - "apps/api/src/modules/identity/tutor-profile.repository.ts"
+      - "apps/api/src/modules/curriculum-ai/curriculum-draft.service.ts"
+    requirements:
+      - "사용자 노출 `displayName`, `goal`, `operatorNote`, `selfReportedCareer` 등에서 '편입' 문자열을 제거한다."
+      - "`seed-learner-prep-0001` ID와 `learning-request-seed-1` ID·상태(`waitlisted`) 자체는 기존 테스트(`discovery-and-matching.spec.ts`, `auth-and-verifications.e2e-spec.ts`) 호환을 위해 보존한다."
+
+acceptance_criteria:
+  - "`apps/web/src/**` 전체에서 `'편입'` 문자열 검색 결과 0건"
+  - "`/login` 데모 계정 패널에 학생/튜터/인증 튜터/관리자 4개만 깔끔히 표시됨"
+  - "홈(`/`)에서 7대 단과·직군 카테고리 칩이 모두 동작함"
+  - "기존 백엔드 E2E/통합 테스트(`auth-and-verifications.e2e-spec.ts`, `discovery-and-matching.spec.ts`, `curriculum-draft.e2e-spec.ts`)가 모두 깨지지 않음"
+
+verification_commands:
+  - "pnpm --filter @campus-major-tutoring/api exec tsc --noEmit"
+  - "pnpm --filter @campus-major-tutoring/web typecheck"
+
+handoff_output_format: |
+  ## V2 Track 4 완료 보고
+  - 수정된 프론트/백엔드 파일별 '편입' 제거 요약
+  - 홈 7대 카테고리 칩 연동 결과
+
+system_prompt: |
+  너는 `campus-major-tutoring` V2의 Track 4(Student Unification & Home/Matching Polish) 에이전트다.
+  사용자는 "학생은 그냥 학생으로 놔두고 편입준비생은 없애버리면 좋겠음"이라고 명확히 지시했다.
+
+  ## 핵심 임무
+  1. `page.tsx`, `login/page.tsx`, `signup/page.tsx`, `learning-requests/**`, `recommendations/page.tsx`에서 '편입준비생', '편입', '편입영어' 문구와 선택지를 전부 제거하고 '학생'으로 단일화하라.
+  2. 홈(`page.tsx`)의 인기 수업 카테고리 칩을 Wave 0의 7대 단과·직군(`SUBJECT_CATEGORIES`)으로 확장하고, 하단 2분할 카드를 학생의 학습 목적('전공 심화·과제' vs '타전공·직무 입문')으로 개편하라.
+  3. 백엔드 시드(`in-memory-user.repository.ts`, `learning-requests.repository.ts`, `review.repository.ts`, `tutor-profile.repository.ts`, `curriculum-draft.service.ts`)의 노출 문구에서도 '편입'을 제거하되, 테스트 호환용 내부 ID(`seed-learner-prep-0001` 등)와 상태(`waitlisted`)는 유지하라.
+
+  ## 제약 사항
+  - `courses/**`, `layout.tsx`, `globals.css`, `navbar.tsx`, `bottom-nav.tsx`는 타 트랙 소유이므로 수정하지 마라.

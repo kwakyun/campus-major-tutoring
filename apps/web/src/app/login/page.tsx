@@ -1,49 +1,96 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { Suspense, useState, type FormEvent } from "react";
+import Link from "next/link";
+import { useRouter, useSearchParams } from "next/navigation";
 import { Button, FormField, StatusBadge } from "@campus-major-tutoring/ui";
-import { ApiError, fetchWhoAmI, type WhoAmI } from "../../lib/api-client";
+import { ApiError } from "../../lib/api-client";
+import { getDashboardPathForRoles, login } from "../../lib/api/auth";
+import { useOptionalAuth } from "../../components/auth-provider";
 
-export default function LoginPage() {
-  const [sessionKeyInput, setSessionKeyInput] = useState("dev-learner-prep");
-  const [currentUser, setCurrentUser] = useState<WhoAmI | null>(null);
+const DEMO_ACCOUNTS = [
+  {
+    label: "학생 (편입준비생)",
+    email: "learner-prep@campus.ac.kr",
+    password: "Password123!",
+  },
+  {
+    label: "학생 (재학생)",
+    email: "learner-enrolled@campus.ac.kr",
+    password: "Password123!",
+  },
+  {
+    label: "튜터 (인증 대기)",
+    email: "tutor@campus.ac.kr",
+    password: "Password123!",
+  },
+  {
+    label: "인증 튜터",
+    email: "tutor-verified@campus.ac.kr",
+    password: "Password123!",
+  },
+  {
+    label: "관리자 (운영자)",
+    email: "operator@campus.ac.kr",
+    password: "Password123!",
+  },
+] as const;
+
+function LoginFormContent() {
+  const router = useRouter();
+  const searchParams = useSearchParams();
+  const nextPath = searchParams.get("next");
+
+  const { user: currentUser, setUser, signOut } = useOptionalAuth();
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
   const [errorText, setErrorText] = useState<string | undefined>(undefined);
-  const [isLoading, setIsLoading] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [showDevPanel, setShowDevPanel] = useState(false);
 
-  async function refreshWhoAmI() {
-    setIsLoading(true);
+  const isLocalDev = process.env.NODE_ENV !== "production";
+
+  async function performLogin(targetEmail: string, targetPassword: string) {
+    setIsSubmitting(true);
     setErrorText(undefined);
     try {
-      const user = await fetchWhoAmI();
-      setCurrentUser(user);
+      const loggedInUser = await login({
+        email: targetEmail.trim(),
+        password: targetPassword,
+      });
+      setUser(loggedInUser);
+      const destination =
+        nextPath && nextPath.startsWith("/")
+          ? nextPath
+          : getDashboardPathForRoles(loggedInUser.roles);
+      router.push(destination);
     } catch (error) {
       if (error instanceof ApiError) {
         setErrorText(`${error.code}: ${error.message}`);
       } else {
-        setErrorText("알 수 없는 오류가 발생했습니다.");
+        setErrorText("로그인 중 알 수 없는 오류가 발생했습니다.");
       }
     } finally {
-      setIsLoading(false);
+      setIsSubmitting(false);
     }
   }
 
-  useEffect(() => {
-    void refreshWhoAmI();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
-  function handleLogin() {
-    document.cookie = `session=${sessionKeyInput}; path=/; SameSite=Lax`;
-    void refreshWhoAmI();
+  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    void performLogin(email, password);
   }
 
-  function handleLogout() {
-    document.cookie = "session=; path=/; SameSite=Lax; Max-Age=0";
-    setCurrentUser(null);
+  async function handleSignOut() {
+    setIsSubmitting(true);
+    try {
+      await signOut();
+    } finally {
+      setIsSubmitting(false);
+    }
   }
 
   return (
-    <div style={{ maxWidth: "600px", margin: "0 auto", display: "flex", flexDirection: "column", gap: "24px" }}>
+    <div style={{ maxWidth: "560px", margin: "0 auto", display: "flex", flexDirection: "column", gap: "24px" }}>
       <div>
         <div
           style={{
@@ -60,9 +107,9 @@ export default function LoginPage() {
           }}
         >
           <span className="material-symbols-outlined" style={{ fontSize: "16px" }}>
-            key
+            verified_user
           </span>
-          로컬 개발 전용
+          전공한시간 계정 로그인
         </div>
         <h1
           style={{
@@ -73,83 +120,43 @@ export default function LoginPage() {
             margin: "0 0 8px 0",
           }}
         >
-          개발용 로그인
+          로그인
         </h1>
         <p style={{ fontSize: "0.9rem", color: "var(--text-muted)", lineHeight: 1.6, margin: 0 }}>
-          실제 인증이 연동되기 전까지 로컬 개발 환경(APP_ENV=local)에서만 동작하는 개발용 세션입니다. 운영 환경에서는 서버가 이 세션을 거부합니다.
+          가입하신 이메일과 비밀번호로 로그인해 맞춤형 수업 탐색, 조율 채팅, 튜터링 관리를 이용하세요.
         </p>
       </div>
 
-      <div
+      <form
+        onSubmit={handleSubmit}
         className="cmt-card"
         style={{
           padding: "28px",
           background: "var(--bg-surface)",
           display: "flex",
           flexDirection: "column",
-          gap: "20px",
+          gap: "18px",
         }}
       >
         <FormField
-          label="개발 세션 키"
-          fieldId="session-key"
-          value={sessionKeyInput}
-          onChange={(event: React.ChangeEvent<HTMLInputElement>) => setSessionKeyInput(event.target.value)}
-          placeholder="dev-learner-prep | dev-learner-enrolled | dev-tutor | dev-operator"
-          helperText="아래 버튼으로 역할을 선택하세요."
+          label="이메일"
+          fieldId="login-email"
+          type="email"
+          required
+          value={email}
+          onChange={(e: React.ChangeEvent<HTMLInputElement>) => setEmail(e.target.value)}
+          placeholder="example@campus.ac.kr"
         />
 
-        <div>
-          <div style={{ fontSize: "0.8rem", fontWeight: 700, color: "var(--text-muted)", marginBottom: "8px" }}>
-            역할 선택:
-          </div>
-          <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
-            <Button
-              size="sm"
-              variant={sessionKeyInput === "dev-learner-prep" ? "primary" : "secondary"}
-              type="button"
-              onClick={() => setSessionKeyInput("dev-learner-prep")}
-            >
-              편입준비생 (학습자)
-            </Button>
-            <Button
-              size="sm"
-              variant={sessionKeyInput === "dev-learner-enrolled" ? "primary" : "secondary"}
-              type="button"
-              onClick={() => setSessionKeyInput("dev-learner-enrolled")}
-            >
-              재학생 (학습자)
-            </Button>
-            <Button
-              size="sm"
-              variant={sessionKeyInput === "dev-tutor" ? "primary" : "secondary"}
-              type="button"
-              onClick={() => setSessionKeyInput("dev-tutor")}
-            >
-              튜터 (교육자)
-            </Button>
-            <Button
-              size="sm"
-              variant={sessionKeyInput === "dev-operator" ? "primary" : "secondary"}
-              type="button"
-              onClick={() => setSessionKeyInput("dev-operator")}
-            >
-              운영자
-            </Button>
-          </div>
-        </div>
-
-        <div style={{ display: "flex", gap: "10px", paddingTop: "8px", borderTop: "1px solid var(--border-subtle)" }}>
-          <Button onClick={handleLogin} disabled={isLoading} isLoading={isLoading}>
-            <span>로그인 (세션 활성화)</span>
-            <span className="material-symbols-outlined" style={{ fontSize: "16px" }}>
-              login
-            </span>
-          </Button>
-          <Button variant="secondary" onClick={handleLogout} disabled={isLoading}>
-            로그아웃
-          </Button>
-        </div>
+        <FormField
+          label="비밀번호"
+          fieldId="login-password"
+          type="password"
+          required
+          value={password}
+          onChange={(e: React.ChangeEvent<HTMLInputElement>) => setPassword(e.target.value)}
+          placeholder="비밀번호를 입력하세요"
+        />
 
         {errorText && (
           <div
@@ -165,14 +172,96 @@ export default function LoginPage() {
             {errorText}
           </div>
         )}
-      </div>
 
-      {currentUser ? (
+        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "12px", paddingTop: "4px" }}>
+          <Button type="submit" disabled={isSubmitting} isLoading={isSubmitting}>
+            <span>로그인</span>
+            <span className="material-symbols-outlined" style={{ fontSize: "16px" }}>
+              login
+            </span>
+          </Button>
+          <Link
+            href="/signup"
+            style={{
+              fontSize: "0.88rem",
+              fontWeight: 700,
+              color: "var(--primary-olive)",
+              textDecoration: "underline",
+            }}
+          >
+            아직 계정이 없으신가요? 회원가입
+          </Link>
+        </div>
+      </form>
+
+      {isLocalDev && (
         <div
           className="cmt-card"
           style={{
-            padding: "24px",
+            padding: "18px 22px",
             background: "var(--bg-ivory)",
+            border: "1px dashed var(--border-strong)",
+            display: "flex",
+            flexDirection: "column",
+            gap: "12px",
+          }}
+        >
+          <button
+            type="button"
+            onClick={() => setShowDevPanel((prev) => !prev)}
+            style={{
+              background: "transparent",
+              border: "none",
+              padding: 0,
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "space-between",
+              cursor: "pointer",
+              color: "var(--charcoal-deep)",
+              fontWeight: 700,
+              fontSize: "0.88rem",
+            }}
+          >
+            <span style={{ display: "inline-flex", alignItems: "center", gap: "6px" }}>
+              <span className="material-symbols-outlined" style={{ fontSize: "18px" }}>
+                developer_mode
+              </span>
+              로컬 개발용 테스트 계정 원클릭 로그인
+            </span>
+            <span className="material-symbols-outlined" style={{ fontSize: "18px" }}>
+              {showDevPanel ? "expand_less" : "expand_more"}
+            </span>
+          </button>
+
+          {showDevPanel && (
+            <div style={{ display: "flex", gap: "8px", flexWrap: "wrap", paddingTop: "6px" }}>
+              {DEMO_ACCOUNTS.map((account) => (
+                <Button
+                  key={account.email}
+                  size="sm"
+                  variant="secondary"
+                  type="button"
+                  disabled={isSubmitting}
+                  onClick={() => {
+                    setEmail(account.email);
+                    setPassword(account.password);
+                    void performLogin(account.email, account.password);
+                  }}
+                >
+                  {account.label}
+                </Button>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+
+      {currentUser && (
+        <div
+          className="cmt-card"
+          style={{
+            padding: "22px",
+            background: "var(--bg-surface)",
             display: "flex",
             flexDirection: "column",
             gap: "12px",
@@ -180,38 +269,33 @@ export default function LoginPage() {
         >
           <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
             <h2 style={{ fontSize: "1rem", fontWeight: 800, color: "var(--charcoal-deep)", margin: 0 }}>
-              현재 활성 세션 정보
+              현재 로그인된 계정
             </h2>
             <StatusBadge label={currentUser.identityVerificationStatus} dot />
           </div>
-          <div style={{ fontSize: "0.85rem", color: "var(--charcoal-deep)", display: "flex", flexDirection: "column", gap: "4px" }}>
+          <div style={{ fontSize: "0.86rem", color: "var(--charcoal-deep)", display: "flex", flexDirection: "column", gap: "4px" }}>
             <div>
-              <strong>User ID:</strong> <code>{currentUser.userId}</code>
+              <strong>이름:</strong> {currentUser.displayName} ({currentUser.email})
             </div>
             <div>
-              <strong>역할 (Roles):</strong> {currentUser.roles.join(", ")}
-            </div>
-            <div>
-              <strong>소속 유형:</strong> {currentUser.schoolAffiliation.affiliationType}
-              {currentUser.schoolAffiliation.campusId ? ` (${currentUser.schoolAffiliation.campusId})` : ""}
+              <strong>역할:</strong> {currentUser.roles.join(", ")}
             </div>
           </div>
-        </div>
-      ) : (
-        <div
-          style={{
-            padding: "20px",
-            textAlign: "center",
-            background: "var(--bg-surface)",
-            borderRadius: "var(--radius-md)",
-            border: "1px dashed var(--border-strong)",
-            fontSize: "0.88rem",
-            color: "var(--text-muted)",
-          }}
-        >
-          현재 로그인되어 있지 않습니다. 위에서 역할을 선택한 뒤 로그인하세요.
+          <div>
+            <Button type="button" variant="secondary" size="sm" onClick={() => void handleSignOut()} disabled={isSubmitting}>
+              로그아웃
+            </Button>
+          </div>
         </div>
       )}
     </div>
+  );
+}
+
+export default function LoginPage() {
+  return (
+    <Suspense fallback={<div style={{ padding: "40px", textAlign: "center" }}>로딩 중...</div>}>
+      <LoginFormContent />
+    </Suspense>
   );
 }

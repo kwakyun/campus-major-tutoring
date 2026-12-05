@@ -12,6 +12,7 @@ import {
   type TutorBadgeSummary,
 } from "../lib/api-client";
 import { VerificationBadges } from "../components/verification-badges";
+import { FreelancerNotice } from "../components/freelancer-notice";
 
 const CATEGORIES = [
   { id: "all", label: "전체" },
@@ -337,6 +338,7 @@ export default function HomePage() {
                     <span style={{ fontSize: "0.82rem", color: "var(--text-muted)" }}>
                       {tutorSummaries[item.tutorId]?.displayName ?? `교육자-${item.tutorId.slice(-4)}`}
                     </span>
+                    <FreelancerNotice variant="badge" />
                     <VerificationBadges badges={tutorSummaries[item.tutorId]?.verificationBadges} />
                   </div>
                 </div>

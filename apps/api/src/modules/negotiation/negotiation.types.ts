@@ -36,14 +36,44 @@ export interface ChatMessageRecord {
 export interface ConversationRecord {
   id: string;
   courseId: string;
+  courseTitle?: string;
   learningRequestId?: string;
   tutorId: string;
   learnerId: string;
   currentProposalId?: string;
   currentVersion: number;
+  bookingId?: string;
   status: "active" | "agreed" | "closed";
   createdAt: string;
   updatedAt: string;
+}
+
+export interface ChatReadStateRecord {
+  conversationId: string;
+  userId: string;
+  lastReadAt: string;
+}
+
+export interface ConversationProposalSummary {
+  id: string;
+  version: number;
+  agreedPriceAmount: number;
+  totalMinutes: number;
+  scheduledStart: string;
+  status: ProposalStatus;
+  agreedByLearner: boolean;
+  agreedByTutor: boolean;
+}
+
+export interface ConversationSummary extends ConversationRecord {
+  courseTitle: string;
+  counterpartId: string;
+  counterpartName: string;
+  counterpartRole: "learner" | "tutor";
+  lastMessageText: string | null;
+  lastMessageAt: string | null;
+  unreadCount: number;
+  currentProposalSummary: ConversationProposalSummary | null;
 }
 
 export interface CreateConversationInput {

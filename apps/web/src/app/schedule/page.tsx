@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { listMyBookings, type BookingRecord } from "../../lib/api-client";
 import { Button, StatusBadge } from "@campus-major-tutoring/ui";
+import { useOptionalAuth } from "../../components/auth-provider";
 
 interface ScheduleSlot {
   id: string;
@@ -31,6 +32,8 @@ const DAY_MAP: Record<number, string> = {
 
 export default function ScheduleDashboardPage() {
   const router = useRouter();
+  const { user } = useOptionalAuth();
+  const isTutor = Boolean(user?.roles.includes("tutor"));
   const [selectedDay, setSelectedDay] = useState<string>("목");
   const [slots, setSlots] = useState<ScheduleSlot[]>([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -232,24 +235,105 @@ export default function ScheduleDashboardPage() {
                   </div>
 
                   <div style={{ display: "flex", gap: "8px", paddingTop: "8px", borderTop: "1px solid rgba(255,255,255,0.1)" }}>
-                    <Link href={`/reviews/new?classId=${slot.bookingId || slot.id}`} style={{ flex: 1 }}>
-                      <button
-                        type="button"
-                        style={{
-                          width: "100%",
-                          padding: "8px",
-                          borderRadius: "var(--radius-full)",
-                          background: "rgba(255, 255, 255, 0.15)",
-                          color: "var(--bg-surface)",
-                          border: "none",
-                          fontSize: "0.8rem",
-                          fontWeight: 700,
-                          cursor: "pointer",
-                        }}
-                      >
-                        수업 완료 및 리뷰 작성
-                      </button>
-                    </Link>
+                    {isTutor ? (
+                      <>
+                        <Link href="/chat" style={{ flex: 1 }}>
+                          <button
+                            type="button"
+                            style={{
+                              width: "100%",
+                              padding: "8px",
+                              borderRadius: "var(--radius-full)",
+                              background: "rgba(255, 255, 255, 0.15)",
+                              color: "var(--bg-surface)",
+                              border: "none",
+                              fontSize: "0.8rem",
+                              fontWeight: 700,
+                              cursor: "pointer",
+                            }}
+                          >
+                            조율 채팅 이동
+                          </button>
+                        </Link>
+                        {slot.status === "confirmed" && (
+                          <Link href="/tutor/dashboard" style={{ flex: 1 }}>
+                            <button
+                              type="button"
+                              style={{
+                                width: "100%",
+                                padding: "8px",
+                                borderRadius: "var(--radius-full)",
+                                background: "var(--electric-chartreuse)",
+                                color: "var(--charcoal-deep)",
+                                border: "none",
+                                fontSize: "0.8rem",
+                                fontWeight: 800,
+                                cursor: "pointer",
+                              }}
+                            >
+                              수업 완료 처리
+                            </button>
+                          </Link>
+                        )}
+                      </>
+                    ) : slot.status === "completed" ? (
+                      <Link href={`/student/reviews/new?bookingId=${encodeURIComponent(slot.bookingId || slot.id)}`} style={{ flex: 1 }}>
+                        <button
+                          type="button"
+                          style={{
+                            width: "100%",
+                            padding: "8px",
+                            borderRadius: "var(--radius-full)",
+                            background: "var(--electric-chartreuse)",
+                            color: "var(--charcoal-deep)",
+                            border: "none",
+                            fontSize: "0.8rem",
+                            fontWeight: 800,
+                            cursor: "pointer",
+                          }}
+                        >
+                          수강 후기 작성하기
+                        </button>
+                      </Link>
+                    ) : slot.status === "pending_payment" ? (
+                      <Link href={`/bookings/${encodeURIComponent(slot.bookingId || slot.id)}/checkout`} style={{ flex: 1 }}>
+                        <button
+                          type="button"
+                          style={{
+                            width: "100%",
+                            padding: "8px",
+                            borderRadius: "var(--radius-full)",
+                            background: "var(--electric-chartreuse)",
+                            color: "var(--charcoal-deep)",
+                            border: "none",
+                            fontSize: "0.8rem",
+                            fontWeight: 800,
+                            cursor: "pointer",
+                          }}
+                        >
+                          수업료 결제하기
+                        </button>
+                      </Link>
+                    ) : (
+                      <Link href="/student/my-classes" style={{ flex: 1 }}>
+                        <button
+                          type="button"
+                          style={{
+                            width: "100%",
+                            padding: "8px",
+                            borderRadius: "var(--radius-full)",
+                            background: "rgba(255, 255, 255, 0.15)",
+                            color: "var(--bg-surface)",
+                            border: "none",
+                            fontSize: "0.8rem",
+                            fontWeight: 700,
+                            cursor: "pointer",
+                          }}
+                        >
+                          내 수업에서 완료/관리
+                        </button>
+                      </Link>
+                    )}
                   </div>
                 </div>
               );

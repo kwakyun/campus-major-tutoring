@@ -28,6 +28,17 @@ const STATUS_TONE_MAP: Record<string, { label: string; tone: BadgeTone }> = {
   expired: { label: "만료됨", tone: "neutral" },
   withdrawn: { label: "철회됨", tone: "neutral" },
   notified: { label: "후보 알림발송", tone: "warning" },
+
+  // Booking, Payment & Escrow statuses
+  pending_payment: { label: "결제 대기중", tone: "warning" },
+  confirmed: { label: "수업 확정", tone: "positive" },
+  completed: { label: "수업 완료", tone: "info" },
+  canceled: { label: "취소됨", tone: "critical" },
+
+  // Role & Moderation statuses
+  freelancer: { label: "독립 프리랜서", tone: "chartreuse" },
+  hidden: { label: "숨김 처리", tone: "neutral" },
+  visible: { label: "노출중", tone: "positive" },
 };
 
 export function StatusBadge({ label, tone, size = "md", dot = false, className = "" }: StatusBadgeProps) {
@@ -39,7 +50,7 @@ export function StatusBadge({ label, tone, size = "md", dot = false, className =
     <span
       className={`cmt-status-badge cmt-status-badge--${displayTone} cmt-status-badge--${size} ${className}`.trim()}
     >
-      {dot && <span className="cmt-status-badge__dot" />}
+      {dot && <span className="cmt-status-badge__dot" aria-hidden="true" />}
       {displayLabel}
     </span>
   );

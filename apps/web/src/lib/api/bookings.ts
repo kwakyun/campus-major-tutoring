@@ -1,0 +1,160 @@
+import { API_OPERATIONS } from "../generated/api-operations";
+import { request } from "./http";
+
+export type BookingStatus = "pending_payment" | "confirmed" | "completed" | "canceled";
+export type PaymentMethod = "card" | "bank_transfer" | "easy_pay";
+export type ObligationStatus = "pending" | "authorized" | "captured" | "refunded" | "cancelled";
+
+export interface BookingRecord {
+  id: string;
+  conversationId: string;
+  proposalId: string;
+  courseId: string;
+  tutorId: string;
+  learnerId: string;
+  scheduledStart: string;
+  scheduledEnd: string;
+  totalMinutes: number;
+  location: string;
+  agreedPriceAmount: number;
+  learningGoal: string;
+  status: BookingStatus;
+  paymentMethod?: PaymentMethod;
+  receiptNo?: string;
+  paidAt?: string;
+  completedAt?: string;
+  canceledAt?: string;
+  cancelReason?: string;
+  freelancerNoticeAccepted?: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface PaymentObligationRecord {
+  id: string;
+  bookingId: string;
+  learnerId: string;
+  tutorId: string;
+  totalAmount: number;
+  learnerFeeAmount: number;
+  educatorFeeBps: number;
+  educatorFeeAmount: number;
+  tutorPayoutAmount: number;
+  depositAmount: number;
+  status: ObligationStatus;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface PaymentTransactionRecord {
+  id: string;
+  bookingId: string;
+  idempotencyKey: string;
+  gatewayMode: string;
+  paymentMethod: PaymentMethod;
+  amount: number;
+  receiptNo: string;
+  status: "authorized" | "captured" | "refunded" | "failed";
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface BookingDetailResponse {
+  booking: BookingRecord;
+  obligation: PaymentObligationRecord | null;
+  latestTransaction: PaymentTransactionRecord | null;
+}
+
+export interface TutorSettlementItem {
+  obligationId: string;
+  bookingId: string;
+  learnerId: string;
+  totalAmount: number;
+  educatorFeeBps: number;
+  educatorFeeAmount: number;
+  tutorPayoutAmount: number;
+  status: ObligationStatus;
+  receiptNo?: string;
+  paymentMethod?: PaymentMethod;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface TutorSettlementSummary {
+  tutorId: string;
+  feeRateBps: number;
+  pendingAmount: number;
+  authorizedEscrowAmount: number;
+  capturedPayoutAmount: number;
+  totalPlatformFeeAmount: number;
+  totalCount: number;
+  items: TutorSettlementItem[];
+}
+
+export async function listMyBookings(): Promise<BookingRecord[]> {
+  return request<BookingRecord[]>(API_OPERATIONS["GET /bookings"]);
+}
+
+export async function getBookingDetail(bookingId: string): Promise<BookingDetailResponse> {
+  return request<BookingDetailResponse>({
+    method: "GET",
+    path: `/bookings/${encodeURIComponent(bookingId)}`,
+  });
+}
+
+export async function createBooking(input: {
+  conversationId: string;
+  proposalId: string;
+}): Promise<{ booking: BookingRecord; obligation: PaymentObligationRecord }> {
+  return request<{ booking: BookingRecord; obligation: PaymentObligationRecord }>(
+    API_OPERATIONS["POST /bookings"],
+    {
+      body: JSON.stringify(input),
+    },
+  );
+}
+
+export async function payBooking(
+  bookingId: string,
+  input: { paymentMethod: PaymentMethod; freelancerNoticeAccepted: boolean },
+  idempotencyKey: string,
+): Promise<BookingDetailResponse> {
+  return request<BookingDetailResponse>(
+    {
+      method: "POST",
+      path: `/bookings/${encodeURIComponent(bookingId)}/pay`,
+    },
+    {
+      headers: {
+        "Idempotency-Key": idempotencyKey,
+      },
+      body: JSON.stringify(input),
+    },
+  );
+}
+
+export async function completeBooking(bookingId: string): Promise<BookingDetailResponse> {
+  return request<BookingDetailResponse>({
+    method: "POST",
+    path: `/bookings/${encodeURIComponent(bookingId)}/complete`,
+  });
+}
+
+export async function cancelBooking(
+  bookingId: string,
+  reason?: string,
+): Promise<BookingDetailResponse> {
+  return request<BookingDetailResponse>(
+    {
+      method: "POST",
+      path: `/bookings/${encodeURIComponent(bookingId)}/cancel`,
+    },
+    {
+      body: JSON.stringify({ reason }),
+    },
+  );
+}
+
+export async function getTutorSettlements(): Promise<TutorSettlementSummary> {
+  return request<TutorSettlementSummary>(API_OPERATIONS["GET /tutor/settlements"]);
+}

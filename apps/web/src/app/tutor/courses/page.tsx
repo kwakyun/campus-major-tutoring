@@ -17,8 +17,10 @@ import {
   ApiError,
 } from "../../../lib/api-client";
 import { Button, Card, CardBody, CardFooter, CardHeader, StatusBadge } from "@campus-major-tutoring/ui";
+import { RoleGuard } from "../../../components/role-guard";
+import { TutorSubnav } from "../_components/tutor-subnav";
 
-export default function TutorCoursesPage() {
+function TutorCoursesContent() {
   const [courses, setCourses] = useState<CourseRecord[]>([]);
   const [subjects, setSubjects] = useState<SubjectRecord[]>([]);
   const [lifeZones, setLifeZones] = useState<LifeZoneRecord[]>([]);
@@ -109,50 +111,11 @@ export default function TutorCoursesPage() {
 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: "28px" }}>
-      {/* Top Subnav & Header */}
+      <TutorSubnav />
+
+      {/* Header */}
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-end", flexWrap: "wrap", gap: "16px" }}>
         <div>
-          {/* Subnav Pills */}
-          <div style={{ display: "flex", gap: "6px", marginBottom: "12px", flexWrap: "wrap" }}>
-            <span
-              style={{
-                padding: "4px 14px",
-                borderRadius: "var(--radius-full)",
-                background: "var(--charcoal-deep)",
-                color: "var(--bg-cream)",
-                fontSize: "0.78rem",
-                fontWeight: 700,
-              }}
-            >
-              내 수업 관리
-            </span>
-            <Link
-              href="/tutor/profile"
-              style={{
-                padding: "4px 14px",
-                borderRadius: "var(--radius-full)",
-                background: "var(--bg-ivory)",
-                color: "var(--charcoal-deep)",
-                fontSize: "0.78rem",
-                fontWeight: 600,
-              }}
-            >
-              프로필 및 공식 검증
-            </Link>
-            <Link
-              href="/tutor/availability"
-              style={{
-                padding: "4px 14px",
-                borderRadius: "var(--radius-full)",
-                background: "var(--bg-ivory)",
-                color: "var(--charcoal-deep)",
-                fontSize: "0.78rem",
-                fontWeight: 600,
-              }}
-            >
-              가능 시간대 설정
-            </Link>
-          </div>
 
           <h1
             style={{
@@ -256,21 +219,27 @@ export default function TutorCoursesPage() {
                 {/* Status Transitions & Curriculum Cloning */}
                 <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
                   {course.status === "draft" && (
-                    <>
-                      <Button size="sm" variant="primary" onClick={() => handleStatusChange(course.id, "pending_review")}>
-                        심사 대기 요청 (pending_review)
-                      </Button>
-                      <Button size="sm" variant="outline" onClick={() => handleStatusChange(course.id, "published")}>
-                        즉시 공개 (published)
-                      </Button>
-                    </>
+                    <Button size="sm" variant="primary" onClick={() => handleStatusChange(course.id, "pending_review")}>
+                      관리자 심사 요청 (pending_review)
+                    </Button>
                   )}
 
                   {course.status === "pending_review" && (
                     <>
-                      <Button size="sm" variant="primary" onClick={() => handleStatusChange(course.id, "published")}>
-                        공개 승인 완료 (published)
-                      </Button>
+                      <span
+                        style={{
+                          display: "inline-flex",
+                          alignItems: "center",
+                          padding: "6px 12px",
+                          borderRadius: "var(--radius-full)",
+                          background: "var(--tone-warning-bg)",
+                          color: "var(--tone-warning-text)",
+                          fontSize: "0.8rem",
+                          fontWeight: 700,
+                        }}
+                      >
+                        관리자 심사 대기 중
+                      </span>
                       <Button size="sm" variant="secondary" onClick={() => handleStatusChange(course.id, "draft")}>
                         임시저장 복귀 (draft)
                       </Button>
@@ -280,6 +249,12 @@ export default function TutorCoursesPage() {
                   {course.status === "published" && (
                     <Button size="sm" variant="danger" onClick={() => handleStatusChange(course.id, "unpublished")}>
                       수업 비공개 전환 (unpublished)
+                    </Button>
+                  )}
+
+                  {course.status === "unpublished" && (
+                    <Button size="sm" variant="primary" onClick={() => handleStatusChange(course.id, "pending_review")}>
+                      관리자 재심사 요청 (pending_review)
                     </Button>
                   )}
 
@@ -385,5 +360,13 @@ export default function TutorCoursesPage() {
         </div>
       )}
     </div>
+  );
+}
+
+export default function TutorCoursesPage() {
+  return (
+    <RoleGuard allowedRoles={["tutor"]}>
+      <TutorCoursesContent />
+    </RoleGuard>
   );
 }

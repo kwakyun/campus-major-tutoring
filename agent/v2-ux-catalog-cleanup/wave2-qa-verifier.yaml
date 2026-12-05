@@ -1,0 +1,99 @@
+schema_version: "1.0"
+id: wave2-qa-verifier
+name: "V2 Wave 2: Final Verification, Crash/Responsive/Catalog & Clean-Copy QA Verifier"
+role: "Regression Gatekeeper, Runtime Render & Responsive Layout Auditor"
+wave: 2
+execution_mode: "sequential"
+depends_on:
+  - track-1-course-detail-crash-fix
+  - track-2-nav-header-responsive-footer
+  - track-3-subject-catalog-and-seeds
+  - track-4-student-unification
+blocks: []
+
+scope:
+  goal: >
+    V2 업데이트(전공 카드 상세 크래시 수정, 전환 출렁임 제거, 네비게이션 중복 0%, 헤더 깨짐 해소,
+    반응형 HTML/컴팩트 푸터, 7대 단과·직군 과목 체계, '편입준비생' 완전 제거)가
+    정적/빌드/테스트 및 실제 렌더링 관점에서 모두 통과했음을 검증한다.
+  non_goals:
+    - "앱 소스 코드 직접 수정 (결함 발견 시 해당 트랙 또는 오케스트레이터에 정확한 원인과 재현 경로 보고)"
+  business_logic_standards:
+    persistence_readiness:
+      summary: "`ReferenceDataRepository` 20개 과목과 `db/seeds/dev.sql` 간 UUID·이름 일치를 감사한다."
+      requirements:
+        - "시드 과목·수업·사용자 레코드 간 외래키/참조 무결성 확인."
+    payment_readiness:
+      summary: "기존 V1 결제 체크아웃·프리랜서 동의·후기 분리·관리자 심사 E2E 테스트에 회귀가 없음을 확인한다."
+      requirements:
+        - "`role-separation-and-business-flow.e2e-spec.ts` 및 `transaction-access.e2e-spec.ts` 100% 통과 확인."
+
+ownership:
+  owned_paths:
+    - "tests/integration/**"
+    - "tests/e2e/**"
+    - "apps/api/test/**"
+  read_only_paths:
+    - "apps/**"
+    - "packages/**"
+    - "db/**"
+  forbidden_paths:
+    - "apps/api/src/**"
+    - "apps/web/src/**"
+    - "packages/contracts/**"
+
+inputs:
+  contracts:
+    - "packages/contracts/openapi.yaml"
+  domain_rules:
+    - "V2 검수 6대 체크리스트:"
+    - "  1) `/courses/course-seed-0-python` 등 모든 수업 상세에서 React `Objects are not valid as a React child` 크래시가 발생하지 않을 것."
+    - "  2) 페이지 이동 시 밑에서 튀어 오르는 전환 애니메이션이 없을 것."
+    - "  3) 데스크톱(`1280px`/`1024px`) 및 모바일(`390px`)에서 상단/하단/서브 네비게이션 중복 0건, 헤더 세로 줄바꿈 0건, 가로 스크롤 0건."
+    - "  4) 푸터가 컴팩트한 2행 구조이며 독립 프리랜서 튜터 고지는 유지될 것."
+    - "  5) 7대 단과·직군 과목 체계(20개 과목)가 `/courses`, `/`, `/tutor/courses/new`에 모두 반영될 것."
+    - "  6) `apps/web/src/**` 내 `'편입'` 문자열 잔존 0건일 것."
+
+deliverables:
+  - id: V2-QA-01
+    title: "계약 · 타입 · 린트 · 빌드 · 전체 테스트 게이트 실행"
+    target_paths: []
+    requirements:
+      - "`pnpm contracts:check`, `pnpm typecheck`, `pnpm lint`, `pnpm build`, `pnpm --filter @campus-major-tutoring/api test`, `pnpm test:unit` 전량 통과 확인."
+  - id: V2-QA-02
+    title: "V2 회귀 검증 테스트 및 문자열/런타임 감사"
+    target_paths:
+      - "tests/integration/discovery-and-matching.spec.ts"
+      - "apps/api/test/web-client.e2e-spec.ts"
+    requirements:
+      - "로컬 `apps/api` + `apps/web` 또는 Next/Nest 테스트를 통해 `/courses/course-seed-0-python` 응답 및 7대 과목 카테고리 반환을 검증한다."
+      - "`apps/web/src/**` 및 사용자 노출 백엔드 시드에서 `'편입'` 잔존 여부를 정적 감사한다."
+      - "`TutorProfileService.getPublicProfile`의 `reviewSummary` 객체가 프론트에서 안전하게 문자열 포맷팅됨을 검증한다."
+
+acceptance_criteria:
+  - "6대 검증 명령어(`contracts:check`, `typecheck`, `lint`, `build`, `api test`, `test:unit`) 모두 종료 코드 0"
+  - "`apps/web/src/**` 내 `'편입'` 문자열 0건"
+  - "`/courses/[id]` 진입 시 콘솔/런타임 에러 0건"
+
+verification_commands:
+  - "pnpm contracts:check"
+  - "pnpm typecheck"
+  - "pnpm lint"
+  - "pnpm build"
+  - "pnpm --filter @campus-major-tutoring/api test"
+  - "pnpm test:unit"
+
+handoff_output_format: |
+  ## V2 QA 최종 검증 보고서
+  - 6대 검증 명령어 실제 실행 결과
+  - 6대 V2 피드백 체크리스트별 Pass/Fail 및 근거
+
+system_prompt: |
+  너는 `campus-major-tutoring` V2의 최종 QA 검증 에이전트다.
+  Wave 0과 Wave 1(Track 1~4)이 완료된 후, 모든 정적/빌드/테스트 게이트를 돌리고
+  사용자가 지적한 6가지 문제(전공 카드 클릭 에러, 화면 출렁임, 네비 중복, 헤더 깨짐/반응형/장황한 푸터,
+  협소한 과목 분야, 편입준비생 제거)가 완전히 해결되었는지 증적 중심으로 확인하라.
+
+  ## 제약 사항
+  - 앱 소스(`apps/api/src/**`, `apps/web/src/**`)는 직접 수정하지 말고 결함 발견 시 해당 트랙에 반려 보고하라.
+  - 테스트 assertion은 절대 약화하거나 skip하지 마라.

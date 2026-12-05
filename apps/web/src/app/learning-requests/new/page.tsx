@@ -11,6 +11,7 @@ import {
   ApiError,
 } from "../../../lib/api-client";
 import { Button, Card, FormField } from "@campus-major-tutoring/ui";
+import { RoleGuard } from "../../../components/role-guard";
 
 function NewLearningRequestForm() {
   const router = useRouter();
@@ -244,8 +245,10 @@ function NewLearningRequestForm() {
 
 export default function NewLearningRequestPage() {
   return (
-    <Suspense fallback={<div style={{ padding: "40px", textAlign: "center" }}>요청 양식을 준비 중입니다...</div>}>
-      <NewLearningRequestForm />
-    </Suspense>
+    <RoleGuard allowedRoles={["learner"]}>
+      <Suspense fallback={<div style={{ padding: "40px", textAlign: "center" }}>요청 양식을 준비 중입니다...</div>}>
+        <NewLearningRequestForm />
+      </Suspense>
+    </RoleGuard>
   );
 }

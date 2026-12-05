@@ -16,8 +16,10 @@ import {
   ApiError,
 } from "../../../../lib/api-client";
 import { Button, Card, FormField } from "@campus-major-tutoring/ui";
+import { RoleGuard } from "../../../../components/role-guard";
+import { TutorSubnav } from "../../_components/tutor-subnav";
 
-export default function NewCoursePage() {
+function NewCourseContent() {
   const router = useRouter();
 
   const [subjects, setSubjects] = useState<SubjectRecord[]>([]);
@@ -176,6 +178,7 @@ export default function NewCoursePage() {
 
   return (
     <div style={{ maxWidth: "720px", margin: "0 auto", display: "flex", flexDirection: "column", gap: "24px" }}>
+      <TutorSubnav />
       <div className="cmt-section-header">
         <Link href="/tutor/courses" style={{ fontSize: "0.85rem", color: "var(--primary)", fontWeight: 600 }}>
           ← 내 개설 수업 목록
@@ -433,5 +436,13 @@ export default function NewCoursePage() {
         </form>
       </Card>
     </div>
+  );
+}
+
+export default function NewCoursePage() {
+  return (
+    <RoleGuard allowedRoles={["tutor"]}>
+      <NewCourseContent />
+    </RoleGuard>
   );
 }

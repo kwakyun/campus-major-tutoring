@@ -35,6 +35,11 @@ export class NegotiationController {
     return this.negotiation.sendMessage(user, id, body?.text);
   }
 
+  @Post(":id/read")
+  markRead(@CurrentUser() user: SessionUser, @Param("id") id: string) {
+    return this.negotiation.markRead(user, id);
+  }
+
   @Post(":id/proposals")
   createProposal(@CurrentUser() user: SessionUser, @Param("id") id: string, @Body() body: CreateProposalInput) {
     return this.negotiation.createProposal(user, id, body);

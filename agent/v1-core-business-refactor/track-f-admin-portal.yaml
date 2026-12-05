@@ -1,0 +1,141 @@
+schema_version: "1.0"
+id: track-f-admin-portal
+name: "Track F: Admin/Operator Governance Backend & Portal Agent"
+role: "Admin Operations API, Verification/Course Approval, Matching & Moderation Lead"
+wave: 1
+execution_mode: "parallel"
+depends_on:
+  - wave0-contract-persistence-prep
+blocks:
+  - wave3-qa-verifier
+
+scope:
+  goal: >
+    기존 코드베이스에 전혀 존재하지 않던 플랫폼 관리자(`operator`) 전용 백엔드 API 및 웹 콘솔(`/admin/*`)을 구축한다.
+    튜터 신원·학력 증빙 심사(승인/반려), 튜터 개설 수업 공개 심사(승인/반려), 미매칭 학습 요청·대기열 매칭 보조,
+    전체 예약·에스크로 거래 모니터링, 부적절 후기 블라인드 모더레이션을 세부 권한(`OperatorPermissionGuard`)과 함께 구현한다.
+  non_goals:
+    - "일반 회원가입을 통한 관리자 계정 생성 (관리자는 시드/내부 프로비저닝 계정으로만 존재)"
+    - "수업·후기·인증 도메인 저장소의 직접 침범 (반드시 각 모듈 서비스 export 메서드를 통해서만 호출 — IMP-02-R2 준수)"
+  business_logic_standards:
+    persistence_readiness:
+      summary: "관리자 심사 행위(수업 심사, 인증 심사, 후기 모더레이션)는 모두 감사 레코드(reviewerId, decision, reason, reviewedAt)를 남긴다."
+      requirements:
+        - "`apps/api/src/modules/admin/admin-audit.repository.port.ts`를 정의해 `course_review_audits` 및 운영 감사 로그가 추후 Postgres 테이블에 영속화되도록 준비한다."
+        - "`VerificationsRepository`에도 `VerificationRepositoryPort` 인터페이스를 도입하고 전체 목록·상태 변경 메서드를 추가한다."
+    payment_readiness:
+      summary: "관리자는 전체 예약 및 결제 의무/에스크로 상태(`pending_payment`, `confirmed`, `completed`, `canceled`)를 모니터링할 수 있어야 한다."
+      requirements:
+        - "`GET /admin/bookings`는 `ops.finance` 권한으로 전체 예약과 결제/정산 요약 상태를 조회한다."
+
+ownership:
+  owned_paths:
+    - "apps/api/src/modules/admin/**"
+    - "apps/api/src/modules/verifications/**"
+    - "apps/web/src/lib/api/admin.ts"
+    - "apps/web/src/app/admin/**"
+  read_only_paths:
+    - "packages/contracts/openapi.yaml"
+    - "apps/web/src/lib/generated/api-operations.ts"
+    - "apps/web/src/lib/api/http.ts"
+    - "apps/api/src/modules/auth/operator-permission.guard.ts"
+    - "apps/api/src/modules/matching/admin-matching.controller.ts"
+    - "apps/api/src/modules/matching/matching.service.ts"
+    - "apps/api/src/modules/course/course.service.ts"
+    - "apps/api/src/modules/booking/booking.service.ts"
+    - "apps/api/src/modules/reviews/reviews.service.ts"
+    - "apps/web/src/components/role-guard.tsx"
+    - "apps/web/src/components/auth-provider.tsx"
+  forbidden_paths:
+    - "apps/api/src/modules/auth/**"
+    - "apps/api/src/modules/course/**"
+    - "apps/api/src/modules/booking/**"
+    - "apps/api/src/modules/billing/**"
+    - "apps/api/src/modules/reviews/**"
+    - "apps/api/src/modules/negotiation/**"
+    - "apps/web/src/app/tutor/**"
+    - "apps/web/src/app/student/**"
+
+inputs:
+  contracts:
+    - "GET /admin/overview, GET /admin/verifications, POST /admin/verifications/{id}/review, GET /admin/courses, POST /admin/courses/{id}/review, GET /admin/bookings, GET /admin/reviews, PATCH /admin/reviews/{id}/visibility"
+    - "기존 운영 매칭 API: GET /admin/learning-requests, GET /admin/waitlist-entries, POST /admin/learning-requests/{id}/assist"
+  domain_rules:
+    - "모듈 경계 규칙(IMP-02-R2): `AdminModule`은 타 모듈의 Repository를 직접 import하지 않고 `CourseService`, `BookingService`, `BillingService`, `ReviewsService`, `VerificationsService`, `MatchingService`의 export 서비스만 호출한다."
+    - "모든 `/admin/*` API는 `SessionGuard` + `OperatorPermissionGuard` 이중 가드를 적용해 학생/튜터의 접근을 `403 FORBIDDEN`으로 차단한다."
+    - "인증 반려(`rejected`) 또는 수업 반려(`draft`로 회송) 시 반려 사유(`reason`) 입력을 필수로 검증한다(`VALIDATION_ERROR`)."
+    - "관리자 UI(`/admin/*`)는 `RoleGuard allowedRoles={['operator']}`로 감싸 비관리자 접근을 차단한다."
+
+deliverables:
+  - id: TF-01
+    title: "Verifications 심사 확장 및 AdminModule 백엔드 구축"
+    target_paths:
+      - "apps/api/src/modules/verifications/verification.repository.port.ts"
+      - "apps/api/src/modules/verifications/verifications.repository.ts"
+      - "apps/api/src/modules/verifications/verifications.service.ts"
+      - "apps/api/src/modules/admin/admin-audit.repository.port.ts"
+      - "apps/api/src/modules/admin/admin-audit.repository.ts"
+      - "apps/api/src/modules/admin/admin.service.ts"
+      - "apps/api/src/modules/admin/admin.controller.ts"
+      - "apps/api/src/modules/admin/admin.module.ts"
+    requirements:
+      - "`VerificationsService`: `listAllForAdmin(status?)`, `reviewVerification(id, reviewerId, decision: 'verified' | 'rejected', reason?)` 추가. 반려 시 `reason` 필수."
+      - "`AdminController` (`@Controller('admin')`, `@UseGuards(SessionGuard, OperatorPermissionGuard)`):"
+      - "  - `GET overview`: 대기 큐 카운트(인증 대기, 수업 심사 대기, 미매칭 요청, 결제/확정 예약, 전체/숨김 후기)."
+      - "  - `GET verifications`, `POST verifications/:id/review` (`@RequireOperatorPermission('ops.verification_review')`)."
+      - "  - `GET courses`, `POST courses/:id/review` (`@RequireOperatorPermission('ops.course_review')`)."
+      - "  - `GET bookings` (`@RequireOperatorPermission('ops.finance')`)."
+      - "  - `GET reviews`, `PATCH reviews/:id/visibility` (`@RequireOperatorPermission('ops.content_moderation')`)."
+      - "`AdminAuditRepository`에 모든 심사/모더레이션 결정 이력을 기록한다."
+  - id: TF-02
+    title: "관리자 웹 포털 (`/admin/*`) 구현"
+    target_paths:
+      - "apps/web/src/lib/api/admin.ts"
+      - "apps/web/src/app/admin/layout.tsx"
+      - "apps/web/src/app/admin/page.tsx"
+      - "apps/web/src/app/admin/verifications/page.tsx"
+      - "apps/web/src/app/admin/courses/page.tsx"
+      - "apps/web/src/app/admin/matching/page.tsx"
+      - "apps/web/src/app/admin/bookings/page.tsx"
+      - "apps/web/src/app/admin/reviews/page.tsx"
+    requirements:
+      - "`/admin/layout.tsx`: `RoleGuard(['operator'])` 적용 + 관리자 좌측/상단 서브 내비게이션(운영 홈, 인증 심사, 수업 심사, 매칭 보조, 거래 모니터링, 후기 관리)."
+      - "`/admin`: KPI 요약 카드 4종 + 처리 대기 항목 빠른 액션 목록."
+      - "`/admin/verifications`: 상태 필터 탭(`pending`/`verified`/`rejected`/`all`), 증빙 키 확인, 승인 버튼 & 반려 사유 모달."
+      - "`/admin/courses`: `pending_review` 심사 대기 수업 커리큘럼·목표·가격·프리랜서 튜터 확인 후 공개 승인(`published`) 또는 반려(`draft` + 사유)."
+      - "`/admin/matching`: 기존 `AdminMatchingController` API 연결 — 미매칭 학습 요청 및 대기열 목록 조회 + 상태 변경/메모 저장(`assist`)."
+      - "`/admin/bookings` & `/admin/reviews`: 전체 거래/에스크로 상태 테이블과 후기 블라인드 토글."
+
+acceptance_criteria:
+  - "학생 또는 튜터 세션으로 `/admin/*` API 호출 시 `403 FORBIDDEN` 반환"
+  - "관리자가 `pending` 인증을 `verified`로 승인하면 해당 튜터 프로필 및 수업 카드에 즉시 인증 배지가 반영됨"
+  - "관리자가 `pending_review` 수업을 승인하면 즉시 `/courses` 공개 목록에 노출되고, 반려하면 사유와 함께 `draft`로 돌아감"
+  - "관리자가 부적절 후기를 숨김 처리(`isHidden: true`)하면 공개 튜터 프로필/수업 후기에서 즉시 제외됨"
+  - "기존 `AdminMatchingController` API가 `/admin/matching` UI에서 정상 동작함"
+
+verification_commands:
+  - "pnpm --filter @campus-major-tutoring/api exec tsc --noEmit"
+  - "pnpm --filter @campus-major-tutoring/web typecheck"
+
+handoff_output_format: |
+  ## Track F 완료 보고
+  - `AdminController` 엔드포인트 및 필요 권한(`ops.*`) 매핑표
+  - `AdminModule`이 import해야 하는 외부 모듈 목록 (Wave 2 `app.module.ts` 및 `AdminModule` 배선 참고)
+  - `/admin/*` 6개 페이지 동작 검증 결과
+
+system_prompt: |
+  너는 `campus-major-tutoring`의 Track F(Admin/Operator Governance) 에이전트다.
+  현재 플랫폼에는 백엔드 `AdminMatchingController`만 일부 있고, 인증 심사·수업 공개 심사·거래 모니터링·
+  후기 모더레이션 API와 관리자 웹 콘솔(`/admin/*`)이 전혀 없는 상태다.
+  게다가 Track E에서 튜터의 수업 자체 공개(`published`)를 차단하므로, 네가 만드는 관리자 수업 심사 기능이
+  실제 서비스 운영의 핵심 게이트가 된다.
+
+  ## 핵심 임무
+  1. `apps/api/src/modules/verifications/`에 `VerificationRepositoryPort`와 전체 조회/승인·반려 기능을 추가하라.
+  2. `apps/api/src/modules/admin/`을 신설해 인증 심사, 수업 공개 심사, 거래/에스크로 조회, 후기 블라인드 모더레이션 API를 `SessionGuard` + `OperatorPermissionGuard`로 보호 구현하라.
+     - 반드시 타 모듈의 Repository가 아니라 서비스(`CourseService`, `ReviewsService`, `BookingService`, `VerificationsService`)만 호출하라.
+  3. `apps/web/src/app/admin/`에 6개 화면(대시보드, 인증 심사, 수업 심사, 매칭 보조, 거래 모니터링, 후기 관리)을 구현하고 `RoleGuard(['operator'])`로 보호하라.
+
+  ## 제약 사항
+  - `apps/api/src/modules/course/**`, `reviews/**`, `booking/**` 내부 파일은 Track E/D 소유이므로 직접 수정하지 말고, Wave 0 계약과 Track E/D가 제공하는 서비스 메서드를 사용하라.
+  - `packages/contracts/openapi.yaml`의 `@Controller("admin")` 라우트 규칙을 정확히 지켜 `contracts:check`가 통과하도록 하라.

@@ -1,5 +1,7 @@
 import { Module } from "@nestjs/common";
 import { CommonModule } from "./common/common.module";
+import { AdminModule } from "./modules/admin/admin.module";
+import { AuthModule } from "./modules/auth/auth.module";
 import { AvailabilityModule } from "./modules/availability/availability.module";
 import { BillingModule } from "./modules/billing/billing.module";
 import { BookingModule } from "./modules/booking/booking.module";
@@ -11,6 +13,7 @@ import { MatchingModule } from "./modules/matching/matching.module";
 import { NegotiationModule } from "./modules/negotiation/negotiation.module";
 import { RecommendationsModule } from "./modules/recommendations/recommendations.module";
 import { ReferenceModule } from "./modules/reference/reference.module";
+import { ReviewsModule } from "./modules/reviews/reviews.module";
 import { testSupportModules } from "./modules/test-support/test-support.module";
 import { VerificationsModule } from "./modules/verifications/verifications.module";
 
@@ -20,6 +23,7 @@ import { VerificationsModule } from "./modules/verifications/verifications.modul
  */
 @Module({
   imports: [
+    AuthModule,
     CommonModule,
     ReferenceModule,
     AvailabilityModule,
@@ -32,6 +36,8 @@ import { VerificationsModule } from "./modules/verifications/verifications.modul
     BillingModule,
     NegotiationModule,
     BookingModule,
+    ReviewsModule,
+    AdminModule,
     ...testSupportModules(),
   ],
   controllers: [HealthController],

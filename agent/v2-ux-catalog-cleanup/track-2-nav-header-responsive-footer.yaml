@@ -1,0 +1,123 @@
+schema_version: "1.0"
+id: track-2-nav-header-responsive-footer
+name: "Track 2: Navigation Deduplication, Header Readability, Responsive HTML & Compact Footer Agent"
+role: "Layout Architecture, Responsive CSS, Navigation Hierarchy & Footer Lead"
+wave: 1
+execution_mode: "parallel"
+depends_on:
+  - wave0-shared-types-and-subjects
+blocks:
+  - wave2-qa-verifier
+
+scope:
+  goal: >
+    (1) 라우트 전환 시 화면이 밑에서 위로 출렁이는 `PageTransition` 애니메이션을 제거하고,
+    (2) 상단 고정 `Navbar`와 하단 `BottomNav`/서브 네비(`TutorSubnav`, `AdminLayout`)의 중복 메뉴를 완전히 제거하며,
+    (3) `cmt-header`의 좁은 폭·한글 세로 줄바꿈·가독성 저하 문제를 해결하고,
+    (4) 반응형 HTML 뼈대를 견고하게 다듬은 뒤, 장황한 푸터를 간결하고 읽기 좋은 2행 컴팩트 푸터로 재구성한다.
+  non_goals:
+    - "과목 데이터·개별 도메인 페이지 내부 폼 로직 수정 (Track 1, 3, 4 담당)"
+  business_logic_standards:
+    persistence_readiness:
+      summary: "역할별 라우트 분기와 네비게이션이 `AuthProvider`의 `AuthUser.roles` 상태에 순수하게 반응하도록 유지한다."
+      requirements:
+        - "데스크톱과 모바일 모두 역할(비로그인/학생/튜터/관리자)에 맞지 않는 링크가 중복 노출되지 않도록 단일 소스로 관리한다."
+    payment_readiness:
+      summary: "축약된 푸터에서도 독립 프리랜서 튜터 지위, 수수료 구조(학생 0원·튜터 15%), 에스크로 안전결제 고지는 반드시 유지한다."
+      requirements:
+        - "장황한 3컬럼·중복 배너를 걷어내되 법적 핵심 고지(독립 프리랜서 + 서류 진위 인증 의미)는 2줄 이내로 명확히 남긴다."
+
+ownership:
+  owned_paths:
+    - "apps/web/src/app/globals.css"
+    - "apps/web/src/app/layout.tsx"
+    - "apps/web/src/components/page-transition.tsx"
+    - "apps/web/src/components/navbar.tsx"
+    - "apps/web/src/components/bottom-nav.tsx"
+    - "apps/web/src/app/tutor/_components/tutor-subnav.tsx"
+    - "apps/web/src/app/admin/layout.tsx"
+  read_only_paths:
+    - "apps/web/src/components/auth-provider.tsx"
+    - "apps/web/src/components/freelancer-notice.tsx"
+    - "apps/web/src/components/role-guard.tsx"
+  forbidden_paths:
+    - "apps/api/**"
+    - "apps/web/src/lib/**"
+    - "apps/web/src/app/page.tsx"
+    - "apps/web/src/app/courses/**"
+
+inputs:
+  contracts:
+    - "AuthProvider `useOptionalAuth()`"
+  domain_rules:
+    - "화면 출렁임 제거: `page-transition.tsx`에서 `key={pathname}` 강제 재마운트와 `globals.css`의 `.cmt-page-transition` `translateY` 애니메이션을 제거한다."
+    - "네비게이션 중복 완전 제거 매트릭스:"
+    - "  - 데스크톱(`>= 1024px`): `BottomNav` 숨김. 상단 `Navbar`에는 최상위 메뉴만 둔다."
+    - "    * 비로그인: `수업 탐색`, `맞춤 추천`"
+    - "    * 학생(`learner`): `수업 탐색`, `맞춤 추천`, `채팅`, `내 수업`, `학습 요청` (시간표는 내 수업 내 보조 링크로 통합)"
+    - "    * 튜터(`tutor`): `튜터 센터(/tutor/dashboard)`, `채팅(/chat)`만 상단에 두고, 세부 6탭(`대시보드·개설 수업·가능 시간·받은 후기·정산·프로필/인증`)은 `TutorSubnav` 한 곳에서만 표시!"
+    - "    * 관리자(`operator`): `운영 콘솔(/admin)`만 상단에 두고, 세부 6탭(`운영 홈·인증 심사·수업 심사·매칭 보조·거래·후기`)은 `AdminLayout` 한 곳에서만 표시!"
+    - "  - 모바일/태블릿(`< 1024px`): 상단 `Navbar`에서는 `.cmt-nav`를 숨기고 브랜드+로그인/계정 버튼만 컴팩트하게 표시, 하단 `BottomNav`에 5개 이내 핵심 탭만 배치(학생: `홈`, `수업찾기`, `채팅`, `내수업`, `요청` — 기존 `/my-classes`와 `/student/my-classes` 중복 탭 제거)."
+    - "`cmt-header` 가독성 및 폭 확대:"
+    - "  - `--max-width: 1240px`로 컨테이너 확장(헤더·본문·푸터 일관 적용)."
+    - "  - `.cmt-brand`, `.cmt-nav__link`, `.cmt-session-pill`, 버튼 모두 `white-space: nowrap; flex-shrink: 0` 강제 적용해 어떤 화면 폭에서도 한글이 세로로 한 글자씩 떨어지지 않게 한다."
+    - "  - 헤더에서 공간만 차지하는 `1:1 캠퍼스` 배지와 중복 `StatusBadge`를 제거하고, 사용자 이름은 `max-width: 110px; overflow: hidden; text-overflow: ellipsis` 처리한다."
+    - "HTML 뼈대 & 푸터 압축:"
+    - "  - `html, body`: `overflow-x: clip; word-break: keep-all; overflow-wrap: break-word; display: flex; flex-direction: column; min-height: 100dvh;`"
+    - "  - `.cmt-main-content`: `flex: 1 0 auto; width: 100%; padding-bottom: 48px;` (모바일에서는 `< 1024px` 미디어쿼리로 하단 네비 여백 `padding-bottom: 96px`)."
+    - "  - `layout.tsx` `<footer>`: `padding: 24px 0`, 기존 3컬럼 대형 그리드 + 대형 배너 + 장문 면책 박스를 제거하고, 1행(브랜드·핵심 링크·수수료 요약) + 2행(독립 프리랜서 튜터 및 인증 범위 2줄 고지)으로 컴팩트하게 축소하며 '편입준비생' 문구도 제거한다."
+
+deliverables:
+  - id: V2-T2-01
+    title: "안정적 전환 (`PageTransition`) 및 중복 없는 역할별 네비게이션"
+    target_paths:
+      - "apps/web/src/components/page-transition.tsx"
+      - "apps/web/src/components/navbar.tsx"
+      - "apps/web/src/components/bottom-nav.tsx"
+      - "apps/web/src/app/tutor/_components/tutor-subnav.tsx"
+      - "apps/web/src/app/admin/layout.tsx"
+    requirements:
+      - "`PageTransition`은 children을 불필요하게 재마운트하거나 아래에서 위로 튀어 오르지 않게 정적 래퍼로 정리한다."
+      - "`Navbar`, `BottomNav`, `TutorSubnav`, `AdminLayout` 간 링크 중복이 0건이 되도록 위 매트릭스대로 재편한다."
+      - "모바일/태블릿에서 `TutorSubnav`와 `AdminLayout` 네비게이션이 넘치지 않도록 `overflow-x: auto; white-space: nowrap;` 스크롤 필 바를 적용한다."
+  - id: V2-T2-02
+    title: "`cmt-header` 가독성/폭 개선, HTML 반응형 보강 및 컴팩트 푸터"
+    target_paths:
+      - "apps/web/src/app/globals.css"
+      - "apps/web/src/app/layout.tsx"
+    requirements:
+      - "`--max-width: 1240px`, 헤더 `white-space: nowrap`, `keep-all`, Sticky Flex Footer(`100dvh`), 반응형 미디어 쿼리(`640px / 768px / 1024px`)를 완비한다."
+      - "`layout.tsx` 푸터를 높이 120px 내외의 간결한 2행 구조로 축소하고, 독립 프리랜서 튜터 및 수수료/인증 핵심 문구만 명료하게 남긴다."
+
+acceptance_criteria:
+  - "페이지 이동 시 화면이 아래에서 위로 밀려 올라오지 않음"
+  - "`1280px`, `1024px`, `768px`, `390px` 모든 뷰포트에서 헤더 텍스트가 세로로 꺾이거나 가로 스크롤바가 생기지 않음"
+  - "튜터/관리자/학생 화면에서 상단 네비와 서브/하단 네비에 동일 링크가 중복 노출되지 않음"
+  - "푸터가 기존 대비 절반 이하 높이로 컴팩트하게 정리되고 '편입' 문구가 없음"
+
+verification_commands:
+  - "pnpm --filter @campus-major-tutoring/web typecheck"
+  - "pnpm --filter @campus-major-tutoring/web lint"
+
+handoff_output_format: |
+  ## V2 Track 2 완료 보고
+  - 역할별 데스크톱/모바일 네비게이션 최종 구조표
+  - `cmt-header`, `html/body` 반응형 및 푸터 축소 내역
+
+system_prompt: |
+  너는 `campus-major-tutoring` V2의 Track 2(Navigation, Header, Responsive HTML & Compact Footer) 에이전트다.
+  현재 웹은 (1) 페이지 클릭마다 `PageTransition`이 밑에서 위로 출렁이고,
+  (2) 상단 `Navbar`와 아래 `TutorSubnav`/`AdminLayout`/`BottomNav` 메뉴가 겹치며,
+  (3) `cmt-header` 폭이 좁고 `nowrap`이 없어 글자가 아래로 밀려 깨지고,
+  (4) `html` 뼈대와 반응형이 부실하며 푸터가 지나치게 길고 장황하다.
+
+  ## 핵심 임무
+  1. `page-transition.tsx`에서 `key={pathname}` 재마운트와 슬라이드 애니메이션을 제거해 화면을 고정·안정화하라.
+  2. `navbar.tsx`, `bottom-nav.tsx`, `tutor-subnav.tsx`, `admin/layout.tsx`를 역할별 중복 0% 구조로 재설계하라.
+     - 데스크톱(`>=1024px`)은 상단 `Navbar`만(튜터는 `튜터 센터`, `채팅`; 관리자는 `운영 콘솔`만 두고 세부 탭은 서브바 전담), 모바일(`<1024px`)은 하단 `BottomNav`가 담당한다.
+  3. `globals.css`에서 `--max-width: 1240px` 확대, 헤더 전 요소 `white-space: nowrap; flex-shrink: 0`, `html, body`의 `word-break: keep-all`, `overflow-x: clip`, `min-height: 100dvh` Sticky Footer 구조를 적용하라.
+  4. `layout.tsx` 푸터를 2행 컴팩트 구조로 대폭 축소하고('편입준비생' 문구 삭제), 핵심 고지(독립 프리랜서 튜터·수수료·에스크로·인증 의미)만 2줄로 간결히 담아라.
+
+  ## 제약 사항
+  - `AuthProvider` 래핑은 `layout.tsx`에서 반드시 유지하라.
+  - 다른 트랙 소유의 페이지(`page.tsx`, `courses/**`, `login`, `signup`)는 수정하지 마라.

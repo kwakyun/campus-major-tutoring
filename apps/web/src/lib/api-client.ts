@@ -5,77 +5,11 @@
  * 세션 쿠키(credentials: "include")를 사용하며, 서버 상태 및 에러 코드를 사용자 친화적 메시지로 전달한다.
  */
 
-import { apiEndpoint, type ApiEndpoint } from "./generated/api-operations";
+import { apiEndpoint } from "./generated/api-operations";
+import { ApiError, getApiBaseUrl, parseErrorBody, request } from "./api/http";
+import type { UnitBreakdownItem } from "./api/chat";
 
-// NestJS routes are registered without a global /api prefix.
-export function getApiBaseUrl(): string {
-  if (typeof window !== "undefined") {
-    // 브라우저에서 다른 기기(192.168.x.x 사설망 등)로 접속한 경우 현재 접속 호스트의 4000 포트를 우선 사용한다.
-    if (window.location.hostname && window.location.hostname !== "localhost" && window.location.hostname !== "127.0.0.1") {
-      return `${window.location.protocol}//${window.location.hostname}:4000`;
-    }
-  }
-  const envUrl = process.env.NEXT_PUBLIC_API_BASE_URL;
-  if (envUrl) {
-    // 혹시 /api 가 뒤에 붙어있다면 제거한다 (NestJS 라우트는 global /api 접두사 없이 등록됨)
-    return envUrl.replace(/\/api\/?$/, "").replace(/\/+$/, "");
-  }
-  return "http://localhost:4000";
-}
-
-export class ApiError extends Error {
-  constructor(
-    public readonly status: number,
-    public readonly code: string,
-    message: string,
-  ) {
-    super(message);
-    this.name = "ApiError";
-  }
-}
-
-async function parseErrorBody(response: Response): Promise<{ code: string; message: string }> {
-  try {
-    const body = (await response.json()) as { code?: string; message?: string; error?: string };
-    return {
-      code: body.code ?? "API_ERROR",
-      message: body.message ?? body.error ?? `요청 실패 (상태 코드: ${response.status})`,
-    };
-  } catch {
-    return {
-      code: "NETWORK_OR_PARSE_ERROR",
-      message: `요청 실패 (상태 코드: ${response.status})`,
-    };
-  }
-}
-
-async function request<T>(endpoint: ApiEndpoint, options: Omit<RequestInit, "method"> = {}, query?: string): Promise<T> {
-  const url = `${getApiBaseUrl()}${endpoint.path}${query ? `?${query}` : ""}`;
-  const headers = new Headers(options.headers);
-  if (!headers.has("Content-Type") && options.body && typeof options.body === "string") {
-    headers.set("Content-Type", "application/json");
-  }
-
-  const response = await fetch(url, {
-    credentials: "include",
-    cache: "no-store",
-    ...options,
-    method: endpoint.method,
-    headers,
-  });
-
-  if (!response.ok) {
-    const { code, message } = await parseErrorBody(response);
-    throw new ApiError(response.status, code, message);
-  }
-
-  // 204 No Content
-  if (response.status === 204) {
-    return {} as T;
-  }
-
-  return (await response.json()) as T;
-}
+export { ApiError, getApiBaseUrl, parseErrorBody, request } from "./api/http";
 
 // ==========================================
 // 1. 세션 & 인증
@@ -140,11 +74,6 @@ export async function listLifeZones(): Promise<LifeZoneRecord[]> {
 export type CourseStatus = "draft" | "pending_review" | "published" | "unpublished";
 /** 에드혹 추가(MVP 기록(git 태그 mvp-final)) — 커리큘럼 작성 출처. */
 export type CurriculumSource = "manual" | "ai_generated";
-
-export interface UnitBreakdownItem {
-  title: string;
-  description?: string;
-}
 
 export interface CourseRecord {
   id: string;
@@ -508,126 +437,11 @@ export async function queryRecommendations(input: RecommendationQueryInput): Pro
 }
 
 // ==========================================
-// 8. 협의 (Conversations) & 제안 (Proposals) & 예약 (Bookings)
+// 8. 도메인별 분리 API 모듈 통합 re-export (Auth · Chat · Bookings · Reviews · Admin)
 // ==========================================
 
-export interface ProposalRecord {
-  id: string;
-  conversationId: string;
-  version: number;
-  proposedBy: string;
-  scheduledStart: string;
-  scheduledEnd: string;
-  totalMinutes: number;
-  location: string;
-  agreedPriceAmount: number;
-  learningGoal: string;
-  unitBreakdown?: Array<{ title: string; description?: string }>;
-  agreedByLearner: boolean;
-  agreedByTutor: boolean;
-  status: "proposed" | "agreed" | "rejected" | "superseded";
-  createdAt: string;
-}
-
-export interface ChatMessageRecord {
-  id: string;
-  conversationId: string;
-  senderId: string;
-  senderRole: "learner" | "tutor" | "system";
-  text: string;
-  proposalId?: string;
-  createdAt: string;
-}
-
-export interface ConversationRecord {
-  id: string;
-  courseId: string;
-  learningRequestId?: string;
-  tutorId: string;
-  learnerId: string;
-  currentProposalId?: string;
-  currentVersion: number;
-  status: "active" | "agreed" | "closed";
-  createdAt: string;
-  updatedAt: string;
-}
-
-export interface ConversationDetailResponse {
-  conversation: ConversationRecord;
-  currentProposal: ProposalRecord | null;
-}
-
-export interface BookingRecord {
-  id: string;
-  conversationId: string;
-  proposalId: string;
-  courseId: string;
-  tutorId: string;
-  learnerId: string;
-  scheduledStart: string;
-  scheduledEnd: string;
-  totalMinutes: number;
-  location: string;
-  agreedPriceAmount: number;
-  learningGoal: string;
-  status: "pending_payment" | "confirmed";
-  createdAt: string;
-}
-
-export async function createConversation(courseId: string, learningRequestId?: string): Promise<ConversationRecord> {
-  return request<ConversationRecord>(apiEndpoint("POST /conversations"), {
-    body: JSON.stringify({ courseId, learningRequestId }),
-  });
-}
-
-export async function listConversations(): Promise<ConversationRecord[]> {
-  return request<ConversationRecord[]>(apiEndpoint("GET /conversations"));
-}
-
-export async function getConversation(id: string): Promise<ConversationDetailResponse> {
-  return request<ConversationDetailResponse>(apiEndpoint("GET /conversations/{id}", { id }));
-}
-
-export async function listMessages(conversationId: string): Promise<ChatMessageRecord[]> {
-  return request<ChatMessageRecord[]>(apiEndpoint("GET /conversations/{id}/messages", { id: conversationId }));
-}
-
-export async function sendMessage(conversationId: string, text: string): Promise<ChatMessageRecord> {
-  return request<ChatMessageRecord>(apiEndpoint("POST /conversations/{id}/messages", { id: conversationId }), {
-    body: JSON.stringify({ text }),
-  });
-}
-
-export interface CreateProposalInput {
-  scheduledStart: string;
-  scheduledEnd: string;
-  location: string;
-  agreedPriceAmount: number;
-  learningGoal?: string;
-}
-
-export async function createProposal(conversationId: string, data: CreateProposalInput): Promise<ProposalRecord> {
-  return request<ProposalRecord>(apiEndpoint("POST /conversations/{id}/proposals", { id: conversationId }), {
-    body: JSON.stringify(data),
-  });
-}
-
-export async function agreeProposal(conversationId: string, proposalId: string): Promise<ProposalRecord> {
-  return request<ProposalRecord>(apiEndpoint("POST /conversations/{id}/proposals/{proposalId}/agree", { id: conversationId, proposalId }), {
-  });
-}
-
-export async function createBooking(conversationId: string, proposalId: string): Promise<{ booking: BookingRecord }> {
-  return request<{ booking: BookingRecord }>(apiEndpoint("POST /bookings"), {
-    body: JSON.stringify({ conversationId, proposalId }),
-  });
-}
-
-export async function listMyBookings(): Promise<BookingRecord[]> {
-  return request<BookingRecord[]>(apiEndpoint("GET /bookings"));
-}
-
-export async function payBooking(bookingId: string): Promise<BookingRecord> {
-  return request<BookingRecord>(apiEndpoint("POST /bookings/{id}/pay", { id: bookingId }), {
-  });
-}
+export * from "./api/auth";
+export * from "./api/chat";
+export * from "./api/bookings";
+export * from "./api/reviews";
+export * from "./api/admin";

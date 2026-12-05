@@ -1,0 +1,96 @@
+schema_version: "1.0"
+id: track-3-subject-catalog-and-seeds
+name: "Track 3: Broad Subject Catalog, Courses Discovery & Creation Agent"
+role: "7-Domain Academic & Job-Family Course Catalog Lead"
+wave: 1
+execution_mode: "parallel"
+depends_on:
+  - wave0-shared-types-and-subjects
+blocks:
+  - wave2-qa-verifier
+
+scope:
+  goal: >
+    과목 분야가 파이썬/미시경제학/편입영어/자료구조 4개에만 갇혀있던 협소한 구조를
+    Wave 0에서 정의한 7대 단과·직군 대분류(`IT·소프트웨어`, `공학·자연과학`, `경영·경제·상경`, `인문·사회·법학`,
+    `디자인·미디어`, `어학·글로벌`, `취업·직무 실무`) 기반으로 넓히고, 시드 수업과 수업 탐색(`/courses`),
+    신규 수업 등록(`/tutor/courses/new`) 화면을 전면 개편한다.
+  non_goals:
+    - "홈(`/`) 및 맞춤 추천(`/recommendations`) 수정 (Track 4 담당)"
+    - "수업 상세(`/courses/[id]`) 수정 (Track 1 담당)"
+  business_logic_standards:
+    persistence_readiness:
+      summary: "시드 수업 데이터가 `ReferenceDataRepository`의 확장 UUID(`0201~0220`)를 정확히 참조한다."
+      requirements:
+        - "기존 시드 수업 ID(`course-seed-0-python`, `course-seed-econ-1`, `course-seed-econ-2`, `course-seed-english-1`, `course-seed-cs-1`)는 기존 테스트 호환을 위해 유지하되, `course-seed-english-1`의 제목·설명을 '전공·비즈니스 영어'로 정비하고 신규 단과/직군 시드 수업(공학·디자인·재무회계·직무 멘토링)을 추가한다."
+    payment_readiness:
+      summary: "신규 추가 시드 수업도 표준 `feeBps: 1500` 및 `policyVersionId`를 포함한다."
+      requirements:
+        - "수업 등록 화면(`/tutor/courses/new`)에서 과목 선택 시 7대 단과·직군별 `<optgroup>`으로 깔끔하게 분류해 선택 가능하게 한다."
+
+ownership:
+  owned_paths:
+    - "apps/api/src/modules/course/courses.repository.ts"
+    - "apps/web/src/app/courses/page.tsx"
+    - "apps/web/src/app/tutor/courses/new/page.tsx"
+  read_only_paths:
+    - "apps/api/src/modules/reference/reference-data.repository.ts"
+    - "apps/web/src/lib/api-client.ts"
+    - "apps/web/src/components/freelancer-notice.tsx"
+  forbidden_paths:
+    - "apps/web/src/app/courses/[id]/page.tsx"
+    - "apps/web/src/app/page.tsx"
+    - "apps/web/src/app/recommendations/page.tsx"
+
+inputs:
+  contracts:
+    - "`SubjectRecord` (`id`, `name`, `category`, `categoryLabel`) & `SUBJECT_CATEGORIES` from `api-client.ts`"
+  domain_rules:
+    - "기존 `courses/page.tsx`는 과목명 정규식(`파이썬|자료구조...`)으로 카테고리를 억지로 추정하던 한계가 있다. Wave 0에서 내려주는 `subject.category`를 기준으로 7대 대분류 탭(`전체` + 7개 분야)을 동적 매칭하라."
+    - "`courses/page.tsx`에서 대분류 탭 선택 시 세부 과목 드롭다운도 해당 대분류 과목 위주로 필터링되게 구성하라."
+    - "`courses.repository.ts`의 시드 수업 및 `tutor/courses/new/page.tsx`의 예시/목적 옵션에서 `'편입'`, `'편입준비생'` 문구를 완전히 제거하라."
+
+deliverables:
+  - id: V2-T3-01
+    title: "7대 단과·직군 시드 수업 확장 및 '편입' 문구 제거"
+    target_paths:
+      - "apps/api/src/modules/course/courses.repository.ts"
+    requirements:
+      - "`course-seed-english-1`의 `targetAudience`, `learningGoal`, `unitBreakdown`, `expectedOutcome`을 '비즈니스·전공 영어 프레젠테이션 & 원서 독해 마스터'로 교체한다."
+      - "신규 공개 시드 수업 추가: UI/UX·피그마(`0216`), 공업수학·선형대수(`0207`), 회계·재무관리(`0211`), 포트폴리오·프로젝트 멘토링(`0220`) — 각 시드 `feeBps: 1500` 유지."
+      - "기존 시드 `course-seed-0-python`, `course-seed-econ-1`, `course-seed-econ-2` (`pending_review`), `course-seed-cs-1`은 ID·상태를 보존해 기존 테스트 회귀를 방지한다."
+  - id: V2-T3-02
+    title: "수업 탐색(`/courses`) 7대 단과/직군 필터 및 신규 등록(`/tutor/courses/new`) 과목 그룹화"
+    target_paths:
+      - "apps/web/src/app/courses/page.tsx"
+      - "apps/web/src/app/tutor/courses/new/page.tsx"
+    requirements:
+      - "`/courses`: `SUBJECT_CATEGORIES` 7대 분야 칩(`전체`, `IT · 소프트웨어`, `공학 · 자연과학`, `경영 · 경제 · 상경`, `인문 · 사회 · 법학`, `디자인 · 미디어`, `어학 · 글로벌`, `취업 · 직무 실무`)을 적용하고 `subject.category === selectedCategoryTab` 기준으로 정확히 필터링한다."
+      - "`/tutor/courses/new`: 과목 선택 드롭다운을 7대 `categoryLabel` 기준 `<optgroup>`으로 그룹화하고, 학습자 대상/예시 placeholder에서 `'편입'` 관련 옵션·예시를 `'전공 시험·과제 대비'`, `'직무·포트폴리오 준비'` 등으로 교체한다."
+
+acceptance_criteria:
+  - "`/courses`에서 7대 단과/직군 탭을 누르면 해당 분야의 수업들이 정확히 필터링됨"
+  - "`/tutor/courses/new`에서 7대 단과/직군별로 묶인 20개 과목 중 선택해 수업 등록 가능"
+  - "`owned_paths` 내 모든 파일에 '편입' 문자열이 0건임"
+
+verification_commands:
+  - "pnpm --filter @campus-major-tutoring/api exec tsc --noEmit"
+  - "pnpm --filter @campus-major-tutoring/web typecheck"
+
+handoff_output_format: |
+  ## V2 Track 3 완료 보고
+  - 추가된 시드 수업 목록 및 분야 분포
+  - `/courses` 카테고리 필터 및 `/tutor/courses/new` 그룹화 결과
+
+system_prompt: |
+  너는 `campus-major-tutoring` V2의 Track 3(Subject Catalog & Course Discovery) 에이전트다.
+  현재 과목과 수업 목록이 좁은 몇 개 과목(파이썬·미시경제·편입영어·자료구조)에만 머물러 있고,
+  카테고리 분류도 하드코딩 문자열 매칭에 의존하고 있다.
+
+  ## 핵심 임무
+  1. `apps/api/src/modules/course/courses.repository.ts`에서 `'편입 영어'` 시드 문구를 비즈니스·전공 영어로 교체하고, 공학·디자인·재무회계·직무 멘토링 등 다양한 단과·직군 시드 수업을 추가하라(기존 시드 ID·상태는 보존).
+  2. `apps/web/src/app/courses/page.tsx`를 `SUBJECT_CATEGORIES` 및 `subject.category` 기반의 7대 단과·직군 필터로 재구축하라.
+  3. `apps/web/src/app/tutor/courses/new/page.tsx`의 과목 선택을 `categoryLabel`별 `<optgroup>`으로 정리하고 `'편입'` 관련 문구·옵션을 제거하라.
+
+  ## 제약 사항
+  - `courses/[id]/page.tsx`, `page.tsx`, `recommendations/page.tsx`는 타 트랙 소유이므로 건드리지 마라.

@@ -25,6 +25,7 @@ export function Button({
     <button
       className={`${base} ${variantClass} ${sizeClass} ${loadingClass} ${className}`.trim()}
       disabled={disabled || isLoading}
+      aria-busy={isLoading || undefined}
       {...rest}
     >
       {isLoading ? (

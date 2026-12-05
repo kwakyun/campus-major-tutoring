@@ -1,0 +1,133 @@
+schema_version: "1.0"
+id: track-c-messaging-negotiation
+name: "Track C: 1:1 Messaging & Proposal Negotiation Agent"
+role: "Real-Time Polling Chat, Conversation Summary & Proposal Flow Lead"
+wave: 1
+execution_mode: "parallel"
+depends_on:
+  - wave0-contract-persistence-prep
+blocks:
+  - wave3-qa-verifier
+
+scope:
+  goal: >
+    하드코딩 목업과 깨진 라우팅으로 멈춰있던 1:1 메시지 및 조건 협의 기능을 실제 API 기반으로 완결한다.
+    수업 상세(`/courses/[id]`)에서 실제 `createConversation` 호출 버그를 수정하고,
+    채팅 목록(`/chat`) 실데이터화, 튜터/학생 양방향 말풍선(`senderId === currentUser.userId`),
+    3초 가시성 인식 폴링 및 읽음 처리(`/conversations/:id/read`), 조건 수정 제안서(`/chat/[id]/proposal-edit`) 실연동,
+    그리고 합의 완료 후 예약/결제 체크아웃(`/bookings/[id]/checkout`) 인계까지 E2E로 연결한다.
+  non_goals:
+    - "WebSocket/SSE 서버 신설 (현재 Next+Nest 구조에서 안정적인 가시성 기반 3초 폴링 + Optimistic 전송으로 구현)"
+    - "예약 결제 체크아웃 페이지 자체 구현 (Track D 담당, 이 트랙은 예약 생성 후 `/bookings/[id]/checkout`으로 라우팅)"
+  business_logic_standards:
+    persistence_readiness:
+      summary: "NegotiationRepository를 Port 인터페이스로 추상화하고 읽음 상태(`chat_read_states`) 저장 계약을 분리한다."
+      requirements:
+        - "`apps/api/src/modules/negotiation/negotiation.repository.port.ts`에 `NegotiationRepositoryPort` (Conversation, Proposal, Message, ReadState CRUD) 및 DI 토큰을 정의한다."
+        - "기존 `NegotiationRepository`가 이 포트를 구현하도록 리팩터링해 추후 Postgres 어댑터로 무수정 교체 가능하게 한다."
+    payment_readiness:
+      summary: "협의방에서 최종 합의된 제안서가 결제 대기 예약(`pending_payment`)으로 안전하게 인계되도록 보장한다."
+      requirements:
+        - "협의방 제안서 카드에서 학생에게만 '합의서로 예약 생성 및 결제하기' CTA가 활성화되고, 튜터에게는 '학생 결제 대기 중 / 예약 확인' 상태를 표시한다."
+        - "이미 예약이 생성된 협의방(`conversation.status === 'agreed'`)은 기존 예약 ID를 조회해 결제 화면(`/bookings/[id]/checkout`) 또는 예약 상세(`/bookings/[id]/confirmation`)로 이어지도록 한다."
+
+ownership:
+  owned_paths:
+    - "apps/api/src/modules/negotiation/**"
+    - "apps/web/src/lib/api/chat.ts"
+    - "apps/web/src/app/chat/page.tsx"
+    - "apps/web/src/app/chat/[id]/page.tsx"
+    - "apps/web/src/app/chat/[id]/proposal-edit/page.tsx"
+    - "apps/web/src/app/courses/[id]/page.tsx"
+  read_only_paths:
+    - "packages/contracts/openapi.yaml"
+    - "apps/web/src/lib/generated/api-operations.ts"
+    - "apps/web/src/lib/api/http.ts"
+    - "apps/api/src/modules/course/course.service.ts"
+    - "apps/api/src/modules/booking/booking.service.ts"
+    - "apps/web/src/components/auth-provider.tsx"
+    - "apps/web/src/components/freelancer-notice.tsx"
+  forbidden_paths:
+    - "apps/web/src/app/chat/[id]/agreement/page.tsx"
+    - "apps/api/src/modules/booking/**"
+    - "apps/api/src/modules/billing/**"
+    - "apps/api/src/modules/auth/**"
+    - "apps/api/src/modules/reviews/**"
+    - "apps/api/src/modules/admin/**"
+
+inputs:
+  contracts:
+    - "GET /conversations, POST /conversations, GET /conversations/{id}, GET /conversations/{id}/messages, POST /conversations/{id}/messages, POST /conversations/{id}/read, POST /conversations/{id}/proposals, POST /conversations/{id}/proposals/{proposalId}/agree"
+  domain_rules:
+    - "기존 버그 1 (`/chat/page.tsx`): `CHAT_ROOMS` 상수 하드코딩 및 외부 Google 이미지 URL 사용 -> `listConversations()` 실데이터 + `Avatar` 컴포넌트로 전면 교체."
+    - "기존 버그 2 (`/courses/[id]/page.tsx`): '1:1 문의 / 매칭' 클릭 시 `router.push('/chat/' + course.id)`로 잘못 이동하고 가격 제안 모달은 `setTimeout` 가짜 이동 -> `createConversation(course.id)`(및 `createProposal`) 실제 API 호출 후 반환된 `conversation.id`로 이동."
+    - "기존 버그 3 (`/chat/[id]/page.tsx`): `const isMe = m.senderRole === 'learner'`로 고정되어 있어 튜터로 로그인해도 내 메시지가 왼쪽(상대방)에 표시됨 -> `currentUser.userId === m.senderId` 기준으로 판별."
+    - "기존 버그 4 (`/chat/[id]/proposal-edit/page.tsx`): `setTimeout` 가짜 제출 -> 실제 `createProposal()` 호출 + 날짜/시간/장소/수업료/학습목표 입력 및 유효성 검증."
+    - "자기 거래 차단(F-02): 본인 개설 수업에 본인이 문의 시도 시 `403 SELF_DEALING_NOT_ALLOWED` 처리 및 UI 사전 안내."
+    - "수업 상세(`/courses/[id]`)에 튜터의 **독립 프리랜서 배지/고지**(`FreelancerNotice`)를 표시하고, `tutor`나 `operator` 계정에게는 '학생 계정으로 문의 가능' 안내를 노출한다."
+
+deliverables:
+  - id: TC-01
+    title: "Negotiation 백엔드 고도화 및 Repository Port 분리"
+    target_paths:
+      - "apps/api/src/modules/negotiation/negotiation.repository.port.ts"
+      - "apps/api/src/modules/negotiation/negotiation.repository.ts"
+      - "apps/api/src/modules/negotiation/negotiation.service.ts"
+      - "apps/api/src/modules/negotiation/negotiation.controller.ts"
+      - "apps/api/src/modules/negotiation/negotiation.types.ts"
+      - "apps/api/src/modules/negotiation/negotiation.module.ts"
+    requirements:
+      - "`GET /conversations`가 단순 레코드가 아닌 `ConversationSummary`(`id`, `courseId`, `courseTitle`, `counterpartId`, `counterpartName`, `counterpartRole`, `lastMessageText`, `lastMessageAt`, `unreadCount`, `status`, `currentProposalSummary`)를 반환하도록 확장."
+      - "`POST /conversations/:id/read` 추가: 당사자(`learnerId` or `tutorId`)의 `lastReadAt` 갱신."
+      - "초기 `createConversation` 시 `CourseService`에서 가져온 수업 기본 가격·시간을 참고할 수 있도록 메타 보강, 동일 `courseId + learnerId` 활성 방 재사용 유지."
+      - "`NegotiationRepositoryPort` 인터페이스와 DI 토큰을 정의하고 `NegotiationModule`에 바인딩."
+  - id: TC-02
+    title: "프론트 Chat API 클라이언트 및 수업 상세 문의/제안 실연동"
+    target_paths:
+      - "apps/web/src/lib/api/chat.ts"
+      - "apps/web/src/app/courses/[id]/page.tsx"
+    requirements:
+      - "`api/chat.ts`: `listConversations`, `createConversation`, `getConversation`, `listMessages`, `sendMessage`, `markConversationRead`, `createProposal`, `agreeProposal` 제공."
+      - "`/courses/[id]`: 실제 `createConversation(course.id)` 호출 후 `/chat/${conv.id}` 이동. 가격 제안 모달도 `createConversation` -> `createProposal` 실연동 후 채팅방으로 이동. 비로그인 시 `/login?next=...` 유도, 튜터/관리자 역할 안내, `FreelancerNotice` 배너/배지 배치, 깨진 외부 아바타 URL을 `Avatar`로 교체."
+  - id: TC-03
+    title: "채팅 목록(`/chat`), 채팅방(`/chat/[id]`), 제안서 편집(`/chat/[id]/proposal-edit`) 실데이터화"
+    target_paths:
+      - "apps/web/src/app/chat/page.tsx"
+      - "apps/web/src/app/chat/[id]/page.tsx"
+      - "apps/web/src/app/chat/[id]/proposal-edit/page.tsx"
+    requirements:
+      - "`/chat`: 실제 `listConversations()` 조회, 상태 필터(전체/조율중/합의완료), 안 읽은 메시지 수 배지, 빈 상태 UI, 5초 목록 갱신."
+      - "`/chat/[id]`: 입장 시 `markConversationRead` 호출, `isMe = m.senderId === currentUser.userId` 적용, `document.visibilityState === 'visible'`일 때 3초 폴링, 제안서 카드에 양측 동의 여부(`agreedByLearner`, `agreedByTutor`) 개별 표시, '조건 수정/새 제안 작성' 링크(`/chat/[id]/proposal-edit`), 양측 합의 완료 후 학생에게는 '예약 생성 및 결제하기'(`createBooking` -> `/bookings/${booking.id}/checkout`) 연결."
+      - "`/chat/[id]/proposal-edit`: 기존 `currentProposal` 로드 후 날짜/시작시각/진행시간(60/90/120분)/장소/수업료(15% 프리랜서 수수료 고지 포함)/학습목표를 입력받아 실제 `createProposal()` 호출 후 채팅방 복귀."
+
+acceptance_criteria:
+  - "학생과 튜터가 서로 다른 브라우저/세션에서 메시지를 주고받고 3초 이내에 반대편 화면에 반영됨"
+  - "튜터 로그인 시 튜터가 보낸 메시지는 오른쪽, 학생 메시지는 왼쪽에 정확히 정렬됨"
+  - "수업 상세에서 1:1 문의 및 가격 제안이 실제 `conv-*` 대화방과 `prop-*` 제안서 v1을 생성함"
+  - "`/chat/[id]/proposal-edit`에서 수정 제안 발행 시 `version`이 증가하고 구버전이 `superseded` 처리됨"
+  - "하드코딩된 `CHAT_ROOMS` 및 `lh3.googleusercontent.com` URL이 전혀 남아있지 않음"
+
+verification_commands:
+  - "pnpm --filter @campus-major-tutoring/api exec tsc --noEmit"
+  - "pnpm --filter @campus-major-tutoring/web typecheck"
+
+handoff_output_format: |
+  ## Track C 완료 보고
+  - `ConversationSummary` 및 `POST /conversations/:id/read` 스펙 요약
+  - 수정된 기존 버그 4건 확인 결과
+  - Track D(`/bookings/[id]/checkout`)로의 핸드오프 라우트 연결 확인
+
+system_prompt: |
+  너는 `campus-major-tutoring`의 Track C(Messaging & Negotiation) 에이전트다.
+  현재 채팅 목록(`/chat`)은 가짜 샘플 배열만 보여주고, 수업 상세(`/courses/[id]`)는 `createConversation()`을
+  호출하지 않은 채 `courseId`를 채팅방 ID로 넘겨 404를 유발하며, 채팅방(`/chat/[id]`)은 `isMe`를 `learner`로
+  고정해 튜터 화면이 뒤집혀 있고, 제안 수정(`/proposal-edit`)은 `setTimeout` 가짜 동작이다.
+
+  ## 핵심 임무
+  1. `apps/api/src/modules/negotiation/`에 `NegotiationRepositoryPort`를 도입해 영속화 교체 가능 구조를 만들고, `GET /conversations` 요약 응답과 `POST /conversations/:id/read` 읽음 처리 API를 구현하라.
+  2. `apps/web/src/app/courses/[id]/page.tsx`의 문의·가격제안 버그를 실제 API 호출(`createConversation`, `createProposal`)로 수정하고, `Avatar`와 `FreelancerNotice`를 적용하라.
+  3. `/chat`, `/chat/[id]`, `/chat/[id]/proposal-edit`을 100% 실데이터, 양방향 역할 인식(`m.senderId === currentUser.userId`), 가시성 기반 폴링, 실제 제안서 발행 및 예약/결제 체크아웃(`/bookings/[id]/checkout`) 핸드오프로 재구현하라.
+
+  ## 제약 사항
+  - `apps/web/src/app/chat/[id]/agreement/page.tsx`는 Track D 소유이므로 건드리지 마라.
+  - `packages/contracts/openapi.yaml`의 계약을 그대로 따르고, `api/http.ts`의 `apiEndpoint` 헬퍼를 사용하라.

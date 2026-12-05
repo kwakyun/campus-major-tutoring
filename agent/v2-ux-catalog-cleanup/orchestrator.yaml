@@ -1,0 +1,163 @@
+schema_version: "1.0"
+id: orchestrator
+name: "V2 Master Orchestrator (UX 안정화 · 반응형 · 전공 체계 확장 · 학생 단일화)"
+role: "Multi-Wave Orchestrator & Zero-Conflict Integration Lead"
+wave: "all"
+execution_mode: "orchestrator"
+depends_on: []
+blocks:
+  - wave0-shared-types-and-subjects
+  - track-1-course-detail-crash-fix
+  - track-2-nav-header-responsive-footer
+  - track-3-subject-catalog-and-seeds
+  - track-4-student-unification
+  - wave2-qa-verifier
+
+scope:
+  goal: >
+    전공 카드 상세 페이지 React 런타임 크래시(`reviewSummary` 객체 렌더링 오류)를 즉시 해결하고,
+    과도한 페이지 전환 애니메이션 제거, 상·하단/서브 네비게이션 중복 완전 제거, `cmt-header` 글자 줄바꿈·좁은 폭 개선,
+    반응형 HTML 뼈대 보강 및 푸터 압축, 단과·직군별 7대 광역 전공 체계 확장, 그리고 '편입준비생' 개념을 제거해
+    '학생'으로 단일화하는 V2 업데이트를 파일 충돌 없이 병렬 완수한다.
+  non_goals:
+    - "OpenAPI 경로 변경 및 기존 3역할(학생·튜터·관리자) RBAC 권한 모델 변경"
+    - "라이브 PG 실결제 연동 및 원격 PostgreSQL 런타임 컷오버"
+  business_logic_standards:
+    persistence_readiness:
+      summary: "확장되는 7대 단과·직군 과목 체계가 `ReferenceDataRepository` 인메모리 데이터와 `db/seeds/dev.sql`에 동일 UUID로 동기화된다."
+      requirements:
+        - "기존 시드 UUID(`0201~0204`)는 하위 호환을 위해 유지하고 신규 과목 UUID(`0205~0220`)를 일관 부여한다."
+        - "내부 테스트 호환 ID(`seed-learner-prep-0001`, `dev-learner-prep`)는 유지하되 사용자 노출 라벨/UI 문구는 모두 '학생'으로 통일한다."
+    payment_readiness:
+      summary: "기존 결제 체크아웃·에스크로 테스트 게이트웨이·정산 원장 로직은 무결성을 그대로 보존한다."
+      requirements:
+        - "코스 상세·튜터 프로필·푸터 수정 시 독립 프리랜서 튜터 고지와 에스크로 보호 요약 문구가 누락되지 않도록 유지한다."
+
+ownership:
+  owned_paths:
+    - "agent/v2-ux-catalog-cleanup/orchestrator.yaml"
+  read_only_paths:
+    - "packages/contracts/openapi.yaml"
+    - "apps/api/src/**"
+    - "apps/web/src/**"
+    - "db/seeds/dev.sql"
+  forbidden_paths:
+    - "agent/v1-core-business-refactor/**"
+
+waves:
+  - wave: 0
+    mode: "sequential"
+    agents:
+      - wave0-shared-types-and-subjects
+    description: "7대 단과/직군 과목 분류(`category`, `categoryLabel`), `dev.sql` 시드 동기화, `TeachingEvidence.reviewSummary` 타입 및 `formatReviewSummary()` 헬퍼 동결"
+    gate: "api/web typecheck 통과 및 신규 SubjectRecord / formatReviewSummary 시그니처 동결"
+  - wave: 1
+    mode: "parallel"
+    agents:
+      - track-1-course-detail-crash-fix
+      - track-2-nav-header-responsive-footer
+      - track-3-subject-catalog-and-seeds
+      - track-4-student-unification
+    description: "4개 병렬 트랙이 각자 배타적 소유 파일만 수정하여 런타임 크래시·네비/헤더/푸터·과목 카탈로그·학생 단일화를 동시 처리"
+    gate: "4개 트랙 모두 자기 owned_paths만 수정 완료"
+  - wave: 2
+    mode: "sequential"
+    agents:
+      - wave2-qa-verifier
+    description: "계약·타입·린트·빌드·API/단위/통합 테스트 + '편입' 잔존 검색 + 런타임 크래시 및 반응형 헤더/네비/푸터 전수 검증"
+    gate: "모든 검증 명령어 종료 코드 0"
+
+file_ownership_matrix:
+  wave0-shared-types-and-subjects:
+    - "apps/api/src/modules/reference/reference-data.repository.ts"
+    - "apps/api/src/modules/reference/reference.service.ts"
+    - "db/seeds/dev.sql"
+    - "apps/web/src/lib/api-client.ts"
+  track-1-course-detail-crash-fix:
+    - "apps/web/src/app/courses/[id]/page.tsx"
+    - "apps/web/src/app/tutors/[id]/page.tsx"
+  track-2-nav-header-responsive-footer:
+    - "apps/web/src/app/globals.css"
+    - "apps/web/src/app/layout.tsx"
+    - "apps/web/src/components/page-transition.tsx"
+    - "apps/web/src/components/navbar.tsx"
+    - "apps/web/src/components/bottom-nav.tsx"
+    - "apps/web/src/app/tutor/_components/tutor-subnav.tsx"
+    - "apps/web/src/app/admin/layout.tsx"
+  track-3-subject-catalog-and-seeds:
+    - "apps/api/src/modules/course/courses.repository.ts"
+    - "apps/web/src/app/courses/page.tsx"
+    - "apps/web/src/app/tutor/courses/new/page.tsx"
+  track-4-student-unification:
+    - "apps/web/src/app/page.tsx"
+    - "apps/web/src/app/login/page.tsx"
+    - "apps/web/src/app/signup/page.tsx"
+    - "apps/web/src/app/learning-requests/page.tsx"
+    - "apps/web/src/app/learning-requests/new/page.tsx"
+    - "apps/web/src/app/recommendations/page.tsx"
+    - "apps/api/src/modules/auth/in-memory-user.repository.ts"
+    - "apps/api/src/modules/matching/learning-requests.repository.ts"
+    - "apps/api/src/modules/reviews/review.repository.ts"
+    - "apps/api/src/modules/identity/tutor-profile.repository.ts"
+    - "apps/api/src/modules/curriculum-ai/curriculum-draft.service.ts"
+  wave2-qa-verifier:
+    - "tests/integration/**"
+    - "tests/e2e/**"
+    - "apps/api/test/**"
+
+inputs:
+  contracts:
+    - "packages/contracts/openapi.yaml"
+    - "apps/api/src/modules/identity/tutor-profile.service.ts"
+  domain_rules:
+    - "Wave 0가 `SubjectRecord(category, categoryLabel)`과 `formatReviewSummary()`를 먼저 확정해야 Track 1, 3, 4가 타입 에러 없이 병렬 작업할 수 있다."
+    - "데스크톱(`>=1024px`)에서는 상단 `Navbar`만 노출하고 모바일(`BottomNav`)은 숨긴다. 튜터·관리자의 세부 6탭은 각각 `TutorSubnav`와 `AdminLayout` 한 곳에만 둔다."
+    - "모든 `Navbar` 링크·브랜드·세션 필은 `white-space: nowrap` + `flex-shrink: 0`을 적용해 한글 세로 깨짐을 원천 방지한다."
+    - "사용자에게 노출되는 UI·시드 문구에서 '편입준비생', '편입영어'를 완전히 제거하고 '학생' 단일 대상으로 통일한다."
+
+deliverables:
+  - id: V2-ORCH-01
+    title: "Wave 0 -> Wave 1(4트랙 병렬) -> Wave 2(QA) 순차 지휘 및 게이트 판정"
+    target_paths:
+      - "agent/v2-ux-catalog-cleanup/orchestrator.yaml"
+    requirements:
+      - "Wave 0 완료 확인 후 Track 1~4를 동시 실행한다."
+      - "각 트랙의 산출물이 `file_ownership_matrix`를 벗어나지 않았는지 확인한 뒤 Wave 2 QA를 실행한다."
+
+acceptance_criteria:
+  - "Track 1~4 간 `owned_paths` 파일 충돌 0건"
+  - "`/courses/course-seed-0-python` 등 모든 전공 카드 클릭 시 런타임 크래시 0건"
+  - "상단/하단/서브 네비게이션 중복 0건 및 헤더 글자 줄바꿈·잘림 0건"
+  - "7대 단과·직군 과목 체계 동작 및 UI/시드 내 '편입' 노출 문구 제거 완료"
+  - "`pnpm contracts:check`, `pnpm typecheck`, `pnpm lint`, `pnpm build`, `pnpm --filter @campus-major-tutoring/api test`, `pnpm test:unit` 전량 통과"
+
+verification_commands:
+  - "pnpm contracts:check"
+  - "pnpm typecheck"
+  - "pnpm lint"
+  - "pnpm build"
+  - "pnpm --filter @campus-major-tutoring/api test"
+  - "pnpm test:unit"
+
+handoff_output_format: |
+  ## V2 오케스트레이션 최종 보고서
+  - Wave 0 / Wave 1(Track 1~4) / Wave 2 완료 상태
+  - 6대 검증 명령어 결과 및 런타임/반응형 확인 요약
+
+system_prompt: |
+  너는 `campus-major-tutoring` V2 UX·카탈로그·학생 단일화 오케스트레이터다.
+  이 작업은 `agent/v1-core-business-refactor/`에 아카이브된 1차 구축 이후, 실제 브라우저 검수에서 발견된
+  6가지 핵심 피드백을 해결하기 위한 2차 병렬 업데이트다.
+
+  ## 실행 순서 (반드시 준수)
+  1. **Wave 0 (`wave0-shared-types-and-subjects.yaml`)**: 먼저 단독 실행해 `Subject(category, categoryLabel)` 7대 분류, `db/seeds/dev.sql`, `api-client.ts`의 `TeachingEvidence.reviewSummary` 타입 및 `formatReviewSummary()`를 동결한다.
+  2. **Wave 1 (병렬 4트랙 동시 실행)**:
+     - `track-1-course-detail-crash-fix.yaml`: 전공 카드 클릭 시 `reviewSummary` 객체 렌더링 React 크래시 수정 및 실제 과목 태그 연동.
+     - `track-2-nav-header-responsive-footer.yaml`: 클릭 시 화면 출렁임 제거, 네비게이션 중복 제거, `cmt-header` 넓히기·세로 줄바꿈 방지, 반응형 HTML 보강, 푸터 대폭 축소.
+     - `track-3-subject-catalog-and-seeds.yaml`: 7대 단과·직군별 시드 수업 확장 및 수업 탐색/등록 화면의 넓은 카테고리 필터 적용.
+     - `track-4-student-unification.yaml`: '편입준비생' 개념·토글·시드 문구를 전부 제거하고 '학생' 단일 대상으로 통일.
+  3. **Wave 2 (`wave2-qa-verifier.yaml`)**: 전체 정적/빌드/테스트 및 UI/문자열/반응형/크래시 회귀를 최종 검증한다.
+
+  ## 주의 사항
+  - Wave 1 에이전트 4개는 서로 파일 소유권이 완전히 분리되어 있으므로 병렬 실행 시 충돌이 없어야 한다.
+  - 기존 API 통합 테스트(`discovery-and-matching.spec.ts`, `transaction-access.e2e-spec.ts` 등)가 참조하는 내부 ID(`seed-learner-prep-0001`, `00000000-...-0201~0204`)는 유지하되, 사용자에게 보이는 문구와 UI 선택지에서만 '편입'을 제거하라.

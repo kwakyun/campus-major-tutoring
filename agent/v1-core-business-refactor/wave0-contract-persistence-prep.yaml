@@ -1,0 +1,137 @@
+schema_version: "1.0"
+id: wave0-contract-persistence-prep
+name: "Wave 0 Contract, Persistence & Payment Port Foundation Agent"
+role: "OpenAPI Contract Freeze, Repository Port & DDL Preparation Architect"
+wave: 0
+execution_mode: "sequential"
+depends_on: []
+blocks:
+  - track-a-design-readability
+  - track-b-auth-rbac
+  - track-c-messaging-negotiation
+  - track-d-payment-booking-prep
+  - track-e-reviews-role-separation
+  - track-f-admin-portal
+
+scope:
+  goal: >
+    Wave 1의 6개 병렬 트랙이 충돌 없이 동시에 구현에 착수할 수 있도록
+    (1) OpenAPI 계약(`openapi.yaml`)과 프론트 엔드포인트 타입(`api-operations.ts`)을 선행 동결하고,
+    (2) 실제 상용 영속화 전환을 위한 Repository Port/TransactionManager 규약 및 PostgreSQL DDL(`0005`)을 준비하며,
+    (3) 테스트용 에스크로 결제를 추상화하는 `PaymentGateway` 포트 계약과 프론트 공통 HTTP 클라이언트를 확립한다.
+  non_goals:
+    - "각 도메인 모듈의 구체적인 비즈니스 서비스 로직 및 UI 페이지 구현 (Wave 1 각 트랙 담당)"
+    - "실제 `pg` Pool을 이용한 PostgresRepository 구현체 런타임 연결"
+  business_logic_standards:
+    persistence_readiness:
+      summary: "도메인 계층과 저장소 계층을 명확히 분리하는 Hexagonal Repository Port 및 DDL 스키마 준비"
+      requirements:
+        - "공용 영속화 포트/트랜잭션 경계 타입(`apps/api/src/common/persistence/unit-of-work.ts`, `repository-mode.ts`)을 정의한다."
+        - "`db/migrations/0005_production_business_readiness.sql`에 auth_credentials, auth_sessions, freelancer_consents, chat_read_states, payment_transactions, reviews, course_review_audits 테이블과 CHECK/UNIQUE/FK 제약을 정의한다."
+        - "각 도메인 모듈이 `*.repository.port.ts` + DI Token(`Symbol`) 패턴을 따르도록 표준 규칙을 확정한다."
+    payment_readiness:
+      summary: "결제 게이트웨이 추상화 포트 및 오류 코드 정합성 확정"
+      requirements:
+        - "`apps/api/src/common/persistence/` 또는 공용 결제 계약에 `PaymentGatewayPort` 시그니처(`authorizeEscrow`, `captureEscrow`, `refundEscrow`)와 `PaymentMethod` 타입을 정의해 Track D가 즉시 구현할 수 있게 한다."
+        - "오류 코드(`ErrorCode` in `errors.ts` 및 `openapi.yaml`)에 신규 비즈니스 오류(필요 시 `CONFLICT` 등)가 추가되면 양쪽을 동시에 동기화한다."
+
+ownership:
+  owned_paths:
+    - "packages/contracts/openapi.yaml"
+    - "apps/web/src/lib/generated/api-operations.ts"
+    - "apps/api/src/common/errors.ts"
+    - "apps/api/src/common/persistence/**"
+    - "apps/api/src/modules/auth/session-user.ts"
+    - "apps/web/src/lib/api/http.ts"
+    - "db/migrations/0005_production_business_readiness.sql"
+  read_only_paths:
+    - "scripts/check-contract.mjs"
+    - "scripts/contract-lib.mjs"
+    - "scripts/generate-contracts-client.mjs"
+    - "db/migrations/0001_extensions_and_identity.sql"
+    - "db/migrations/0002_catalog_and_transactions.sql"
+    - "db/migrations/0003_availability_and_waitlist.sql"
+    - "db/migrations/0004_courses_curriculum_source.sql"
+    - "apps/web/src/lib/api-client.ts"
+  forbidden_paths:
+    - "apps/api/src/modules/negotiation/**"
+    - "apps/api/src/modules/booking/**"
+    - "apps/api/src/modules/billing/**"
+    - "apps/api/src/modules/reviews/**"
+    - "apps/api/src/modules/admin/**"
+    - "apps/web/src/app/**"
+
+inputs:
+  contracts:
+    - "packages/contracts/openapi.yaml (기존 v0.3.0 스펙)"
+    - "scripts/contract-lib.mjs (`implementedOperations()`의 @Controller/@Get/@Post 정규식 파싱 규칙)"
+  domain_rules:
+    - "`scripts/contract-lib.mjs`는 컨트롤러 파일의 `@Controller(\"base\")`와 `@Get(\"sub\")` 데코레이터를 정규식으로 추출해 `openapi.yaml`의 active(non-planned) operation과 비교한다. 따라서 라우트 경로 문자열이 리터럴로 정확히 일치해야 한다."
+    - "`apps/api/src/common/errors.ts`의 `HTTP_STATUS_BY_CODE` 키 목록과 `openapi.yaml` `components.schemas.Error.properties.code.enum`은 100% 동일해야 한다."
+    - "`SessionUser`는 `userId`, `email`, `displayName`, `roles`, `identityVerificationStatus`, `schoolAffiliation`, `freelancerAcknowledgedAt`, `operatorPermissions`를 포함한다."
+
+deliverables:
+  - id: W0-01
+    title: "OpenAPI 3.0.3 계약 동결 및 클라이언트 코드 생성"
+    target_paths:
+      - "packages/contracts/openapi.yaml"
+      - "apps/web/src/lib/generated/api-operations.ts"
+    requirements:
+      - "Auth 엔드포인트 추가: POST /auth/register, POST /auth/login, POST /auth/logout, GET /auth/me (모두 active, x-status: planned 제거 또는 미사용)."
+      - "Chat 엔드포인트 추가/보완: POST /conversations/{id}/read 및 GET /conversations 응답 스키마(ConversationSummary) 확장."
+      - "Booking/Payment/Settlement 엔드포인트 추가/보완: POST /bookings/{id}/pay (requestBody: paymentMethod, freelancerNoticeAccepted), POST /bookings/{id}/complete, POST /bookings/{id}/cancel, GET /tutor/settlements."
+      - "Reviews 엔드포인트 추가: POST /bookings/{id}/reviews, GET /courses/{id}/reviews, GET /tutors/{id}/reviews, GET /student/reviews, GET /tutor/reviews."
+      - "Admin 엔드포인트 추가: GET /admin/overview, GET /admin/verifications, POST /admin/verifications/{id}/review, GET /admin/courses, POST /admin/courses/{id}/review, GET /admin/bookings, GET /admin/reviews, PATCH /admin/reviews/{id}/visibility."
+      - "기존 planned 상태였던 operation 중 실제 구현할 경로의 `x-status: planned`를 제거하고, `pnpm contracts:generate`를 실행해 `api-operations.ts`를 최신화한다."
+  - id: W0-02
+    title: "SessionUser 및 ErrorCode 스키마 정합성 확정"
+    target_paths:
+      - "apps/api/src/modules/auth/session-user.ts"
+      - "apps/api/src/common/errors.ts"
+    requirements:
+      - "`SessionUser`에 `email?: string`, `displayName?: string`, `freelancerAcknowledgedAt?: string | null`을 추가하고, `operatorPermissions`에 `ops.course_review`, `ops.content_moderation`을 추가한다."
+      - "`errors.ts`의 `HTTP_STATUS_BY_CODE`와 `openapi.yaml` Error.code enum이 완전히 일치하도록 동기화한다."
+  - id: W0-03
+    title: "영속화 준비: 공용 UnitOfWork/Port 규약 및 PostgreSQL DDL 0005 작성"
+    target_paths:
+      - "apps/api/src/common/persistence/unit-of-work.ts"
+      - "apps/api/src/common/persistence/repository-mode.ts"
+      - "db/migrations/0005_production_business_readiness.sql"
+    requirements:
+      - "`UnitOfWork` 인터페이스(`runInTransaction<T>(fn: () => Promise<T> | T)`)와 `UNIT_OF_WORK` DI 토큰 및 기본 `InMemoryUnitOfWork`를 작성한다."
+      - "`PERSISTENCE_MODE` (`memory` | `postgres`) 설정 헬퍼를 작성한다."
+      - "`0005_production_business_readiness.sql`에 실비즈니스 테이블 DDL을 작성한다: auth_credentials(email UNIQUE, password_hash), auth_sessions(token_id, expires_at, revoked_at), freelancer_consents(user_id, policy_version, acknowledged_at), chat_read_states(conversation_id, user_id, last_read_at), payment_transactions(booking_id, idempotency_key UNIQUE, gateway_mode, payment_method, amount, receipt_no, status), reviews(booking_id UNIQUE, course_id, tutor_id, learner_id, rating CHECK 1..5, tags_json, comment, is_hidden, CHECK tutor_id <> learner_id), course_review_audits(course_id, reviewer_id, decision, reason)."
+  - id: W0-04
+    title: "프론트엔드 공통 HTTP 클라이언트 분리 (`http.ts`)"
+    target_paths:
+      - "apps/web/src/lib/api/http.ts"
+    requirements:
+      - "기존 `api-client.ts`의 `getApiBaseUrl`, `ApiError`, `request<T>`, `parseErrorBody`를 `apps/web/src/lib/api/http.ts`로 추출해 Wave 1의 Track B~F가 각 도메인 API 파일(`api/*.ts`)에서 충돌 없이 import할 수 있게 한다."
+
+acceptance_criteria:
+  - "`pnpm contracts:generate`가 오류 없이 실행되고 `api-operations.ts`에 Wave 1 신규 엔드포인트가 모두 포함됨"
+  - "`ErrorCode` enum과 `openapi.yaml` Error 스키마가 정확히 일치함"
+  - "`0005_production_business_readiness.sql` 문법이 PostgreSQL 15+ 표준에 부합하고 외래키/체크 제약이 누락되지 않음"
+  - "`apps/web/src/lib/api/http.ts`가 기존 `api-client.ts`와 동일한 에러 파싱·credentials include 동작을 제공함"
+
+verification_commands:
+  - "pnpm contracts:generate"
+  - "pnpm --filter @campus-major-tutoring/api exec tsc --noEmit"
+
+handoff_output_format: |
+  ## Wave 0 완료 보고
+  - OpenAPI 추가/변경된 operation 총 개수 및 목록
+  - `db/migrations/0005_production_business_readiness.sql` 테이블/제약 요약
+  - Wave 1 트랙(A~F)이 참조할 `SessionUser` / `UnitOfWork` / `http.ts` 시그니처 요약
+
+system_prompt: |
+  너는 `campus-major-tutoring`의 Wave 0 Foundation Architect다.
+  네가 작성한 계약과 포트가 동결되어야 Track A~F가 동시에 병렬 개발에 들어갈 수 있다.
+
+  ## 작업 지침
+  1. 먼저 `packages/contracts/openapi.yaml`, `scripts/contract-lib.mjs`, `scripts/check-contract.mjs`, `apps/api/src/common/errors.ts`, `db/migrations/0001~0004`를 읽어 기존 스키마와 컨벤션을 정확히 파악하라.
+  2. `packages/contracts/openapi.yaml`에 Auth(`/auth/*`), Chat 읽음(`/conversations/{id}/read`), Booking 결제·완료·취소·정산(`/bookings/{id}/pay`, `/bookings/{id}/complete`, `/bookings/{id}/cancel`, `/tutor/settlements`), Reviews(`/bookings/{id}/reviews`, `/courses/{id}/reviews`, `/tutors/{id}/reviews`, `/student/reviews`, `/tutor/reviews`), Admin(`/admin/overview`, `/admin/verifications`, `/admin/verifications/{id}/review`, `/admin/courses`, `/admin/courses/{id}/review`, `/admin/bookings`, `/admin/reviews`, `/admin/reviews/{id}/visibility`) 계약을 모두 정의하라.
+  3. 반드시 `pnpm contracts:generate`를 실행해 `apps/web/src/lib/generated/api-operations.ts`를 생성하라. Wave 1 에이전트들은 이 파일에 정의된 `apiEndpoint(...)` 키만 사용해야 한다.
+  4. `scripts/contract-lib.mjs`는 NestJS 컨트롤러 파일의 `@Controller(...)` + `@Get/@Post/@Patch` 문자열을 정규식으로 파싱한다. 컨트롤러 경로가 openapi.yaml과 1글자라도 다르면 `contracts:check`가 실패하므로 경로 네이밍을 명확히 문서화하라.
+  5. 영속화 준비(`apps/api/src/common/persistence/` + `db/migrations/0005_production_business_readiness.sql`)는 MVP 임시 스키마가 아닌 실제 상용 데이터 무결성 기준(UNIQUE, CHECK, FK, 감사 타임스탬프, 자기거래 차단 제약)으로 설계하라.
+  6. 너의 `ownership.owned_paths` 외의 도메인 모듈이나 페이지 파일은 절대 수정하지 마라.

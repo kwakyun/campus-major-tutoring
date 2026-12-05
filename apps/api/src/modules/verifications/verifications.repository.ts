@@ -1,23 +1,16 @@
 import { Injectable } from "@nestjs/common";
 import { ResettableForTest } from "../../common/resettable";
+import {
+  VerificationRecord,
+  VerificationRepositoryPort,
+  VerificationStatus,
+  VerificationType,
+} from "./verification.repository.port";
 
-export interface VerificationRecord {
-  id: string;
-  userId: string;
-  type: "school_enrollment" | "major" | "career" | "certification";
-  status: "self_reported" | "pending" | "verified" | "rejected";
-  evidenceKey: string | null;
-  rejectionReason: string | null;
-}
+export type { VerificationRecord, VerificationStatus, VerificationType };
 
-/**
- *기반 단계의 임시 인메모리 저장소. 실제 PostgreSQL 테이블(`verifications`)은
- * S03-T02(db/migrations)에서 스키마가 생성되고, S04에서 이 리포지토리가 실제
- * DB 접근으로 교체된다. 지금은 "본인/제3자 접근 제어" 규칙을 검증 가능하게
- * 시연하는 것이 목적이다(S03-T05 acceptance: 상대방 증빙 조회 거절).
- */
 @Injectable()
-export class VerificationsRepository implements ResettableForTest {
+export class VerificationsRepository implements VerificationRepositoryPort, ResettableForTest {
   private records: VerificationRecord[] = [];
   private seq = 1;
 
@@ -28,7 +21,6 @@ export class VerificationsRepository implements ResettableForTest {
   /**
    * 시드 상태로 되돌린다.
    * IMP-01-R6: APP_ENV=local에서만 seed-tutor-0003의 재학 인증 1건을 verified로 둔다.
-   * 운영 심사 흐름(M6 영지식 신원 증명)이 생기기 전까지 인증 화면을 검증하기 위한 개발 데이터다.
    */
   resetForTest(): void {
     this.records = [];
@@ -40,19 +32,25 @@ export class VerificationsRepository implements ResettableForTest {
         type: "school_enrollment",
         status: "verified",
         evidenceKey: null,
+        reviewedBy: "seed-operator-0001",
+        reviewedAt: "2026-09-01T00:00:00.000Z",
         rejectionReason: null,
+        createdAt: "2026-09-01T00:00:00.000Z",
       });
     }
   }
 
-  create(userId: string, type: VerificationRecord["type"], evidenceKey: string): VerificationRecord {
+  create(userId: string, type: VerificationType, evidenceKey: string): VerificationRecord {
     const record: VerificationRecord = {
       id: `verification-${this.seq++}`,
       userId,
       type,
       status: "pending",
       evidenceKey,
+      reviewedBy: null,
+      reviewedAt: null,
       rejectionReason: null,
+      createdAt: new Date().toISOString(),
     };
     this.records.push(record);
     return record;
@@ -64,5 +62,26 @@ export class VerificationsRepository implements ResettableForTest {
 
   findById(id: string): VerificationRecord | undefined {
     return this.records.find((r) => r.id === id);
+  }
+
+  listAll(status?: VerificationStatus): VerificationRecord[] {
+    if (!status) return [...this.records];
+    return this.records.filter((r) => r.status === status);
+  }
+
+  updateReview(
+    id: string,
+    reviewerId: string,
+    decision: "verified" | "rejected",
+    rejectionReason?: string | null,
+  ): VerificationRecord | undefined {
+    const record = this.records.find((r) => r.id === id);
+    if (!record) return undefined;
+
+    record.status = decision;
+    record.reviewedBy = reviewerId;
+    record.reviewedAt = new Date().toISOString();
+    record.rejectionReason = decision === "rejected" ? (rejectionReason ?? null) : null;
+    return record;
   }
 }

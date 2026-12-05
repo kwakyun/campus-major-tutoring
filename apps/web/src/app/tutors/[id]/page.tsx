@@ -10,6 +10,9 @@ import {
   type TutorPublicProfile,
 } from "../../../lib/api-client";
 import { VerificationBadges } from "../../../components/verification-badges";
+import { Avatar } from "../../../components/avatar";
+import { FreelancerNotice } from "../../../components/freelancer-notice";
+import { listTutorReviews, type ReviewRecord } from "../../../lib/api/reviews";
 
 /**
  * 교육자 공개 프로필.
@@ -22,6 +25,7 @@ export default function EducatorProfilePage() {
 
   const [profile, setProfile] = useState<TutorPublicProfile | null>(null);
   const [courses, setCourses] = useState<CourseRecord[]>([]);
+  const [reviews, setReviews] = useState<ReviewRecord[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [errorText, setErrorText] = useState<string | null>(null);
 
@@ -32,9 +36,14 @@ export default function EducatorProfilePage() {
       setIsLoading(true);
       setErrorText(null);
       try {
-        const [p, list] = await Promise.all([getTutorPublicProfile(tutorId), listCourses({})]);
+        const [p, list, tutorReviews] = await Promise.all([
+          getTutorPublicProfile(tutorId),
+          listCourses({}),
+          listTutorReviews(tutorId).catch(() => [] as ReviewRecord[]),
+        ]);
         if (!isMounted) return;
         setProfile(p);
+        setReviews(tutorReviews);
         // IMP-01-R8: 공개(published) 수업 중 이 튜터의 수업만 보여준다.
         setCourses(list.items.filter((c) => c.tutorId === tutorId));
       } catch (err) {
@@ -109,26 +118,11 @@ export default function EducatorProfilePage() {
           boxShadow: "var(--shadow-sm)",
         }}
       >
-        <div
-          aria-hidden="true"
-          style={{
-            width: "88px",
-            height: "88px",
-            borderRadius: "50%",
-            background: "var(--bg-ivory)",
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "center",
-            color: "var(--text-muted)",
-          }}
-        >
-          <span className="material-symbols-outlined" style={{ fontSize: "44px" }}>
-            person
-          </span>
-        </div>
+        <Avatar name={displayName} role="tutor" size="xl" />
         <h1 style={{ fontSize: "1.6rem", fontWeight: 800, color: "var(--charcoal-deep)", margin: 0 }}>
           {isLoading ? "불러오는 중…" : displayName}
         </h1>
+        <FreelancerNotice variant="badge" />
         {affiliation && (
           <p style={{ fontSize: "0.9rem", color: "var(--text-muted)", margin: 0 }}>
             {affiliation} <span style={{ fontSize: "0.78rem" }}>(본인 기재)</span>
@@ -181,11 +175,67 @@ export default function EducatorProfilePage() {
       </section>
 
       <section style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
-        <h2 style={{ fontSize: "1.05rem", fontWeight: 800, color: "var(--charcoal-deep)", margin: 0 }}>수강생 후기</h2>
-        {/* IMP-01-R5: 후기 데이터가 생기기 전까지 숫자나 예시 후기를 보여주지 않는다. */}
-        <p style={{ margin: 0, fontSize: "0.88rem", color: "var(--text-muted)" }}>
-          {evidence?.reviewSummary ?? "아직 후기가 없습니다"}
-        </p>
+        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "12px" }}>
+          <h2 style={{ fontSize: "1.05rem", fontWeight: 800, color: "var(--charcoal-deep)", margin: 0 }}>
+            수강생 후기 ({reviews.length})
+          </h2>
+          {reviews.length > 0 && (
+            <span style={{ fontSize: "0.86rem", fontWeight: 800, color: "var(--primary-olive)" }}>
+              평균 ★ {(reviews.reduce((sum, r) => sum + r.rating, 0) / reviews.length).toFixed(1)}
+            </span>
+          )}
+        </div>
+        {reviews.length === 0 ? (
+          <p style={{ margin: 0, fontSize: "0.88rem", color: "var(--text-muted)" }}>
+            아직 등록된 수강생 후기가 없습니다.
+          </p>
+        ) : (
+          <div style={{ display: "flex", flexDirection: "column", gap: "10px" }}>
+            {reviews.map((r) => (
+              <div
+                key={r.id}
+                className="cmt-card"
+                style={{ padding: "16px 18px", background: "var(--bg-surface)", display: "flex", flexDirection: "column", gap: "6px" }}
+              >
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                  <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
+                    <strong style={{ fontSize: "0.88rem", color: "var(--charcoal-deep)" }}>{r.learnerDisplayName}</strong>
+                    <span style={{ fontSize: "0.84rem", fontWeight: 800, color: "var(--primary-olive)" }}>
+                      {"★".repeat(r.rating)}{"☆".repeat(5 - r.rating)}
+                    </span>
+                  </div>
+                  <span style={{ fontSize: "0.78rem", color: "var(--text-muted)" }}>
+                    {new Date(r.createdAt).toLocaleDateString()}
+                  </span>
+                </div>
+                {r.tags.length > 0 && (
+                  <div style={{ display: "flex", gap: "6px", flexWrap: "wrap" }}>
+                    {r.tags.map((tag) => (
+                      <span
+                        key={tag}
+                        style={{
+                          fontSize: "0.74rem",
+                          fontWeight: 700,
+                          padding: "2px 8px",
+                          borderRadius: "var(--radius-full)",
+                          background: "var(--bg-ivory)",
+                          color: "var(--charcoal-deep)",
+                        }}
+                      >
+                        #{tag}
+                      </span>
+                    ))}
+                  </div>
+                )}
+                {r.comment && (
+                  <p style={{ margin: 0, fontSize: "0.88rem", color: "var(--charcoal-deep)", lineHeight: 1.55 }}>
+                    {r.comment}
+                  </p>
+                )}
+              </div>
+            ))}
+          </div>
+        )}
       </section>
     </div>
   );

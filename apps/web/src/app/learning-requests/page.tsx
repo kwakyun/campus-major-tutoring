@@ -13,6 +13,7 @@ import {
   ApiError,
 } from "../../lib/api-client";
 import { Button, Card, CardBody, CardFooter, CardHeader, StatusBadge } from "@campus-major-tutoring/ui";
+import { RoleGuard } from "../../components/role-guard";
 
 export default function LearningRequestsPage() {
   const [requests, setRequests] = useState<LearningRequestRecord[]>([]);
@@ -105,7 +106,8 @@ export default function LearningRequestsPage() {
   }
 
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: "28px" }}>
+    <RoleGuard allowedRoles={["learner"]}>
+      <div style={{ display: "flex", flexDirection: "column", gap: "28px" }}>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-end", flexWrap: "wrap", gap: "16px" }}>
         <div>
           <div style={{ display: "flex", alignItems: "center", gap: "6px", marginBottom: "8px" }}>
@@ -312,6 +314,7 @@ export default function LearningRequestsPage() {
           ))}
         </div>
       )}
-    </div>
+      </div>
+    </RoleGuard>
   );
 }

@@ -4,7 +4,7 @@ import { IdempotencyStore } from "../../common/idempotency.store";
 import { SessionUser } from "../auth/session-user";
 import { AvailabilityService } from "../availability/availability.service";
 import { ReferenceService } from "../reference/reference.service";
-import { CourseRecord, CurriculumVersionRecord, isPubliclyVisible, TimeWindow } from "./course.types";
+import { CourseRecord, CourseStatus, CurriculumVersionRecord, isPubliclyVisible, TimeWindow } from "./course.types";
 import { CoursesRepository, CreateCourseInput, ListPublicCoursesFilter, UpdateCourseInput } from "./courses.repository";
 
 export interface CandidateQuery {
@@ -83,6 +83,9 @@ export class CourseService {
 
   update(user: SessionUser, id: string, body: UpdateCourseInput): CourseRecord {
     requireTutor(user);
+    if (body.status === "published") {
+      throw new DomainError("FORBIDDEN", "수업 공개 승인은 관리자 심사 후에만 가능합니다.");
+    }
     if (body.subjectId !== undefined || body.lifeZoneId !== undefined) {
       const current = this.courses.requireOwned(id, user.userId);
       this.reference.requireSubject(body.subjectId ?? current.subjectId);
@@ -103,6 +106,20 @@ export class CourseService {
     requireTutor(user);
     this.courses.requireOwned(courseId, user.userId);
     return this.courses.listVersions(courseId);
+  }
+
+  /** Track F(AdminModule) 전용 전체 수업 목록 조회 */
+  listCoursesForAdmin(status?: CourseStatus): CourseRecord[] {
+    return this.courses.listAll(status);
+  }
+
+  /** Track F(AdminModule) 전용 수업 심사 승인/반려 */
+  adminReviewCourse(
+    courseId: string,
+    decision: "approve" | "reject",
+    reason?: string,
+  ): CourseRecord {
+    return this.courses.adminReview(courseId, decision, reason);
   }
 
   /** 공개 프로필의 교육 근거(published 수업의 설명·기대 결과). */

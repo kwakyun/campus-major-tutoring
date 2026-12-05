@@ -14,6 +14,7 @@ import {
   type TutorBadgeSummary,
 } from "../../lib/api-client";
 import { VerificationBadges } from "../../components/verification-badges";
+import { FreelancerNotice } from "../../components/freelancer-notice";
 import { Button, StatusBadge } from "@campus-major-tutoring/ui";
 
 const CATEGORY_TABS = [
@@ -431,6 +432,7 @@ function CoursesPageContent() {
                     >
                       {subjectName}
                     </span>
+                    <FreelancerNotice variant="badge" />
                     <VerificationBadges badges={tutorSummaries[c.tutorId]?.verificationBadges} />
                     {(c.id.includes("python") || c.learningGoal.includes("파이썬")) && (
                       <span

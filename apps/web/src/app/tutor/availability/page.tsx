@@ -10,6 +10,8 @@ import {
   ApiError,
 } from "../../../lib/api-client";
 import { Button, Card, CardBody } from "@campus-major-tutoring/ui";
+import { RoleGuard } from "../../../components/role-guard";
+import { TutorSubnav } from "../_components/tutor-subnav";
 
 const DAYS = [
   { val: 1, label: "월요일" },
@@ -22,6 +24,14 @@ const DAYS = [
 ];
 
 export default function TutorAvailabilityPage() {
+  return (
+    <RoleGuard allowedRoles={["tutor"]}>
+      <TutorAvailabilityContent />
+    </RoleGuard>
+  );
+}
+
+function TutorAvailabilityContent() {
   const [windows, setWindows] = useState<TimeWindow[]>([
     { start: "14:00", end: "16:00", dayOfWeek: 1 },
     { start: "18:00", end: "21:00", dayOfWeek: 3 },
@@ -91,18 +101,8 @@ export default function TutorAvailabilityPage() {
 
   return (
     <div style={{ maxWidth: "680px", margin: "0 auto", display: "flex", flexDirection: "column", gap: "24px" }}>
+      <TutorSubnav />
       <div className="cmt-section-header">
-        <div style={{ display: "flex", gap: "12px", marginBottom: "8px", fontSize: "0.85rem" }}>
-          <Link href="/tutor/courses" style={{ color: "var(--text-muted)" }}>
-            내 수업 관리
-          </Link>
-          <span>·</span>
-          <Link href="/tutor/profile" style={{ color: "var(--text-muted)" }}>
-            프로필 및 경력
-          </Link>
-          <span>·</span>
-          <span style={{ color: "var(--primary)", fontWeight: 700 }}>가능 시간 설정</span>
-        </div>
         <h1 className="cmt-section-title">수업 가능 시간 관리</h1>
         <p className="cmt-section-subtitle">
           주간 반복 가능한 수업 시간대를 등록해두면 추천 및 탐색 시 시간 일치 후보로 우선 매칭됩니다.

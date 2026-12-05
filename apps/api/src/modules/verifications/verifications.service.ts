@@ -1,20 +1,30 @@
-import { Injectable } from "@nestjs/common";
+import { Inject, Injectable, Optional } from "@nestjs/common";
 import { DomainError } from "../../common/errors";
 import { SessionUser } from "../auth/session-user";
-import { VerificationRecord, VerificationsRepository } from "./verifications.repository";
+import { USER_REPOSITORY, type UserRepositoryPort } from "../auth/user.repository.port";
+import {
+  VERIFICATION_REPOSITORY,
+  type VerificationRecord,
+  type VerificationRepositoryPort,
+  type VerificationStatus,
+  type VerificationType,
+} from "./verification.repository.port";
 
 export interface VerificationBadge {
-  type: VerificationRecord["type"];
+  type: VerificationType;
   status: "verified";
 }
 
-const TYPES: VerificationRecord["type"][] = ["school_enrollment", "major", "career", "certification"];
+const TYPES: VerificationType[] = ["school_enrollment", "major", "career", "certification"];
 
 @Injectable()
 export class VerificationsService {
-  constructor(private readonly repo: VerificationsRepository) {}
+  constructor(
+    @Inject(VERIFICATION_REPOSITORY) private readonly repo: VerificationRepositoryPort,
+    @Optional() @Inject(USER_REPOSITORY) private readonly users?: UserRepositoryPort,
+  ) {}
 
-  create(user: SessionUser, body: { type?: VerificationRecord["type"]; evidenceKey?: string }): VerificationRecord {
+  create(user: SessionUser, body: { type?: VerificationType; evidenceKey?: string }): VerificationRecord {
     if (!body?.type || !body?.evidenceKey) {
       throw new DomainError("VALIDATION_ERROR", "type과 evidenceKey는 필수입니다.");
     }
@@ -42,12 +52,43 @@ export class VerificationsService {
 
   /**
    * 공개 배지: status=verified인 기록만 내보낸다(IMP-01-R9).
-   * pending·self_reported·rejected는 반려 사유 같은 내부 정보가 새지 않도록 공개하지 않는다.
    */
   listVerifiedBadges(userId: string): VerificationBadge[] {
     return this.repo
       .listByUser(userId)
       .filter((r) => r.status === "verified")
       .map((r) => ({ type: r.type, status: "verified" as const }));
+  }
+
+  /** Track F(AdminModule) 전용 전체 인증 신청 목록 조회 */
+  listAllForAdmin(status?: VerificationStatus): VerificationRecord[] {
+    return this.repo.listAll(status);
+  }
+
+  /** Track F(AdminModule) 전용 인증 심사 승인/반려 */
+  async reviewVerification(
+    id: string,
+    reviewerId: string,
+    decision: "verified" | "rejected",
+    reason?: string,
+  ): Promise<VerificationRecord> {
+    if (decision !== "verified" && decision !== "rejected") {
+      throw new DomainError("VALIDATION_ERROR", "심사 결정은 verified 또는 rejected여야 합니다.");
+    }
+    const trimmedReason = reason?.trim() ?? "";
+    if (decision === "rejected" && !trimmedReason) {
+      throw new DomainError("VALIDATION_ERROR", "인증 반려 시 반려 사유(rejectionReason)를 입력해야 합니다.");
+    }
+
+    const updated = this.repo.updateReview(id, reviewerId, decision, trimmedReason || null);
+    if (!updated) {
+      throw new DomainError("NOT_FOUND", "인증 신청을 찾을 수 없습니다.");
+    }
+
+    if (decision === "verified" && this.users) {
+      await this.users.updateVerificationStatus(updated.userId, "verified");
+    }
+
+    return updated;
   }
 }

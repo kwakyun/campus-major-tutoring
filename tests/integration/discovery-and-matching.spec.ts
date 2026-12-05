@@ -303,7 +303,7 @@ describe("S04 탐색·권한·추천 통합 검증 (S04-T04)", () => {
       expect(res.body.code).toBe("CONDITION_NOT_MET");
     });
 
-    it("교육자는 수업 상태를 draft -> pending_review -> published로 순차 전이할 수 있다", async () => {
+    it("교육자는 수업 상태를 draft -> pending_review 전이 후 직접 published는 403 차단되고 운영자 심사로 published 승인된다", async () => {
       // 1) pending_review
       const res1 = await request(app.getHttpServer())
         .patch(`/tutor/courses/${createdCourseId}`)
@@ -315,12 +315,20 @@ describe("S04 탐색·권한·추천 통합 검증 (S04-T04)", () => {
       // pending_review 상태도 아직 비공개여야 함
       await request(app.getHttpServer()).get(`/courses/${createdCourseId}`).expect(404);
 
-      // 2) published
-      const res2 = await request(app.getHttpServer())
+      // 2) 튜터 직접 published 전이 시도 시 403 FORBIDDEN 차단
+      const forbiddenPub = await request(app.getHttpServer())
         .patch(`/tutor/courses/${createdCourseId}`)
         .set("Cookie", ["session=dev-tutor"])
         .send({ status: "published" })
-        .expect(200);
+        .expect(403);
+      expect(forbiddenPub.body.code).toBe("FORBIDDEN");
+
+      // 3) 운영자(dev-operator) 심사로 published 승인
+      const res2 = await request(app.getHttpServer())
+        .post(`/admin/courses/${createdCourseId}/review`)
+        .set("Cookie", ["session=dev-operator"])
+        .send({ decision: "published" })
+        .expect(201);
       expect(res2.body.status).toBe("published");
     });
 
@@ -341,7 +349,7 @@ describe("S04 탐색·권한·추천 통합 검증 (S04-T04)", () => {
       expect(found).toBeDefined();
     });
 
-    it("별도 수업을 생성해 published -> unpublished 전이 시 404로 은닉되고, 종료 상태에서 재전이는 409 차단된다", async () => {
+    it("별도 수업을 생성해 published -> unpublished 전이 시 404로 은닉되고, 직접 재공개는 403·미심사 승인은 409 차단된다", async () => {
       // 전용 수업 생성
       const newCourseRes = await request(app.getHttpServer())
         .post("/tutor/courses")
@@ -354,18 +362,25 @@ describe("S04 탐색·권한·추천 통합 검증 (S04-T04)", () => {
         .expect(201);
       const unpubCourseId = newCourseRes.body.id;
 
-      // draft -> pending_review -> published
+      // draft -> pending_review -> (튜터 직접 published 403 차단) -> 운영자 심사 published
       await request(app.getHttpServer())
         .patch(`/tutor/courses/${unpubCourseId}`)
         .set("Cookie", ["session=dev-tutor"])
         .send({ status: "pending_review" })
         .expect(200);
 
-      await request(app.getHttpServer())
+      const directPublishAttempt = await request(app.getHttpServer())
         .patch(`/tutor/courses/${unpubCourseId}`)
         .set("Cookie", ["session=dev-tutor"])
         .send({ status: "published" })
-        .expect(200);
+        .expect(403);
+      expect(directPublishAttempt.body.code).toBe("FORBIDDEN");
+
+      await request(app.getHttpServer())
+        .post(`/admin/courses/${unpubCourseId}/review`)
+        .set("Cookie", ["session=dev-operator"])
+        .send({ decision: "published" })
+        .expect(201);
 
       // published -> unpublished
       await request(app.getHttpServer())
@@ -377,14 +392,23 @@ describe("S04 탐색·권한·추천 통합 검증 (S04-T04)", () => {
       // 공개 상세에서 404 은닉 확인
       await request(app.getHttpServer()).get(`/courses/${unpubCourseId}`).expect(404);
 
-      // unpublished(종료 상태)에서 다시 published 전이 시도 시 409 차단 확인
+      // unpublished 상태에서 튜터가 직접 published 전이 시도 시 403 FORBIDDEN 차단 확인
       const forbiddenTransition = await request(app.getHttpServer())
         .patch(`/tutor/courses/${unpubCourseId}`)
         .set("Cookie", ["session=dev-tutor"])
         .send({ status: "published" })
+        .expect(403);
+
+      expect(forbiddenTransition.body.code).toBe("FORBIDDEN");
+
+      // pending_review 재제출 없이 운영자가 바로 published 심사 시도 시 409 CONDITION_NOT_MET 차단 확인
+      const prematureReview = await request(app.getHttpServer())
+        .post(`/admin/courses/${unpubCourseId}/review`)
+        .set("Cookie", ["session=dev-operator"])
+        .send({ decision: "published" })
         .expect(409);
 
-      expect(forbiddenTransition.body.code).toBe("CONDITION_NOT_MET");
+      expect(prematureReview.body.code).toBe("CONDITION_NOT_MET");
     });
   });
 
@@ -425,8 +449,13 @@ describe("S04 탐색·권한·추천 통합 검증 (S04-T04)", () => {
         .expect(200);
 
       expect(res.body.teachingEvidence).toBeDefined();
-      expect(res.body.teachingEvidence.sampleDescription).toContain("소비자 균형");
-      expect(res.body.teachingEvidence.expectedOutcomes).toContain("중간고사 계산 문제 3종 단독 해결");
+      expect(res.body.teachingEvidence.sampleDescription).toContain("수요·공급 그래프");
+      expect(res.body.teachingEvidence.expectedOutcomes).toEqual(
+        expect.arrayContaining([
+          "중간고사 기출 유형 80% 이상 스스로 풀이 가능",
+          "중간고사 계산 문제 3종 단독 해결",
+        ]),
+      );
     });
   });
 

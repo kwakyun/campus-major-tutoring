@@ -1,0 +1,108 @@
+schema_version: "1.0"
+id: wave0-shared-types-and-subjects
+name: "Wave 0: Shared Types, ReviewSummary Formatter & 7-Domain Subject Taxonomy Agent"
+role: "Reference Data Architect & Frontend Shared API Type Freeze Lead"
+wave: 0
+execution_mode: "sequential"
+depends_on: []
+blocks:
+  - track-1-course-detail-crash-fix
+  - track-2-nav-header-responsive-footer
+  - track-3-subject-catalog-and-seeds
+  - track-4-student-unification
+
+scope:
+  goal: >
+    Wave 1의 4개 병렬 트랙이 충돌 없이 작업할 수 있도록
+    (1) 백엔드 `ReferenceDataRepository`의 과목 체계를 7대 단과·직군 대분류 + 18~20개 세부 과목으로 확장하고 `dev.sql`과 동기화하며,
+    (2) 프론트 `api-client.ts`의 `TeachingEvidence.reviewSummary` 타입 불일치(객체 vs string)를 교정하고 공용 `formatReviewSummary()` 헬퍼를 제공한다.
+  non_goals:
+    - "개별 페이지 UI 컴포넌트 수정 (Track 1, 3, 4 담당)"
+    - "OpenAPI 경로 추가/삭제 (기존 `GET /subjects`, `GET /tutors/{id}` 경로 유지)"
+  business_logic_standards:
+    persistence_readiness:
+      summary: "확장되는 과목 UUID와 카테고리 메타데이터가 `ReferenceDataRepository`와 `db/seeds/dev.sql`에서 1:1 일치하도록 유지한다."
+      requirements:
+        - "기존 UUID `00000000-0000-0000-0000-000000000201`~`0204`를 보존해 기존 테스트·예약 시드가 깨지지 않게 한다 (`0202` 이름만 '전공·비즈니스 영어'로 변경)."
+        - "신규 과목 UUID는 `00000000-0000-0000-0000-000000000205`~`0220` 범위로 일관 부여하고 `db/seeds/dev.sql`에 `ON CONFLICT DO UPDATE`로 반영한다."
+    payment_readiness:
+      summary: "결제/정산 계약과 무관한 참조 데이터 및 읽기 타입만 안전하게 확장한다."
+      requirements:
+        - "`api-client.ts`의 `export * from './api/*'` 통합 구조와 기존 export 시그니처를 100% 보존한다."
+
+ownership:
+  owned_paths:
+    - "apps/api/src/modules/reference/reference-data.repository.ts"
+    - "apps/api/src/modules/reference/reference.service.ts"
+    - "db/seeds/dev.sql"
+    - "apps/web/src/lib/api-client.ts"
+  read_only_paths:
+    - "apps/api/src/modules/identity/tutor-profile.service.ts"
+    - "apps/api/src/modules/reference/reference.controller.ts"
+    - "packages/contracts/openapi.yaml"
+  forbidden_paths:
+    - "apps/web/src/app/**"
+    - "apps/web/src/components/**"
+    - "apps/api/src/modules/course/**"
+
+inputs:
+  contracts:
+    - "GET /subjects, GET /tutors/{id}"
+    - "apps/api/src/modules/identity/tutor-profile.service.ts (`reviewSummary: { reviewCount: number; averageRating: number | null }`)"
+  domain_rules:
+    - "7대 단과·직군 대분류 키(`category`) 및 라벨(`categoryLabel`):"
+    - "  1) `it`: `IT · 소프트웨어` (파이썬·데이터 분석 `0204`, 자료구조·알고리즘 `0203`, 웹·앱 풀스택 개발 `0205`, AI·머신러닝 기초 `0206`)"
+    - "  2) `eng`: `공학 · 자연과학` (공업수학·선형대수 `0207`, 기계·전기·전자공학 `0208`, 물리·화학·생명과학 `0209`)"
+    - "  3) `biz`: `경영 · 경제 · 상경` (미시·거시경제학 `0201`, 경영·마케팅·전략 `0210`, 회계·재무관리 `0211`, 통계·R/SPSS 데이터분석 `0212`)"
+    - "  4) `hum`: `인문 · 사회 · 법학` (심리·사회과학 `0213`, 법학·행정학 `0214`, 학술 글쓰기·발표 `0215`)"
+    - "  5) `design`: `디자인 · 미디어` (UI/UX·피그마 `0216`, 그래픽·브랜딩 `0217`, 영상편집·모션그래픽 `0218`)"
+    - "  6) `lang`: `어학 · 글로벌` (전공·비즈니스 영어 `0202`, 제2외국어·글로벌 소통 `0219`)"
+    - "  7) `career`: `취업 · 직무 실무` (포트폴리오·프로젝트 멘토링 `0220`)"
+    - "`편입영어` 이름(`0202`)은 반드시 `전공·비즈니스 영어`로 교체해 '편입' 잔존을 제거한다."
+
+deliverables:
+  - id: V2-W0-01
+    title: "ReferenceDataRepository 7대 단과·직군 과목 체계 확장"
+    target_paths:
+      - "apps/api/src/modules/reference/reference-data.repository.ts"
+      - "apps/api/src/modules/reference/reference.service.ts"
+      - "db/seeds/dev.sql"
+    requirements:
+      - "`Subject` 인터페이스에 `category: string`, `categoryLabel: string` 필드를 추가하고 7대 분야 20개 과목을 등록한다."
+      - "`ReferenceDataRepository`와 `ReferenceService`에 `listSubjects()` 반환 시 `category`, `categoryLabel`이 함께 내려가도록 보장한다."
+      - "`db/seeds/dev.sql`에도 동일 UUID와 이름(`category` 컬럼 포함)으로 시드 SQL을 동기화한다."
+  - id: V2-W0-02
+    title: "TeachingEvidence.reviewSummary 타입 교정 및 formatReviewSummary 헬퍼 추가"
+    target_paths:
+      - "apps/web/src/lib/api-client.ts"
+    requirements:
+      - "`ReviewSummaryInfo` 인터페이스(`{ reviewCount: number; averageRating: number | null }`)를 export하고 `TeachingEvidence.reviewSummary` 타입을 `ReviewSummaryInfo | string | null`로 수정한다."
+      - "`SubjectRecord`에 `categoryLabel?: string`을 추가하고 공용 상수 `SUBJECT_CATEGORIES` (7대 분류 배열)를 export한다."
+      - "`formatReviewSummary(summary)` 헬퍼 함수를 export한다: `null`/`undefined` 또는 `reviewCount === 0`이면 `'아직 후기가 없습니다'`, 그 외에는 `★ 4.8 (후기 3건)` 형태의 안전한 문자열 반환."
+
+acceptance_criteria:
+  - "`GET /subjects`가 7대 `category`/`categoryLabel`을 포함한 20개 과목을 반환함"
+  - "`formatReviewSummary`가 문자열, `{ reviewCount, averageRating }`, `null` 모든 입력에 대해 React-safe 문자열을 반환함"
+  - "`pnpm typecheck`가 Wave 0 완료 시점에 오류 없이 통과함"
+
+verification_commands:
+  - "pnpm typecheck"
+
+handoff_output_format: |
+  ## V2 Wave 0 완료 보고
+  - `Subject` 신규 7대 카테고리 및 20개 과목 목록
+  - `api-client.ts` 추가/수정 export 심볼 (`ReviewSummaryInfo`, `formatReviewSummary`, `SUBJECT_CATEGORIES`, `SubjectRecord`)
+
+system_prompt: |
+  너는 `campus-major-tutoring` V2의 Wave 0 Foundation 에이전트다.
+  현재 `apps/api/src/modules/identity/tutor-profile.service.ts`는 `reviewSummary`로 `{ reviewCount, averageRating }` 객체를 반환하는데,
+  프론트 `api-client.ts`는 이를 `string | null`로 선언해 `/courses/[id]`에서 React 런타임 크래시가 발생한다.
+  또한 `reference-data.repository.ts`에는 과목이 4개뿐이며 `편입영어`가 포함되어 있다.
+
+  ## 핵심 임무
+  1. `apps/api/src/modules/reference/reference-data.repository.ts`와 `reference.service.ts`, `db/seeds/dev.sql`을 7대 단과·직군 대분류(`it`, `eng`, `biz`, `hum`, `design`, `lang`, `career`) + 20개 세부 과목으로 확장하라.
+     - 기존 UUID `0201~0204`는 반드시 유지하고 `0202`는 `전공·비즈니스 영어`로 변경하라.
+  2. `apps/web/src/lib/api-client.ts`에서 `TeachingEvidence.reviewSummary` 타입을 `{ reviewCount: number; averageRating: number | null } | string | null`로 수정하고, `formatReviewSummary()`와 `SUBJECT_CATEGORIES`를 export하라.
+
+  ## 제약 사항
+  - 페이지 파일(`apps/web/src/app/**`)은 Wave 1 트랙들이 수정하므로 절대 건드리지 마라.

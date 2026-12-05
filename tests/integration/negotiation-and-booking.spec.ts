@@ -1,11 +1,15 @@
 import { describe, it, expect, beforeEach } from "vitest";
 import { calculateTuitionFees } from "../../apps/api/src/modules/billing/fee-calculator";
 import { BillingService } from "../../apps/api/src/modules/billing/billing.service";
+import { InMemoryBillingRepository } from "../../apps/api/src/modules/billing/billing.repository";
+import { TestEscrowPaymentGateway } from "../../apps/api/src/modules/billing/test-escrow-payment.gateway";
 import { NegotiationRepository } from "../../apps/api/src/modules/negotiation/negotiation.repository";
 import { BookingService } from "../../apps/api/src/modules/booking/booking.service";
 import { BookingRepository } from "../../apps/api/src/modules/booking/booking.repository";
 import { NegotiationService } from "../../apps/api/src/modules/negotiation/negotiation.service";
 import { DomainEventBus } from "../../apps/api/src/common/domain-events";
+import { IdempotencyStore } from "../../apps/api/src/common/idempotency.store";
+import { InMemoryUnitOfWork } from "../../apps/api/src/common/persistence/unit-of-work";
 import type { CourseService } from "../../apps/api/src/modules/course/course.service";
 
 describe("S05 협의·제안·동의·예약 및 수수료 통합 검증 (S05-T05, A6 QA)", () => {
@@ -14,13 +18,23 @@ describe("S05 협의·제안·동의·예약 및 수수료 통합 검증 (S05-T0
   let bookingService: BookingService;
 
   beforeEach(() => {
-    billingService = new BillingService();
+    billingService = new BillingService(
+      new InMemoryBillingRepository(),
+      new TestEscrowPaymentGateway(),
+    );
     negotiationRepo = new NegotiationRepository();
     // 모듈 간 호출은 서비스와 BookingCreated 이벤트로만 한다(IMP-02, IMP-05).
     const events = new DomainEventBus();
     const negotiationService = new NegotiationService(negotiationRepo, {} as CourseService, events);
     negotiationService.onModuleInit();
-    bookingService = new BookingService(new BookingRepository(), negotiationService, billingService, events);
+    bookingService = new BookingService(
+      new BookingRepository(),
+      negotiationService,
+      billingService,
+      events,
+      new IdempotencyStore(),
+      new InMemoryUnitOfWork(),
+    );
   });
 
   describe("1. 수수료 15% 및 정산액 계산 검증 (S05-T02)", () => {

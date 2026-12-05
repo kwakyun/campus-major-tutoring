@@ -7,13 +7,22 @@
  */
 export interface SessionUser {
   userId: string;
+  email?: string;
+  displayName?: string;
   roles: Array<"learner" | "tutor" | "operator">;
   identityVerificationStatus: "self_reported" | "pending" | "verified" | "rejected";
   schoolAffiliation: {
     campusId: string | null;
     affiliationType: "enrolled" | "prep" | "none";
   };
+  freelancerAcknowledgedAt?: string | null;
   operatorPermissions?: Array<
-    "ops.verification_review" | "ops.matching" | "ops.dispute_resolution" | "ops.finance" | "ops.audit"
+    | "ops.verification_review"
+    | "ops.matching"
+    | "ops.dispute_resolution"
+    | "ops.finance"
+    | "ops.audit"
+    | "ops.course_review"
+    | "ops.content_moderation"
   >;
 }

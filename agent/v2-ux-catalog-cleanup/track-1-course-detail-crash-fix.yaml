@@ -1,0 +1,94 @@
+schema_version: "1.0"
+id: track-1-course-detail-crash-fix
+name: "Track 1: Course Detail & Tutor Profile Runtime Crash Fix Agent"
+role: "Frontend Runtime Error Remediation & Detail Metadata Alignment Lead"
+wave: 1
+execution_mode: "parallel"
+depends_on:
+  - wave0-shared-types-and-subjects
+blocks:
+  - wave2-qa-verifier
+
+scope:
+  goal: >
+    전공 카드(`cmt-card`)를 눌러 `/courses/[id]`로 이동할 때 발생하는
+    `Error: Objects are not valid as a React child (found: object with keys {reviewCount, averageRating})`
+    런타임 크래시를 완전히 해결하고, 수업 상세의 과목·카테고리 태그 및 후기 영역을 실데이터와 안전하게 연결한다.
+  non_goals:
+    - "글로벌 CSS·레이아웃·네비게이션 수정 (Track 2 담당)"
+    - "수업 목록(`/courses`) 및 홈(`/`) 수정 (Track 3, 4 담당)"
+  business_logic_standards:
+    persistence_readiness:
+      summary: "API 응답 객체(`reviewSummary`, `SubjectRecord`) 구조 변경에도 방어적 렌더링을 보장한다."
+      requirements:
+        - "Wave 0에서 제공한 `formatReviewSummary()`를 사용해 문자열/객체/`null` 어느 형태가 오더라도 React child 예외가 발생하지 않게 한다."
+    payment_readiness:
+      summary: "수업 상세의 가격 제안·1:1 문의 및 독립 프리랜서 고지 배지를 그대로 유지한다."
+      requirements:
+        - "`FreelancerNotice`와 비로그인/타역할 안내 분기를 손상 없이 보존한다."
+
+ownership:
+  owned_paths:
+    - "apps/web/src/app/courses/[id]/page.tsx"
+    - "apps/web/src/app/tutors/[id]/page.tsx"
+  read_only_paths:
+    - "apps/web/src/lib/api-client.ts"
+    - "apps/web/src/lib/api/reviews.ts"
+    - "apps/api/src/modules/identity/tutor-profile.service.ts"
+  forbidden_paths:
+    - "apps/web/src/app/courses/page.tsx"
+    - "apps/web/src/app/page.tsx"
+    - "apps/web/src/app/layout.tsx"
+    - "apps/web/src/app/globals.css"
+
+inputs:
+  contracts:
+    - "`TutorProfileService.getPublicProfile` 응답: `teachingEvidence.reviewSummary: { reviewCount: number; averageRating: number | null }`"
+    - "`formatReviewSummary()` in `apps/web/src/lib/api-client.ts`"
+  domain_rules:
+    - "원인 1: `courses/[id]/page.tsx` line 373이 `{tutorProfile?.teachingEvidence.reviewSummary ?? '아직 후기가 없습니다'}`로 객체를 JSX에 직접 렌더링해 크래시가 발생한다."
+    - "원인 2: `courses/[id]/page.tsx` line 197이 과목 태그를 `'컴퓨터공학'`으로 하드코딩하고 있어 경영·디자인·어학 수업에서도 잘못된 태그가 노출된다."
+    - "`tutors/[id]/page.tsx`에서도 `reviewSummary` 객체가 JSX에 직접 렌더링되는 부분이 없는지 전수 점검해 동일 헬퍼로 통일한다."
+
+deliverables:
+  - id: V2-T1-01
+    title: "수업 상세(`/courses/[id]`) React 객체 렌더링 크래시 해결 및 실데이터 태그 연결"
+    target_paths:
+      - "apps/web/src/app/courses/[id]/page.tsx"
+    requirements:
+      - "`formatReviewSummary(tutorProfile?.teachingEvidence.reviewSummary)`로 후기 요약을 안전하게 문자열 렌더링한다."
+      - "하드코딩된 `'컴퓨터공학'` 배지를 `subjects`에서 조회한 실제 `categoryLabel` + `subject.name` 배지로 교체한다."
+      - "커리큘럼 영역에 실제 `course.unitBreakdown`이 있으면 단원 목록을 함께 깔끔히 표시하고, `listCourseReviews(course.id)`가 안전히 렌더링되는지 확인한다."
+  - id: V2-T1-02
+    title: "튜터 공개 프로필(`/tutors/[id]`) reviewSummary 안전 렌더링 점검"
+    target_paths:
+      - "apps/web/src/app/tutors/[id]/page.tsx"
+    requirements:
+      - "`teachingEvidence.reviewSummary`를 사용하는 모든 지점에 `formatReviewSummary()`를 적용해 객체 직접 렌더링 가능성을 0으로 만든다."
+      - "실제 `listTutorReviews(tutorId)` 목록과 평균 평점 표시가 깨지지 않도록 검증한다."
+
+acceptance_criteria:
+  - "`/courses/course-seed-0-python`, `/courses/course-seed-econ-1` 등 모든 수업 상세 진입 시 React Unhandled Runtime Error가 발생하지 않음"
+  - "미시경제학/어학/디자인 수업 상세에서 '컴퓨터공학' 오표기가 사라지고 실제 과목·단과 분야명이 노출됨"
+  - "`pnpm --filter @campus-major-tutoring/web typecheck` 통과"
+
+verification_commands:
+  - "pnpm --filter @campus-major-tutoring/web typecheck"
+
+handoff_output_format: |
+  ## V2 Track 1 완료 보고
+  - `reviewSummary` 크래시 수정 파일 및 라인 요약
+  - 실제 과목·단과 배지 연동 결과
+
+system_prompt: |
+  너는 `campus-major-tutoring` V2의 Track 1(Course Detail Runtime Crash Fix) 에이전트다.
+  사용자가 홈이나 수업 목록에서 전공 카드를 클릭해 `/courses/course-seed-0-python`으로 이동하면
+  `Error: Objects are not valid as a React child (found: object with keys {reviewCount, averageRating})`
+  런타임 에러 화면이 뜬다.
+
+  ## 핵심 임무
+  1. `apps/web/src/app/courses/[id]/page.tsx`와 `apps/web/src/app/tutors/[id]/page.tsx`를 읽어 `reviewSummary` 객체가 JSX에 직접 들어간 부분을 모두 `formatReviewSummary()` 호출로 교체하라.
+  2. `courses/[id]/page.tsx`의 하드코딩된 `"컴퓨터공학"` 태그를 `subjects`에서 찾은 실제 과목명·단과 카테고리명(`categoryLabel`)으로 교체하라.
+
+  ## 제약 사항
+  - `owned_paths` (`courses/[id]/page.tsx`, `tutors/[id]/page.tsx`) 외의 파일은 수정하지 마라.

@@ -1,52 +1,84 @@
 "use client";
 
+import { Suspense, useEffect } from "react";
 import Link from "next/link";
+import { useRouter, useSearchParams } from "next/navigation";
+import { Button, Card, CardBody } from "@campus-major-tutoring/ui";
+import { useOptionalAuth } from "../../../components/auth-provider";
 
-/**
- * 후기 작성 (IMP-01-R7).
- * 후기 저장 API가 아직 없으므로(M5에서 뱃지 발급 조건과 함께 설계) 제출을 막고 안내만 보여준다.
- * 서버 호출 없이 "완료"를 보여주던 MVP 동작은 제거했다.
- */
-export default function ReviewNewPage() {
-  return (
-    <div style={{ maxWidth: "600px", margin: "0 auto", display: "flex", flexDirection: "column", gap: "20px" }}>
-      <h1 style={{ fontSize: "1.6rem", fontWeight: 800, color: "var(--charcoal-deep)", margin: 0 }}>수업 후기</h1>
-      <div
-        role="status"
-        className="cmt-card"
-        style={{ padding: "20px", background: "var(--bg-surface)", display: "flex", gap: "12px", alignItems: "flex-start" }}
-      >
-        <span className="material-symbols-outlined" style={{ fontSize: "22px", color: "var(--primary-olive)" }} aria-hidden="true">
-          construction
-        </span>
-        <div>
-          <p style={{ margin: 0, fontWeight: 800, color: "var(--charcoal-deep)" }}>후기 기능은 준비 중입니다</p>
-          <p style={{ margin: "6px 0 0 0", fontSize: "0.88rem", color: "var(--text-muted)", lineHeight: 1.6 }}>
-            후기는 수업 완료 확인과 함께 열리며, 튜터 뱃지 발급 기준으로 쓰일 예정입니다.
-          </p>
-        </div>
+function ReviewsNewRedirectContent() {
+  const router = useRouter();
+  const searchParams = useSearchParams();
+  const bookingId = searchParams.get("bookingId");
+  const { user, isLoading } = useOptionalAuth();
+
+  useEffect(() => {
+    if (isLoading || !user) return;
+    if (user.roles.includes("learner")) {
+      const query = bookingId ? `?bookingId=${encodeURIComponent(bookingId)}` : "";
+      router.replace(`/student/reviews/new${query}`);
+    }
+  }, [isLoading, user, bookingId, router]);
+
+  if (isLoading) {
+    return (
+      <div style={{ padding: "40px", textAlign: "center", color: "var(--text-muted)" }}>
+        사용자 권한을 확인하고 있습니다...
       </div>
-      <button
-        type="button"
-        disabled
-        aria-disabled="true"
-        style={{
-          width: "100%",
-          padding: "16px",
-          borderRadius: "var(--radius-full)",
-          background: "var(--border-subtle)",
-          color: "var(--text-muted)",
-          border: "none",
-          fontSize: "1rem",
-          fontWeight: 700,
-          cursor: "not-allowed",
-        }}
-      >
-        후기 제출 (준비 중)
-      </button>
-      <Link href="/my-classes" style={{ textAlign: "center", fontSize: "0.88rem", color: "var(--text-muted)" }}>
-        내 수업으로 돌아가기
-      </Link>
+    );
+  }
+
+  if (!user) {
+    return (
+      <div style={{ maxWidth: "560px", margin: "40px auto" }}>
+        <Card>
+          <CardBody>
+            <h1 style={{ margin: "0 0 8px 0", fontSize: "1.2rem", fontWeight: 800 }}>
+              로그인이 필요합니다
+            </h1>
+            <p style={{ margin: "0 0 16px 0", fontSize: "0.9rem", color: "var(--text-muted)" }}>
+              수강 후기는 수업을 완료한 학습자(학생) 계정으로 로그인 후 작성할 수 있습니다.
+            </p>
+            <Link href="/login">
+              <Button size="sm">로그인 페이지로 이동</Button>
+            </Link>
+          </CardBody>
+        </Card>
+      </div>
+    );
+  }
+
+  if (user.roles.includes("tutor")) {
+    return (
+      <div style={{ maxWidth: "560px", margin: "40px auto" }}>
+        <Card>
+          <CardBody>
+            <h1 style={{ margin: "0 0 8px 0", fontSize: "1.25rem", fontWeight: 800, color: "var(--charcoal-deep)" }}>
+              후기는 수강생(학생)만 작성할 수 있습니다
+            </h1>
+            <p style={{ margin: "0 0 16px 0", fontSize: "0.9rem", color: "var(--text-muted)", lineHeight: 1.6 }}>
+              프리랜서 튜터 계정은 후기를 직접 작성할 수 없으며, 내 수업에 달린 수강생 후기를 열람만 할 수 있습니다.
+            </p>
+            <Link href="/tutor/reviews">
+              <Button size="sm">내가 받은 후기 보러가기</Button>
+            </Link>
+          </CardBody>
+        </Card>
+      </div>
+    );
+  }
+
+  return (
+    <div style={{ padding: "40px", textAlign: "center", color: "var(--text-muted)" }}>
+      학생 후기 작성 페이지로 이동 중...
     </div>
+  );
+}
+
+export default function ReviewsNewPage() {
+  return (
+    <Suspense fallback={<div style={{ padding: "40px", textAlign: "center" }}>로딩 중...</div>}>
+      <ReviewsNewRedirectContent />
+    </Suspense>
   );
 }

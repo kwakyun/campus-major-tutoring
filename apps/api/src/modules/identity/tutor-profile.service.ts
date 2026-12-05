@@ -1,7 +1,8 @@
-import { Injectable } from "@nestjs/common";
+import { Injectable, Optional } from "@nestjs/common";
 import { DomainError } from "../../common/errors";
 import { SessionUser } from "../auth/session-user";
 import { CourseService } from "../course/course.service";
+import { ReviewsService } from "../reviews/reviews.service";
 import { VerificationsService } from "../verifications/verifications.service";
 import { TutorProfileRecord, TutorProfileRepository } from "./tutor-profile.repository";
 
@@ -27,6 +28,7 @@ export class TutorProfileService {
     private readonly profiles: TutorProfileRepository,
     private readonly verifications: VerificationsService,
     private readonly courses: CourseService,
+    @Optional() private readonly reviews?: ReviewsService,
   ) {}
 
   upsert(user: SessionUser, body: UpsertTutorProfileInput): TutorProfileRecord {
@@ -43,16 +45,27 @@ export class TutorProfileService {
   getPublicProfile(id: string) {
     const profile = this.profiles.findByUserId(id);
     const evidence = this.courses.listTeachingEvidence(id);
+    const reviewStats = this.reviews?.getTutorReviewStats(id) ?? {
+      tutorId: id,
+      reviewCount: 0,
+      averageRating: null,
+    };
+
     return {
       id,
       displayName: displayNameFor(id),
+      educatorType: "independent_freelancer" as const,
       school: profile?.selfReportedSchool ?? null,
       major: profile?.selfReportedMajor ?? null,
+      selfReportedCareer: profile?.selfReportedCareer ?? [],
       verificationBadges: this.verifications.listVerifiedBadges(id),
       teachingEvidence: {
         sampleDescription: evidence[0]?.sampleDescription ?? null,
         expectedOutcomes: evidence.map((c) => c.expectedOutcome).filter((v): v is string => Boolean(v)),
-        reviewSummary: null, // 후기는 M5에서 뱃지 발급 조건과 함께 설계한다.
+        reviewSummary: {
+          reviewCount: reviewStats.reviewCount,
+          averageRating: reviewStats.averageRating,
+        },
       },
     };
   }

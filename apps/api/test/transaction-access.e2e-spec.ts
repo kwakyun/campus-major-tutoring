@@ -77,7 +77,9 @@ describe("협의·예약 HTTP 권한 및 입력 검증", () => {
       .set("Cookie", "session=dev-tutor").expect(403);
     for (let i = 0; i < 2; i++) {
       await request(app.getHttpServer()).post(`/bookings/${booking.id}/pay`)
-        .set("Cookie", "session=dev-learner-prep").expect(201);
+        .set("Cookie", "session=dev-learner-prep")
+        .send({ paymentMethod: "card", freelancerNoticeAccepted: true })
+        .expect(201);
     }
     expect(booking.status).toBe("confirmed");
   });
@@ -87,7 +89,9 @@ describe("협의·예약 HTTP 권한 및 입력 검증", () => {
     vi.stubEnv("PAYMENT_MODE", "live");
     // IMP-07-R3: 모의 결제 비활성 환경은 409 CONDITION_NOT_MET
     await request(app.getHttpServer()).post(`/bookings/${booking.id}/pay`)
-      .set("Cookie", "session=dev-learner-prep").expect(409);
+      .set("Cookie", "session=dev-learner-prep")
+      .send({ paymentMethod: "card", freelancerNoticeAccepted: true })
+      .expect(409);
     expect(booking.status).toBe("pending_payment");
   });
 
@@ -95,7 +99,9 @@ describe("협의·예약 HTTP 권한 및 입력 검증", () => {
     const booking = makeBooking();
     booking.status = "cancelled";
     await request(app.getHttpServer()).post(`/bookings/${booking.id}/pay`)
-      .set("Cookie", "session=dev-learner-prep").expect(409);
+      .set("Cookie", "session=dev-learner-prep")
+      .send({ paymentMethod: "card", freelancerNoticeAccepted: true })
+      .expect(409);
     expect(booking.status).toBe("cancelled");
   });
 

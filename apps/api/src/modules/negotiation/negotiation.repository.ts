@@ -1,30 +1,37 @@
 import { Injectable } from "@nestjs/common";
 import { ResettableForTest } from "../../common/resettable";
 import { DomainError } from "../../common/errors";
+import { NegotiationRepositoryPort } from "./negotiation.repository.port";
 import {
-  ConversationRecord,
-  ProposalRecord,
   ChatMessageRecord,
+  ChatReadStateRecord,
+  ConversationRecord,
   CreateProposalInput,
+  ProposalRecord,
 } from "./negotiation.types";
 
 @Injectable()
-export class NegotiationRepository implements ResettableForTest {
+export class NegotiationRepository implements NegotiationRepositoryPort, ResettableForTest {
   private conversations = new Map<string, ConversationRecord>();
   private proposals = new Map<string, ProposalRecord>();
   private messagesByConversation = new Map<string, ChatMessageRecord[]>();
+  private readStates = new Map<string, ChatReadStateRecord>();
 
   resetForTest(): void {
     this.conversations.clear();
     this.proposals.clear();
     this.messagesByConversation.clear();
+    this.readStates.clear();
   }
 
   /** 예약이 생긴 협의방을 agreed로 바꾼다. 이후 새 제안서를 받지 않는다. */
-  markAgreed(conversationId: string): void {
+  markAgreed(conversationId: string, bookingId?: string): void {
     const conv = this.conversations.get(conversationId);
     if (!conv) return;
     conv.status = "agreed";
+    if (bookingId) {
+      conv.bookingId = bookingId;
+    }
     conv.updatedAt = new Date().toISOString();
   }
 
@@ -33,6 +40,7 @@ export class NegotiationRepository implements ResettableForTest {
     tutorId: string,
     learnerId: string,
     learningRequestId?: string,
+    courseTitle?: string,
   ): ConversationRecord {
     // [F-02] 자기 거래(Self-dealing) 원천 차단
     if (tutorId === learnerId) {
@@ -45,6 +53,9 @@ export class NegotiationRepository implements ResettableForTest {
     // 기존 대화방 확인 (동일 courseId + learnerId 조합)
     for (const conv of this.conversations.values()) {
       if (conv.courseId === courseId && conv.learnerId === learnerId && conv.status !== "closed") {
+        if (courseTitle && !conv.courseTitle) {
+          conv.courseTitle = courseTitle;
+        }
         return conv;
       }
     }
@@ -53,6 +64,7 @@ export class NegotiationRepository implements ResettableForTest {
     const conv: ConversationRecord = {
       id,
       courseId,
+      courseTitle,
       learningRequestId,
       tutorId,
       learnerId,
@@ -250,5 +262,20 @@ export class NegotiationRepository implements ResettableForTest {
     }
 
     return proposal;
+  }
+
+  markRead(conversationId: string, userId: string, readAt: string = new Date().toISOString()): ChatReadStateRecord {
+    const key = `${conversationId}:${userId}`;
+    const record: ChatReadStateRecord = {
+      conversationId,
+      userId,
+      lastReadAt: readAt,
+    };
+    this.readStates.set(key, record);
+    return record;
+  }
+
+  getReadState(conversationId: string, userId: string): ChatReadStateRecord | undefined {
+    return this.readStates.get(`${conversationId}:${userId}`);
   }
 }
