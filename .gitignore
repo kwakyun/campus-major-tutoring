@@ -11,3 +11,4 @@ coverage/
 db/local-data/
 .turbo/
 *.tsbuildinfo
+dist_app/
