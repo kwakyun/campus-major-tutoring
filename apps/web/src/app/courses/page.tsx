@@ -10,7 +10,10 @@ import {
   type CourseRecord,
   type SubjectRecord,
   type LifeZoneRecord,
+  getTutorBadgeSummaries,
+  type TutorBadgeSummary,
 } from "../../lib/api-client";
+import { VerificationBadges } from "../../components/verification-badges";
 import { Button, StatusBadge } from "@campus-major-tutoring/ui";
 
 const CATEGORY_TABS = [
@@ -30,6 +33,7 @@ function CoursesPageContent() {
   const [courses, setCourses] = useState<CourseRecord[]>([]);
   const [subjects, setSubjects] = useState<SubjectRecord[]>([]);
   const [lifeZones, setLifeZones] = useState<LifeZoneRecord[]>([]);
+  const [tutorSummaries, setTutorSummaries] = useState<Record<string, TutorBadgeSummary>>({});
 
   const [searchKeyword, setSearchKeyword] = useState<string>(initialQuery);
   const [selectedCategoryTab, setSelectedCategoryTab] = useState<string>("all");
@@ -51,43 +55,18 @@ function CoursesPageContent() {
         listLifeZones(),
       ]);
 
-      let items = coursesRes.items;
-      const hasPython = items.some((c) => c.id.includes("python") || c.learningGoal.includes("파이썬"));
-      if (!hasPython) {
-        const pythonCourse: CourseRecord = {
-          id: "course-seed-0-python",
-          tutorId: "seed-tutor-0003",
-          subjectId: "00000000-0000-0000-0000-000000000204",
-          lifeZoneId: "00000000-0000-0000-0000-000000000101",
-          targetAudience: "비전공 대학생 및 전공 기초 수강생 (경영·인문·자연계열)",
-          prerequisiteLevel: "introductory",
-          learningGoal: "파이썬으로 데이터 다루기 — 엑셀보다 빠른 데이터 조작 실습",
-          unitBreakdown: [
-            { title: "1주차: 파이썬 기초 문법 & 환경 설정", description: "Jupyter Notebook 설치 및 기초 자료형·조건문 실습" },
-            { title: "2주차: 판다스(Pandas) 데이터 조작", description: "CSV 불러오기, 결측치 정리, 원하는 조건 행/열 필터링" },
-            { title: "3주차: 데이터 시각화 및 과제 코드 리뷰", description: "Matplotlib 그래프 생성 및 1:1 과제 코드 리뷰" },
-          ],
-          totalMinutes: 60,
-          expectedOutcome: "Jupyter Notebook 설치 및 실행, CSV 파일 읽기/쓰기, Pandas 데이터프레임 필터링 및 요약 통계량 산출 능숙",
-          sampleDescription: "예제 데이터 파일을 직접 다루며 판다스(Pandas) 기초부터 1:1 코드 리뷰까지 비전공자 눈높이로 60분 만에 마스터합니다.",
-          capacity: 1,
-          askingPrice: 35000,
-          feeBps: 1500,
-          policyVersionId: "00000000-0000-0000-0000-000000000301",
-          status: "published",
-          curriculumSource: "manual",
-          createdAt: new Date().toISOString(),
-          updatedAt: new Date().toISOString(),
-        };
-        items = [pythonCourse, ...items];
-      }
-
+      const items = coursesRes.items;
       setCourses(items);
-      setSubjects(subs.some(s => s.name.includes("파이썬")) ? subs : [
-        { id: "00000000-0000-0000-0000-000000000204", name: "파이썬 프로그래밍", category: "dev" },
-        ...subs,
-      ]);
+      setSubjects(subs);
       setLifeZones(zones);
+
+      // IMP-01-R12: 인증 배지는 화면을 불러올 때 배치 조회 1회로 가져온다. 실패하면 배지를 그리지 않는다(R4).
+      try {
+        const summaries = await getTutorBadgeSummaries(items.map((c) => c.tutorId));
+        setTutorSummaries(Object.fromEntries(summaries.map((s) => [s.id, s])));
+      } catch {
+        setTutorSummaries({});
+      }
     } catch (err) {
       setErrorText(err instanceof Error ? err.message : "수업 목록을 불러오지 못했습니다.");
     } finally {
@@ -101,9 +80,6 @@ function CoursesPageContent() {
   }, [selectedSubject, selectedLifeZone]);
 
   function getSubjectName(id: string) {
-    if (id === "00000000-0000-0000-0000-000000000204" || id === "sub-python") {
-      return "파이썬 프로그래밍";
-    }
     return subjects.find((s) => s.id === id)?.name ?? id;
   }
 
@@ -455,21 +431,7 @@ function CoursesPageContent() {
                     >
                       {subjectName}
                     </span>
-                    <span
-                      style={{
-                        display: "inline-flex",
-                        alignItems: "center",
-                        gap: "4px",
-                        fontSize: "0.76rem",
-                        fontWeight: 700,
-                        color: "var(--primary-olive)",
-                      }}
-                    >
-                      <span className="material-symbols-outlined" style={{ fontSize: "15px" }}>
-                        verified
-                      </span>
-                      인증 튜터
-                    </span>
+                    <VerificationBadges badges={tutorSummaries[c.tutorId]?.verificationBadges} />
                     {(c.id.includes("python") || c.learningGoal.includes("파이썬")) && (
                       <span
                         style={{
@@ -555,7 +517,7 @@ function CoursesPageContent() {
                       {c.learningGoal}
                     </h2>
                     <p style={{ fontSize: "0.82rem", color: "var(--text-muted)", margin: "4px 0 0 0" }}>
-                      교육자 {c.learningGoal.includes("파이썬") ? "컴공선배 (seed-tut)" : c.tutorId.slice(0, 8)} · 학생증 검증 완료
+                      {tutorSummaries[c.tutorId]?.displayName ?? `교육자-${c.tutorId.slice(-4)}`}
                     </p>
                   </div>
                 </div>

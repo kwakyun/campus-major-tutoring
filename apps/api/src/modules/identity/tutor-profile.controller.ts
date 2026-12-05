@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Param, Post, UseGuards } from "@nestjs/common";
+import { Body, Controller, Get, Param, Post, Query, UseGuards } from "@nestjs/common";
 import { CurrentUser } from "../auth/current-user.decorator";
 import { SessionGuard } from "../auth/session.guard";
 import { SessionUser } from "../auth/session-user";
@@ -13,6 +13,8 @@ import { toTeachingEvidenceCourses } from "../catalog/courses.controller";
  * verifications.status==='verified'인 항목만 노출한다. pending/self_reported/rejected는
  * 공개 배지에 노출하지 않는다(반려 사유 등 내부 정보를 공개 화면에 흘리지 않기 위함).
  */
+const MAX_BATCH_IDS = 50;
+
 function toVerificationBadges(records: Array<{ type: string; status: string }>) {
   return records
     .filter((r) => r.status === "verified")
@@ -58,6 +60,28 @@ export class TutorProfileController {
    * teachingEvidence는 verificationBadges와 분리된 최상위 필드로 반환한다
    * (authorization.md §5 — 둘을 하나의 "신뢰도 점수"로 합치지 않는다).
    */
+  /**
+   * IMP-01-R11: 여러 튜터의 인증 배지를 한 번에 조회한다(목록 화면용).
+   * ids 순서를 유지하고 중복은 한 번만 담는다. 1~50개만 허용한다.
+   */
+  @Get("tutors")
+  listPublicSummaries(@Query("ids") idsParam?: string) {
+    const ids = [...new Set((idsParam ?? "").split(",").map((v) => v.trim()).filter(Boolean))];
+    if (ids.length === 0) {
+      throw new DomainError("VALIDATION_ERROR", "ids 쿼리에 튜터 ID를 1개 이상 넣어주세요.");
+    }
+    if (ids.length > MAX_BATCH_IDS) {
+      throw new DomainError("VALIDATION_ERROR", `ids는 최대 ${MAX_BATCH_IDS}개까지 조회할 수 있습니다.`);
+    }
+    return {
+      items: ids.map((id) => ({
+        id,
+        displayName: placeholderDisplayName(id),
+        verificationBadges: toVerificationBadges(this.verifications.listByUser(id)),
+      })),
+    };
+  }
+
   @Get("tutors/:id")
   getPublicProfile(@Param("id") id: string) {
     const profile = this.profiles.findByUserId(id);

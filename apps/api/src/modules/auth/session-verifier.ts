@@ -36,6 +36,13 @@ export class DevSessionVerifier implements SessionVerifier {
       identityVerificationStatus: "pending",
       schoolAffiliation: { campusId: "campus-dev-1", affiliationType: "enrolled" },
     },
+    // IMP-01-R10: 재학 인증이 완료된 시드 튜터(seed-tutor-0003). 인증 화면·두 튜터 시나리오 테스트용.
+    "dev-tutor-verified": {
+      userId: "seed-tutor-0003",
+      roles: ["tutor"],
+      identityVerificationStatus: "verified",
+      schoolAffiliation: { campusId: "campus-dev-1", affiliationType: "enrolled" },
+    },
     "dev-operator": {
       userId: "seed-operator-0001",
       roles: ["operator"],

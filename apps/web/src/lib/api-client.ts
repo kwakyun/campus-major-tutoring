@@ -323,6 +323,20 @@ export async function getTutorPublicProfile(id: string): Promise<TutorPublicProf
   return request<TutorPublicProfile>(`/tutors/${id}`);
 }
 
+export interface TutorBadgeSummary {
+  id: string;
+  displayName: string;
+  verificationBadges: VerificationBadge[];
+}
+
+/** 여러 튜터의 인증 배지를 한 번에 조회한다 (IMP-01-R11, 최대 50명). */
+export async function getTutorBadgeSummaries(ids: string[]): Promise<TutorBadgeSummary[]> {
+  const unique = [...new Set(ids)].slice(0, 50);
+  if (unique.length === 0) return [];
+  const res = await request<{ items: TutorBadgeSummary[] }>(`/tutors?ids=${unique.map(encodeURIComponent).join(",")}`);
+  return res.items;
+}
+
 export interface TutorCareerItem {
   label: string;
   verified?: boolean;

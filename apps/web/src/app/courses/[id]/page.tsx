@@ -16,6 +16,7 @@ import {
   type LifeZoneRecord,
   ApiError,
 } from "../../../lib/api-client";
+import { VerificationBadges } from "../../../components/verification-badges";
 import { eventTracker } from "../../../lib/event-tracker";
 import { Button, StatusBadge } from "@campus-major-tutoring/ui";
 
@@ -252,7 +253,7 @@ export default function CourseDetailPage() {
       </div>
 
       {/* Tutor Profile Summary Card (Stitch 3._class_detail) */}
-      <Link href={`/tutors/${course.tutorId || "tutor-1"}`} style={{ display: "block" }}>
+      <Link href={`/tutors/${course.tutorId}`} style={{ display: "block" }}>
         <div
           className="cmt-card cmt-card--interactive"
           style={{
@@ -272,25 +273,6 @@ export default function CourseDetailPage() {
                 alt={tutorName}
                 style={{ width: "100%", height: "100%", borderRadius: "50%", objectFit: "cover" }}
               />
-              <div
-                style={{
-                  position: "absolute",
-                  bottom: "-2px",
-                  right: "-2px",
-                  width: "20px",
-                  height: "20px",
-                  borderRadius: "50%",
-                  background: "var(--charcoal-deep)",
-                  color: "var(--electric-chartreuse)",
-                  display: "flex",
-                  alignItems: "center",
-                  justifyContent: "center",
-                }}
-              >
-                <span className="material-symbols-outlined" style={{ fontSize: "14px" }}>
-                  verified
-                </span>
-              </div>
             </div>
 
             <div style={{ flex: 1, minWidth: 0 }}>
@@ -298,50 +280,40 @@ export default function CourseDetailPage() {
                 <span style={{ fontSize: "1.05rem", fontWeight: 800, color: "var(--charcoal-deep)" }}>
                   {tutorName}
                 </span>
-                <span
-                  style={{
-                    fontSize: "0.74rem",
-                    padding: "2px 8px",
-                    borderRadius: "var(--radius-full)",
-                    background: "var(--bg-ivory)",
-                    color: "var(--charcoal-deep)",
-                    fontWeight: 600,
-                  }}
-                >
-                  {tutorSchool}
-                </span>
+                {tutorSchool && (
+                  <span
+                    style={{
+                      fontSize: "0.74rem",
+                      padding: "2px 8px",
+                      borderRadius: "var(--radius-full)",
+                      background: "var(--bg-ivory)",
+                      color: "var(--charcoal-deep)",
+                      fontWeight: 600,
+                    }}
+                  >
+                    {tutorSchool}
+                  </span>
+                )}
               </div>
-              <p style={{ fontSize: "0.82rem", color: "var(--text-muted)", margin: 0 }}>
-                학생증 인증 완료 · 전공 평점 4.2 · 프로필 보기 &gt;
-              </p>
+              <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
+                <VerificationBadges badges={tutorProfile?.verificationBadges} />
+                <span style={{ fontSize: "0.82rem", color: "var(--text-muted)" }}>프로필 보기 &gt;</span>
+              </div>
             </div>
           </div>
 
           <div
             style={{
-              display: "grid",
-              gridTemplateColumns: "1fr 1fr",
-              gap: "8px",
               background: "var(--bg-ivory)",
               borderRadius: "var(--radius-md)",
               padding: "10px",
               textAlign: "center",
+              fontSize: "0.85rem",
+              color: "var(--text-muted)",
             }}
           >
-            <div style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: "6px" }}>
-              <span className="material-symbols-outlined" style={{ fontSize: "18px", color: "var(--primary-olive)" }}>
-                star
-              </span>
-              <span style={{ fontWeight: 800, fontSize: "0.95rem", color: "var(--charcoal-deep)" }}>4.9</span>
-              <span style={{ fontSize: "0.78rem", color: "var(--text-muted)" }}>(후기 8개)</span>
-            </div>
-            <div style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: "6px" }}>
-              <span className="material-symbols-outlined" style={{ fontSize: "18px", color: "var(--charcoal-deep)" }}>
-                verified_user
-              </span>
-              <span style={{ fontWeight: 800, fontSize: "0.95rem", color: "var(--charcoal-deep)" }}>12회 진행</span>
-              <span style={{ fontSize: "0.78rem", color: "var(--text-muted)" }}>누적</span>
-            </div>
+            {/* IMP-01-R5: 후기 데이터가 생기기 전까지 숫자를 만들어 보여주지 않는다. */}
+            {tutorProfile?.teachingEvidence.reviewSummary ?? "아직 후기가 없습니다"}
           </div>
         </div>
       </Link>

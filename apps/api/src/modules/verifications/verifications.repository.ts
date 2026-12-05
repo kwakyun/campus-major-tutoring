@@ -20,6 +20,30 @@ export class VerificationsRepository {
   private records: VerificationRecord[] = [];
   private seq = 1;
 
+  constructor() {
+    this.reset();
+  }
+
+  /**
+   * 시드 상태로 되돌린다.
+   * IMP-01-R6: APP_ENV=local에서만 seed-tutor-0003의 재학 인증 1건을 verified로 둔다.
+   * 운영 심사 흐름(M6 영지식 신원 증명)이 생기기 전까지 인증 화면을 검증하기 위한 개발 데이터다.
+   */
+  reset(): void {
+    this.records = [];
+    this.seq = 1;
+    if ((process.env.APP_ENV ?? "local") === "local") {
+      this.records.push({
+        id: "verification-seed-0003",
+        userId: "seed-tutor-0003",
+        type: "school_enrollment",
+        status: "verified",
+        evidenceKey: null,
+        rejectionReason: null,
+      });
+    }
+  }
+
   create(userId: string, type: VerificationRecord["type"], evidenceKey: string): VerificationRecord {
     const record: VerificationRecord = {
       id: `verification-${this.seq++}`,

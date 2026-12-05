@@ -9,11 +9,14 @@ import {
   sendMessage,
   agreeProposal,
   createBooking,
+  getTutorPublicProfile,
   type ConversationRecord,
+  type VerificationBadge,
   type ProposalRecord,
   type ChatMessageRecord,
 } from "../../../lib/api-client";
 import { Button, StatusBadge } from "@campus-major-tutoring/ui";
+import { VerificationBadges } from "../../../components/verification-badges";
 
 function ChatRoomPageContent() {
   const params = useParams();
@@ -28,6 +31,7 @@ function ChatRoomPageContent() {
   const [inputMessage, setInputMessage] = useState("");
   const [isLoading, setIsLoading] = useState(true);
   const [errorText, setErrorText] = useState<string | null>(null);
+  const [tutorBadges, setTutorBadges] = useState<VerificationBadge[] | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [bookingConfirmedId, setBookingConfirmedId] = useState<string | null>(null);
 
@@ -44,6 +48,10 @@ function ChatRoomPageContent() {
         if (!isMounted) return;
         setConversation(detail.conversation);
         setCurrentProposal(detail.currentProposal);
+        // IMP-01-R2·R4: 튜터 인증 배지는 서버 값으로만 표시하고, 조회 실패 시 표시하지 않는다.
+        getTutorPublicProfile(detail.conversation.tutorId)
+          .then((p) => isMounted && setTutorBadges(p.verificationBadges))
+          .catch(() => isMounted && setTutorBadges(null));
 
         const msgs = await listMessages(chatId);
         if (!isMounted) return;
@@ -172,7 +180,7 @@ function ChatRoomPageContent() {
               <span style={{ fontSize: "0.95rem", fontWeight: 800, color: "var(--charcoal-deep)" }}>
                 {tutorLabel}
               </span>
-              <StatusBadge label="공식 신원 확인됨" tone="positive" size="sm" />
+              <VerificationBadges badges={tutorBadges} />
             </div>
             <div style={{ display: "flex", alignItems: "center", gap: "4px", marginTop: "2px" }}>
               <span

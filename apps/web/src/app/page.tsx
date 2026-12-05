@@ -1,9 +1,17 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Button, Card, CardBody, StatusBadge } from "@campus-major-tutoring/ui";
+import {
+  getTutorBadgeSummaries,
+  listCourses,
+  listLifeZones,
+  listSubjects,
+  type TutorBadgeSummary,
+} from "../lib/api-client";
+import { VerificationBadges } from "../components/verification-badges";
 
 const CATEGORIES = [
   { id: "all", label: "전체" },
@@ -14,52 +22,64 @@ const CATEGORIES = [
   { id: "lang", label: "외국어 · 어학" },
 ];
 
-const POPULAR_CLASSES = [
-  {
-    id: "sample-1",
-    category: "dev",
-    categoryLabel: "개발 · 코딩",
-    title: "파이썬으로 데이터 다루기",
-    tutorName: "김민지",
-    tutorSchool: "홍익대 컴퓨터공학과 3학년",
-    pricePerHour: 25000,
-    durationMinutes: 60,
-    schedule: "목 18:00~20:00 (협의 가능)",
-    location: "신촌/홍대 인근 스터디룸",
-    verified: true,
-  },
-  {
-    id: "sample-2",
-    category: "design",
-    categoryLabel: "디자인 · UI",
-    title: "비전공자를 위한 피그마 컴포넌트 기초",
-    tutorName: "이준서",
-    tutorSchool: "국민대 시각디자인학과 4학년",
-    pricePerHour: 28000,
-    durationMinutes: 60,
-    schedule: "주말 오전/오후 조율",
-    location: "신촌/강남 캠퍼스타운",
-    verified: true,
-  },
-  {
-    id: "sample-3",
-    category: "biz",
-    categoryLabel: "경영 · 통계",
-    title: "경영통계 및 R 데이터 분석 과제 뽀개기",
-    tutorName: "박서연",
-    tutorSchool: "연세대 경영학과 3학년",
-    pricePerHour: 26000,
-    durationMinutes: 60,
-    schedule: "화/금 저녁 시간대",
-    location: "신촌 캠퍼스 대면 또는 온라인",
-    verified: true,
-  },
-];
+interface HomeClassCard {
+  id: string;
+  category: string;
+  categoryLabel: string;
+  title: string;
+  tutorId: string;
+  pricePerHour: number;
+  durationMinutes: number;
+  location: string;
+}
+
+/** 과목 이름으로 홈 카테고리 칩을 정한다. */
+function categoryOf(subjectName: string): string {
+  if (/파이썬|자료구조|알고리즘|프로그래밍|코딩/.test(subjectName)) return "dev";
+  if (/경제|경영|통계|회계/.test(subjectName)) return "biz";
+  if (/영어|외국어|어학/.test(subjectName)) return "lang";
+  return "etc";
+}
 
 export default function HomePage() {
   const router = useRouter();
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedCategory, setSelectedCategory] = useState("all");
+  const [classes, setClasses] = useState<HomeClassCard[]>([]);
+  const [tutorSummaries, setTutorSummaries] = useState<Record<string, TutorBadgeSummary>>({});
+
+  // 홈 카드는 실제 공개 수업으로 채운다 (IMP-01: 샘플 튜터·인증 표시 제거).
+  useEffect(() => {
+    let isMounted = true;
+    async function load() {
+      try {
+        const [courses, subjects, zones] = await Promise.all([listCourses({}), listSubjects(), listLifeZones()]);
+        const cards = courses.items.slice(0, 6).map((c) => {
+          const subjectName = subjects.find((s) => s.id === c.subjectId)?.name ?? "기타";
+          return {
+            id: c.id,
+            category: categoryOf(subjectName),
+            categoryLabel: subjectName,
+            title: c.learningGoal,
+            tutorId: c.tutorId,
+            pricePerHour: c.askingPrice,
+            durationMinutes: c.totalMinutes ?? 60,
+            location: zones.find((z) => z.id === c.lifeZoneId)?.name ?? "",
+          };
+        });
+        if (!isMounted) return;
+        setClasses(cards);
+        const summaries = await getTutorBadgeSummaries(cards.map((c) => c.tutorId)).catch(() => []);
+        if (isMounted) setTutorSummaries(Object.fromEntries(summaries.map((t) => [t.id, t])));
+      } catch {
+        if (isMounted) setClasses([]);
+      }
+    }
+    void load();
+    return () => {
+      isMounted = false;
+    };
+  }, []);
 
   function handleSearchSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -72,8 +92,8 @@ export default function HomePage() {
 
   const filteredClasses =
     selectedCategory === "all"
-      ? POPULAR_CLASSES
-      : POPULAR_CLASSES.filter((c) => c.category === selectedCategory);
+      ? classes
+      : classes.filter((c) => c.category === selectedCategory);
 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: "48px" }}>
@@ -313,9 +333,12 @@ export default function HomePage() {
                   >
                     {item.title}
                   </h3>
-                  <p style={{ fontSize: "0.82rem", color: "var(--text-muted)" }}>
-                    {item.tutorName} · {item.tutorSchool}
-                  </p>
+                  <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
+                    <span style={{ fontSize: "0.82rem", color: "var(--text-muted)" }}>
+                      {tutorSummaries[item.tutorId]?.displayName ?? `교육자-${item.tutorId.slice(-4)}`}
+                    </span>
+                    <VerificationBadges badges={tutorSummaries[item.tutorId]?.verificationBadges} />
+                  </div>
                 </div>
 
                 {/* Micro Details Grid */}
