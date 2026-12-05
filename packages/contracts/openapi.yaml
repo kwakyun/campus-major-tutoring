@@ -6,7 +6,7 @@ info:
     S04-T01 백엔드 엔드포인트 및 DTO 반영본. S02 베이스라인에 누락되었던
     sampleDescription, /tutors/{id}, /tutor/courses/{id} PATCH, availability,
     /admin/learning-requests/{id}/assist, /subjects, /life-zones를 추가했다.
-    0.2.2: 에드혹 추가(사용자 요청, docs/handoffs/ADHOC-01-ai-curriculum-draft.md) —
+    0.2.2: 에드혹 추가(사용자 요청, MVP 기록(git 태그 mvp-final)) —
     Course.curriculumSource, POST /tutor/courses/curriculum/draft. S04 GATE 이후
     별도 A0 통합 리뷰 없이 추가된 변경이므로 다음 정식 게이트에서 재검토가 필요하다.
 servers:
@@ -121,7 +121,7 @@ components:
           enum: [manual, ai_generated]
           default: manual
           description: >
-            에드혹 추가(docs/handoffs/ADHOC-01-ai-curriculum-draft.md). 이 커리큘럼이
+            에드혹 추가(MVP 기록(git 태그 mvp-final)). 이 커리큘럼이
             POST /tutor/courses/curriculum/draft 초안으로 시작됐는지(ai_generated) 튜터가
             처음부터 직접 작성했는지(manual) 표시한다. ai_generated여도 튜터가 검토·수정 후
             제출한 것이며 자동 게시를 의미하지 않는다.
@@ -285,7 +285,7 @@ components:
         learningRequestId: { type: string }
         learnerId: { type: string }
         alternativeTimeAccepted: { type: boolean }
-        notifyConsent: { type: boolean, default: true, description: "알림 동의 여부 — S04-T01" }
+        notifyConsent: { type: boolean, default: true, description: "알림 동의 여부" }
         status: { type: string, enum: [open, notified, matched, expired, withdrawn] }
     RebookingRequest:
       type: object
@@ -340,7 +340,7 @@ paths:
         "404": { description: 비공개/삭제된 수업 }
   /tutors/{id}:
     get:
-      summary: 교육자 공개 프로필 조회(S04-T01)
+      summary: 교육자 공개 프로필 조회
       security: []
       parameters:
         - name: id
@@ -355,7 +355,7 @@ paths:
         "404": { description: 존재하지 않는 교육자 }
   /tutors/{id}/availability:
     get:
-      summary: 특정 교육자 가용 시간 목록 조회(S04-T01)
+      summary: 특정 교육자 가용 시간 목록 조회
       security: []
       parameters:
         - name: id
@@ -545,7 +545,7 @@ paths:
         "200": { description: "지급 성공/실패/재처리 상태 목록" }
   /tutor/courses:
     get:
-      summary: 교육자 본인 수업 목록 조회(S04-T01)
+      summary: 교육자 본인 수업 목록 조회
       responses:
         "200":
           content:
@@ -573,7 +573,7 @@ paths:
   /tutor/courses/curriculum/draft:
     post:
       summary: >
-        AI 커리큘럼 초안 생성(교육자 본인, 에드혹 추가 — docs/handoffs/ADHOC-01-ai-curriculum-draft.md).
+        AI 커리큘럼 초안 생성(교육자 본인, 에드혹 추가 — MVP 기록(git 태그 mvp-final)).
         현재는 규칙 기반 임시 생성기로 동작하며(실제 LLM 연동 전), 아무것도 저장하지 않는다.
         반환된 초안은 그대로 또는 수정 후 POST /tutor/courses로 제출해야 실제 커리큘럼이 된다.
       requestBody:
@@ -609,7 +609,7 @@ paths:
         "403": { $ref: '#/components/responses/Forbidden' }
   /tutor/courses/{id}:
     patch:
-      summary: 교육자 수업 수정 및 상태 전이(S04-T01)
+      summary: 교육자 수업 수정 및 상태 전이
       parameters:
         - name: id
           in: path
@@ -659,7 +659,7 @@ paths:
               schema: { $ref: '#/components/schemas/Error' }
   /tutor/availability:
     get:
-      summary: 본인 가능 시간 목록 조회(S04-T01)
+      summary: 본인 가능 시간 목록 조회
       responses:
         "200":
           content:
@@ -673,7 +673,7 @@ paths:
                     startMinute: { type: integer, minimum: 0, maximum: 1440 }
                     endMinute: { type: integer, minimum: 0, maximum: 1440 }
     put:
-      summary: 본인 가능 시간 설정(S04-T01)
+      summary: 본인 가능 시간 설정
       requestBody:
         required: true
         content:
@@ -724,7 +724,7 @@ paths:
               schema: { $ref: '#/components/schemas/WaitlistEntry' }
   /admin/learning-requests/{id}/assist:
     post:
-      summary: 운영자 수동 매칭 보조 처리(S04-T01)
+      summary: 운영자 수동 매칭 보조 처리
       parameters:
         - name: id
           in: path
@@ -749,7 +749,7 @@ paths:
         "404": { description: 학습 요청 없음 }
   /subjects:
     get:
-      summary: 지원 과목 목록 조회(S04-T01 참조 데이터)
+      summary: 지원 과목 목록 조회
       security: []
       responses:
         "200":
@@ -766,7 +766,7 @@ paths:
                     category: { type: string }
   /life-zones:
     get:
-      summary: 생활권 목록 조회(S04-T01 참조 데이터)
+      summary: 생활권 목록 조회
       security: []
       responses:
         "200":

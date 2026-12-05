@@ -11,7 +11,7 @@ import { AllExceptionsFilter } from "../dist_app/common/http-exception.filter";
 
 /**
  * AI 커리큘럼 초안 생성 통합 테스트 (에드혹 추가, 사용자 요청).
- * 근거 문서: docs/handoffs/ADHOC-01-ai-curriculum-draft.md
+ * 근거 문서: MVP 기록(git 태그 mvp-final)
  *
  * 실행 이력: device_bash가 이 세션 내내 시작되지 않아, 실제 의존성 버전을 설치한
  * 격리 샌드박스(Claude 클라우드 워크스페이스)에 apps/api 전체(src+test+설정)를
@@ -53,7 +53,7 @@ describe("AI 커리큘럼 초안 생성 (POST /tutor/courses/curriculum/draft)",
   it("learner 세션으로 호출하면 403 FORBIDDEN(tutor 역할 필요)", async () => {
     const response = await request(app.getHttpServer())
       .post("/tutor/courses/curriculum/draft")
-      .set("Cookie", ["session=fake-learner-enrolled"])
+      .set("Cookie", ["session=dev-learner-enrolled"])
       .send({ topic: "자료구조" })
       .expect(403);
 
@@ -63,7 +63,7 @@ describe("AI 커리큘럼 초안 생성 (POST /tutor/courses/curriculum/draft)",
   it("topic 누락 시 400 VALIDATION_ERROR", async () => {
     const response = await request(app.getHttpServer())
       .post("/tutor/courses/curriculum/draft")
-      .set("Cookie", ["session=fake-tutor"])
+      .set("Cookie", ["session=dev-tutor"])
       .send({})
       .expect(400);
 
@@ -73,7 +73,7 @@ describe("AI 커리큘럼 초안 생성 (POST /tutor/courses/curriculum/draft)",
   it("tutor 세션 + topic 입력 시 커리큘럼 초안을 생성한다(저장하지 않음)", async () => {
     const response = await request(app.getHttpServer())
       .post("/tutor/courses/curriculum/draft")
-      .set("Cookie", ["session=fake-tutor"])
+      .set("Cookie", ["session=dev-tutor"])
       .send({ topic: "자료구조", sessionCount: 3, level: "introductory" })
       .expect(200);
 
@@ -86,7 +86,7 @@ describe("AI 커리큘럼 초안 생성 (POST /tutor/courses/curriculum/draft)",
   it("sessionCount 없이 호출하면 기본값(4단원)으로 생성한다", async () => {
     const response = await request(app.getHttpServer())
       .post("/tutor/courses/curriculum/draft")
-      .set("Cookie", ["session=fake-tutor"])
+      .set("Cookie", ["session=dev-tutor"])
       .send({ topic: "미시경제학" })
       .expect(200);
 
@@ -96,7 +96,7 @@ describe("AI 커리큘럼 초안 생성 (POST /tutor/courses/curriculum/draft)",
   it("생성된 초안을 그대로 제출하면 curriculumSource=ai_generated로 커리큘럼이 등록된다", async () => {
     const draftResponse = await request(app.getHttpServer())
       .post("/tutor/courses/curriculum/draft")
-      .set("Cookie", ["session=fake-tutor"])
+      .set("Cookie", ["session=dev-tutor"])
       .send({ topic: "편입영어 독해", sessionCount: 2 })
       .expect(200);
 
@@ -107,7 +107,7 @@ describe("AI 커리큘럼 초안 생성 (POST /tutor/courses/curriculum/draft)",
 
     const created = await request(app.getHttpServer())
       .post("/tutor/courses")
-      .set("Cookie", ["session=fake-tutor"])
+      .set("Cookie", ["session=dev-tutor"])
       .set("Idempotency-Key", `curriculum-draft-e2e-${Date.now()}`)
       .send({
         subjectId: subjectsResponse.body[0].id,
@@ -131,7 +131,7 @@ describe("AI 커리큘럼 초안 생성 (POST /tutor/courses/curriculum/draft)",
 
     const created = await request(app.getHttpServer())
       .post("/tutor/courses")
-      .set("Cookie", ["session=fake-tutor"])
+      .set("Cookie", ["session=dev-tutor"])
       .set("Idempotency-Key", `manual-course-e2e-${Date.now()}`)
       .send({
         subjectId: subjectsResponse.body[0].id,

@@ -8,7 +8,7 @@ export interface CandidateQuery {
   lifeZoneId: string;
   desiredWindows?: TimeWindow[];
   /** 차단 관계 — 현재 DB·계약 어디에도 "사용자 차단" 테이블/필드가 없다(계약 공백,
-   * docs/handoffs/S04-T01.md contract_requests). 실제 데이터가 생기기 전까지는
+   * MVP 기록(git 태그 mvp-final) contract_requests). 실제 데이터가 생기기 전까지는
    * 항상 빈 배열로 취급하며, 파라미터만 미리 열어 둔다. */
   excludeTutorIds?: string[];
 }
@@ -21,8 +21,8 @@ export interface Candidate {
 }
 
 /**
- * 추천 모듈(S04-T02, A5)이 사용할 "최신 공개 상태·시간·차단 관계의 후보 조회 계약"
- * (S04-T01 prompt). 공개 HTTP 엔드포인트가 아니라 같은 프로세스 안에서 주입해 쓰는
+ * 추천 모듈이 사용할 "최신 공개 상태·시간·차단 관계의 후보 조회 계약"
+ *. 공개 HTTP 엔드포인트가 아니라 같은 프로세스 안에서 주입해 쓰는
  * 서비스로 제공한다 — 모듈형 모놀리스 원칙(internal-contracts.md §8: 모듈 간 트랜잭션은
  * 함수 인자로 전달하고 전역/분산 트랜잭션을 도입하지 않는다)과 같은 방향이다.
  *

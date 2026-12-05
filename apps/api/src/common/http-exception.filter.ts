@@ -9,7 +9,7 @@ import type { Request, Response } from "express";
 import { DomainError } from "./errors";
 
 /**
- * 모든 예외를 openapi.yaml Error 스키마({code, message, requestId})로 통일한다(S03-T03).
+ * 모든 예외를 openapi.yaml Error 스키마({code, message, requestId})로 통일한다.
  * 서버 내부 오류의 스택트레이스나 비밀값을 응답 본문에 포함하지 않는다.
  */
 @Catch()

@@ -3,7 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Button, Card, CardBody, StatusBadge } from "@campus-major-tutoring-mvp/ui";
+import { Button, Card, CardBody, StatusBadge } from "@campus-major-tutoring/ui";
 
 const CATEGORIES = [
   { id: "all", label: "전체" },

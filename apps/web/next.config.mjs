@@ -60,7 +60,7 @@ if (fs.promises) {
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   reactStrictMode: true,
-  transpilePackages: ["@campus-major-tutoring-mvp/ui"],
+  transpilePackages: ["@campus-major-tutoring/ui"],
   // 브라우저에는 NEXT_PUBLIC_ 접두사가 붙은 값만 노출된다. 서버 전용 비밀값은
   // 여기 설정을 거치지 않고 apps/api에서만 다룬다(웹서비스 아키텍처 §10).
 };

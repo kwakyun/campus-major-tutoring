@@ -24,7 +24,7 @@ export interface CreateCourseInput {
   feeBps?: number | null;
   policyVersionId?: string | null;
   /**
-   * 2026-09-19 추가(에드혹, docs/handoffs/ADHOC-01-ai-curriculum-draft.md) — 이 커리큘럼이
+   * 2026-09-19 추가(에드혹, MVP 기록(git 태그 mvp-final)) — 이 커리큘럼이
    * POST /tutor/courses/curriculum/draft 초안을 기반으로 등록되는지 표시. 생략 시 "manual".
    * 튜터가 초안을 그대로 제출하든 수정해서 제출하든 값은 호출자가 명시적으로 넘긴다
    * (서버가 diff를 비교해 추론하지 않는다 — 추론은 오탐 소지가 있다).
@@ -46,22 +46,22 @@ export interface ListPublicCoursesFilter {
 }
 
 /**
- * 수업(courses)·커리큘럼 버전(curriculum_versions) 인메모리 저장소 (S04-T01).
+ * 수업(courses)·커리큘럼 버전(curriculum_versions) 인메모리 저장소.
  *
  * S03-T02에서 실제 PostgreSQL 스키마(db/migrations/0002_catalog_and_transactions.sql)는
  * 이미 만들어졌으나, apps/api는 아직 DB 클라이언트 의존성이 없어 실제 접속을 구현할 수
- * 없다(reference-data.repository.ts 상단 주석과 동일한 사유 — docs/handoffs/S04-T01.md
+ * 없다(reference-data.repository.ts 상단 주석과 동일한 사유 — MVP 기록(git 태그 mvp-final)
  * "다음 단계로 이관하는 항목" 참고). 이 저장소는 DB 스키마와 동일한 필드 구조를
  * 유지해 이후 실제 Postgres 리포지토리로 교체할 때 컨트롤러 코드를 바꾸지 않아도
  * 되도록 설계했다.
  *
  * 2026-09-19: 사용자 요청("데이터셋을 더미데이터로 구성")에 따라 생성자에서 더미 수업
  * 3건(공개)·1건(심사중)을 시드한다 — 이전에는 인메모리 저장소가 완전히 비어 있어 실제
- * 앱을 띄워도(`pnpm run dev`) 수업 목록이 항상 빈 화면이었다(db/seeds/demo.sql은
+ * 앱을 띄워도(`pnpm run dev`) 수업 목록이 항상 빈 화면이었다(db/seeds/dev.sql은
  * apps/api에 DB 클라이언트가 없어 실행되지 않으므로 실제로는 아무 효과가 없었다).
  * 자세한 근거는 docs/backend/course-discovery.md §10 참고.
  */
-const SEED_TUTOR_ECONOMICS = "seed-tutor-0001"; // FakeSessionVerifier "fake-tutor"와 동일 — 로그인해 직접 관리 가능
+const SEED_TUTOR_ECONOMICS = "seed-tutor-0001"; // DevSessionVerifier "dev-tutor"와 동일 — 로그인해 직접 관리 가능
 const SEED_TUTOR_ENGLISH = "seed-tutor-0002"; // 로그인 픽스처 없음 — 다른 교육자로서 목록에만 노출
 const SEED_TUTOR_CS = "seed-tutor-0003"; // 로그인 픽스처 없음 — 다른 교육자로서 목록에만 노출
 
@@ -70,7 +70,7 @@ const SEED_SUBJECT_ECONOMICS = "00000000-0000-0000-0000-000000000201";
 const SEED_SUBJECT_ENGLISH = "00000000-0000-0000-0000-000000000202";
 const SEED_SUBJECT_CS = "00000000-0000-0000-0000-000000000203";
 const SEED_LIFE_ZONE_MAIN = "00000000-0000-0000-0000-000000000101"; // 부산대학교 정문~부산대역 생활권
-const SEED_POLICY_VERSION = "00000000-0000-0000-0000-000000000301"; // db/seeds/demo.sql과 동일
+const SEED_POLICY_VERSION = "00000000-0000-0000-0000-000000000301"; // db/seeds/dev.sql과 동일
 
 interface SeedCourseInput extends CreateCourseInput {
   id: string;
@@ -221,7 +221,7 @@ export class CoursesRepository {
         policyVersionId: seed.policyVersionId ?? null,
         status: seed.status,
         // 시드 데이터는 전부 사람이 미리 작성해 둔 것이라 "manual"로 표시한다
-        // (에드혹 추가, docs/handoffs/ADHOC-01-ai-curriculum-draft.md).
+        // (에드혹 추가, MVP 기록(git 태그 mvp-final)).
         curriculumSource: seed.curriculumSource ?? "manual",
         createdAt: now,
         updatedAt: now,
@@ -350,7 +350,7 @@ export class CoursesRepository {
     if (patch.feeBps !== undefined) record.feeBps = patch.feeBps;
     if (patch.policyVersionId !== undefined) record.policyVersionId = patch.policyVersionId;
     // curriculumSource는 생성 시점 출처 기록이라 update()로 바꾸지 않는다(의도적 누락,
-    // 에드혹 추가 — docs/handoffs/ADHOC-01-ai-curriculum-draft.md).
+    // 에드혹 추가 — MVP 기록(git 태그 mvp-final)).
 
     record.updatedAt = new Date().toISOString();
     return record;

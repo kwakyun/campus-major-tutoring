@@ -1,11 +1,11 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Button, FormField, StatusBadge } from "@campus-major-tutoring-mvp/ui";
+import { Button, FormField, StatusBadge } from "@campus-major-tutoring/ui";
 import { ApiError, fetchWhoAmI, type WhoAmI } from "../../lib/api-client";
 
 export default function LoginPage() {
-  const [sessionKeyInput, setSessionKeyInput] = useState("fake-learner-prep");
+  const [sessionKeyInput, setSessionKeyInput] = useState("dev-learner-prep");
   const [currentUser, setCurrentUser] = useState<WhoAmI | null>(null);
   const [errorText, setErrorText] = useState<string | undefined>(undefined);
   const [isLoading, setIsLoading] = useState(false);
@@ -62,7 +62,7 @@ export default function LoginPage() {
           <span className="material-symbols-outlined" style={{ fontSize: "16px" }}>
             key
           </span>
-          세션 전환기
+          로컬 개발 전용
         </div>
         <h1
           style={{
@@ -73,10 +73,10 @@ export default function LoginPage() {
             margin: "0 0 8px 0",
           }}
         >
-          로그인 및 역할 세션 선택
+          개발용 로그인
         </h1>
         <p style={{ fontSize: "0.9rem", color: "var(--text-muted)", lineHeight: 1.6, margin: 0 }}>
-          개발 및 시연 환경용 테스트 계정 선택 화면입니다. 원하는 역할을 클릭하여 즉시 세션을 전환할 수 있습니다.
+          실제 인증이 연동되기 전까지 로컬 개발 환경(APP_ENV=local)에서만 동작하는 개발용 세션입니다. 운영 환경에서는 서버가 이 세션을 거부합니다.
         </p>
       </div>
 
@@ -91,48 +91,48 @@ export default function LoginPage() {
         }}
       >
         <FormField
-          label="테스트 세션 키"
+          label="개발 세션 키"
           fieldId="session-key"
           value={sessionKeyInput}
           onChange={(event: React.ChangeEvent<HTMLInputElement>) => setSessionKeyInput(event.target.value)}
-          placeholder="fake-learner-prep | fake-learner-enrolled | fake-tutor | fake-operator"
-          helperText="아래 버튼을 눌러 테스트 역할을 간편하게 선택하세요."
+          placeholder="dev-learner-prep | dev-learner-enrolled | dev-tutor | dev-operator"
+          helperText="아래 버튼으로 역할을 선택하세요."
         />
 
         <div>
           <div style={{ fontSize: "0.8rem", fontWeight: 700, color: "var(--text-muted)", marginBottom: "8px" }}>
-            빠른 역할 프리셋:
+            역할 선택:
           </div>
           <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
             <Button
               size="sm"
-              variant={sessionKeyInput === "fake-learner-prep" ? "primary" : "secondary"}
+              variant={sessionKeyInput === "dev-learner-prep" ? "primary" : "secondary"}
               type="button"
-              onClick={() => setSessionKeyInput("fake-learner-prep")}
+              onClick={() => setSessionKeyInput("dev-learner-prep")}
             >
               편입준비생 (학습자)
             </Button>
             <Button
               size="sm"
-              variant={sessionKeyInput === "fake-learner-enrolled" ? "primary" : "secondary"}
+              variant={sessionKeyInput === "dev-learner-enrolled" ? "primary" : "secondary"}
               type="button"
-              onClick={() => setSessionKeyInput("fake-learner-enrolled")}
+              onClick={() => setSessionKeyInput("dev-learner-enrolled")}
             >
               재학생 (학습자)
             </Button>
             <Button
               size="sm"
-              variant={sessionKeyInput === "fake-tutor" ? "primary" : "secondary"}
+              variant={sessionKeyInput === "dev-tutor" ? "primary" : "secondary"}
               type="button"
-              onClick={() => setSessionKeyInput("fake-tutor")}
+              onClick={() => setSessionKeyInput("dev-tutor")}
             >
               튜터 (교육자)
             </Button>
             <Button
               size="sm"
-              variant={sessionKeyInput === "fake-operator" ? "primary" : "secondary"}
+              variant={sessionKeyInput === "dev-operator" ? "primary" : "secondary"}
               type="button"
-              onClick={() => setSessionKeyInput("fake-operator")}
+              onClick={() => setSessionKeyInput("dev-operator")}
             >
               운영자
             </Button>

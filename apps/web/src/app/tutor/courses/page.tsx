@@ -16,7 +16,7 @@ import {
   type LifeZoneRecord,
   ApiError,
 } from "../../../lib/api-client";
-import { Button, Card, CardBody, CardFooter, CardHeader, StatusBadge } from "@campus-major-tutoring-mvp/ui";
+import { Button, Card, CardBody, CardFooter, CardHeader, StatusBadge } from "@campus-major-tutoring/ui";
 
 export default function TutorCoursesPage() {
   const [courses, setCourses] = useState<CourseRecord[]>([]);

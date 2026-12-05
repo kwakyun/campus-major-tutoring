@@ -11,7 +11,7 @@ import {
   type SubjectRecord,
   type LifeZoneRecord,
 } from "../../lib/api-client";
-import { Button, StatusBadge } from "@campus-major-tutoring-mvp/ui";
+import { Button, StatusBadge } from "@campus-major-tutoring/ui";
 
 const CATEGORY_TABS = [
   { id: "all", label: "전체" },
@@ -489,7 +489,7 @@ function CoursesPageContent() {
                         <span className="material-symbols-outlined" style={{ fontSize: "13px", fontWeight: "bold" }}>
                           bolt
                         </span>
-                        시연 핵심 추천
+                        추천
                       </span>
                     )}
                   </div>

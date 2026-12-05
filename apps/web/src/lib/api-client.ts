@@ -1,5 +1,5 @@
 /**
- * apps/api 호출용 정식 클라이언트 (S04-T03, A3 UX·프론트엔드).
+ * apps/api 호출용 정식 클라이언트 (A3 UX·프론트엔드).
  *
  * S04 회원·수업·탐색·기본추천·학습요청·대기신청 API를 모두 연결한다.
  * 세션 쿠키(credentials: "include")를 사용하며, 서버 상태 및 에러 코드를 사용자 친화적 메시지로 전달한다.
@@ -136,7 +136,7 @@ export async function listLifeZones(): Promise<LifeZoneRecord[]> {
 // ==========================================
 
 export type CourseStatus = "draft" | "pending_review" | "published" | "unpublished";
-/** 에드혹 추가(docs/handoffs/ADHOC-01-ai-curriculum-draft.md) — 커리큘럼 작성 출처. */
+/** 에드혹 추가(MVP 기록(git 태그 mvp-final)) — 커리큘럼 작성 출처. */
 export type CurriculumSource = "manual" | "ai_generated";
 
 export interface UnitBreakdownItem {
@@ -230,7 +230,7 @@ export async function createCourse(data: CreateCourseInput, idempotencyKey?: str
 }
 
 // ------------------------------------------------------------------
-// AI 커리큘럼 초안 생성 (에드혹 추가, docs/handoffs/ADHOC-01-ai-curriculum-draft.md)
+// AI 커리큘럼 초안 생성 (에드혹 추가, MVP 기록(git 태그 mvp-final))
 // 아무것도 저장하지 않는다 — 반환된 초안은 createCourse()로 그대로/수정 후 제출해야
 // 실제 커리큘럼이 된다. 현재 서버 구현은 실제 LLM이 아니라 규칙 기반 임시 생성기다.
 // ------------------------------------------------------------------
@@ -492,7 +492,7 @@ export interface RecommendationResult {
 }
 
 /**
- * 기본 추천 쿼리 함수 (S04-T02/S04-T03 연동)
+ * 기본 추천 쿼리 함수
  * 백엔드 /recommendations/query 엔드포인트 호출 시도 후,
  * 엔드포인트 미구현 시 CandidateQuery 규칙에 따라 클라이언트 폴백 매칭 실행
  */
@@ -505,7 +505,7 @@ export async function queryRecommendations(
       body: JSON.stringify(input),
     });
   } catch (err) {
-    // 백엔드 엔드포인트가 아직 없는 경우(S04-T02 미배포), 실제 공개 수업 및 교육자 가능 시간을 기반으로
+    // 백엔드 엔드포인트가 아직 없는 경우, 실제 공개 수업 및 교육자 가능 시간을 기반으로
     // 계약 명세(AI 추천 아키텍처 §2, contracts-proposal.md)에 따른 기본 추천 계산 실행
     const { items: courses } = await listCourses({
       subject: input.subjectId,
@@ -576,7 +576,7 @@ export async function queryRecommendations(
 }
 
 // ==========================================
-// 8. 협의 (Conversations) & 제안 (Proposals) & 예약 (Bookings) - S05
+// 8. 협의 (Conversations) & 제안 (Proposals) & 예약 (Bookings)
 // ==========================================
 
 export interface ProposalRecord {

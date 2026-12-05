@@ -7,8 +7,8 @@ import { TutorAvailabilityRepository } from "./tutor-availability.repository";
 import { TimeWindow } from "./course.types";
 
 /**
- * 교육자 가능 시간 API (docs/ux/screens.md "가능 시간 관리" — S04-T01).
- * "확정 예약 겹침 시 수정 차단"은 예약(bookings) 모듈이 아직 없어(S05 이후) 이번
+ * 교육자 가능 시간 API (docs/ux/screens.md "가능 시간 관리").
+ * "확정 예약 겹침 시 수정 차단"은 예약(bookings) 모듈이 아직 없어 이번
  * 단계에서는 검증할 대상 자체가 없다 — remaining_work로 남긴다.
  */
 @Controller("tutor/availability")

@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * OpenAPI 클라이언트 코드 생성 스텁 (S03).
+ * OpenAPI 클라이언트 코드 생성 스텁.
  *
  * packages/contracts/openapi.yaml(S02-T05 baseline v0.2.0)로부터 apps/web/apps/api가
  * 공유할 타입/클라이언트를 생성하는 실제 파이프라인은 아직 구축되지 않았다.

@@ -10,7 +10,7 @@ import { WaitlistEntriesRepository } from "./waitlist-entries.repository";
 
 /**
  * 운영자 매칭 보조 API (openapi.yaml `/admin/learning-requests`,
- * `/admin/waitlist-entries` — ops.matching, S04-T01).
+ * `/admin/waitlist-entries` — ops.matching).
  *
  * 후보가 없을 때 운영자가 허위로 매칭 결과를 만들어내지 않는다(docs/ux/flows.md §3
  * "허위 매칭 금지") — assist()는 상태 전이와 사유·메모만 기록하고, 실제 협의방

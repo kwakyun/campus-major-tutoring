@@ -14,7 +14,7 @@ node tests/e2e/login-flow.spec.mjs
 
 ### 2) S04 탐색·권한·추천 E2E 종합 프로브 (S04-T04 검증 완료)
 ```bash
-node tests/e2e/s04-discovery-flow.spec.mjs
+node tests/e2e/discovery-flow.spec.mjs
 ```
 - `apps/api` 런타임 엔드포인트(헬스체크, 과목/생활권 참조 데이터, 공개 수업 조회) 정상 응답 검증 (HTTP 200).
 - `apps/web`의 11개 주요 프론트엔드 라우트(`/`, `/login`, `/courses`, `/courses/demo`, `/recommendations`, `/learning-requests`, `/learning-requests/new`, `/tutor/courses`, `/tutor/courses/new`, `/tutor/profile`, `/tutor/availability`) 전수 정상 접근 검증 (HTTP 200).

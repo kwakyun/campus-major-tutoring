@@ -61,23 +61,23 @@ describe("협의·예약 HTTP 권한 및 입력 검증", () => {
   it("제3자의 예약 조회와 결제를 거절하고 예약 상태를 유지한다", async () => {
     const booking = makeBooking();
     await request(app.getHttpServer()).get(`/bookings/${booking.id}`)
-      .set("Cookie", "session=fake-learner-enrolled").expect(403);
+      .set("Cookie", "session=dev-learner-enrolled").expect(403);
     await request(app.getHttpServer()).post(`/bookings/${booking.id}/pay`)
-      .set("Cookie", "session=fake-learner-enrolled").expect(403);
+      .set("Cookie", "session=dev-learner-enrolled").expect(403);
     expect(booking.status).toBe("pending_payment");
   });
 
   it("당사자 조회, 학습자 모의 결제 및 재시도는 허용하고 튜터 결제는 차단한다", async () => {
     const booking = makeBooking();
-    for (const session of ["fake-learner-prep", "fake-tutor"]) {
+    for (const session of ["dev-learner-prep", "dev-tutor"]) {
       await request(app.getHttpServer()).get(`/bookings/${booking.id}`)
         .set("Cookie", `session=${session}`).expect(200);
     }
     await request(app.getHttpServer()).post(`/bookings/${booking.id}/pay`)
-      .set("Cookie", "session=fake-tutor").expect(403);
+      .set("Cookie", "session=dev-tutor").expect(403);
     for (let i = 0; i < 2; i++) {
       await request(app.getHttpServer()).post(`/bookings/${booking.id}/pay`)
-        .set("Cookie", "session=fake-learner-prep").expect(201);
+        .set("Cookie", "session=dev-learner-prep").expect(201);
     }
     expect(booking.status).toBe("confirmed");
   });
@@ -86,7 +86,7 @@ describe("협의·예약 HTTP 권한 및 입력 검증", () => {
     const booking = makeBooking();
     vi.stubEnv("PAYMENT_MODE", "live");
     await request(app.getHttpServer()).post(`/bookings/${booking.id}/pay`)
-      .set("Cookie", "session=fake-learner-prep").expect(403);
+      .set("Cookie", "session=dev-learner-prep").expect(403);
     expect(booking.status).toBe("pending_payment");
   });
 
@@ -94,7 +94,7 @@ describe("협의·예약 HTTP 권한 및 입력 검증", () => {
     const booking = makeBooking();
     booking.status = "cancelled";
     await request(app.getHttpServer()).post(`/bookings/${booking.id}/pay`)
-      .set("Cookie", "session=fake-learner-prep").expect(409);
+      .set("Cookie", "session=dev-learner-prep").expect(409);
     expect(booking.status).toBe("cancelled");
   });
 
@@ -103,7 +103,7 @@ describe("협의·예약 HTTP 권한 및 입력 검증", () => {
     const other = repo.createConversation("course-2", tutor, "seed-learner-enrolled-0001");
     const proposal = repo.createProposal(other.id, tutor, true, input);
     await request(app.getHttpServer()).post(`/conversations/${mine.id}/proposals/${proposal.id}/agree`)
-      .set("Cookie", "session=fake-learner-prep").expect(404);
+      .set("Cookie", "session=dev-learner-prep").expect(404);
     expect(proposal.agreedByLearner).toBe(false);
     expect(() => repo.agreeProposal(proposal.id, learner, false)).toThrow(/당사자/);
   });
@@ -119,7 +119,7 @@ describe("협의·예약 HTTP 권한 및 입력 검증", () => {
     const conv = repo.createConversation("course-1", tutor, learner);
     const original = repo.createProposal(conv.id, tutor, true, input);
     await request(app.getHttpServer()).post(`/conversations/${conv.id}/proposals`)
-      .set("Cookie", "session=fake-learner-prep").send({ ...input, ...patch }).expect(400);
+      .set("Cookie", "session=dev-learner-prep").send({ ...input, ...patch }).expect(400);
     expect(conv.currentVersion).toBe(1);
     expect(conv.currentProposalId).toBe(original.id);
     expect(original.status).toBe("proposed");
@@ -129,7 +129,7 @@ describe("협의·예약 HTTP 권한 및 입력 검증", () => {
     const conv = repo.createConversation("course-1", tutor, learner);
     const before = repo.getMessages(conv.id).length;
     await request(app.getHttpServer()).post(`/conversations/${conv.id}/messages`)
-      .set("Cookie", "session=fake-learner-prep").send({ text: " " }).expect(400);
+      .set("Cookie", "session=dev-learner-prep").send({ text: " " }).expect(400);
     expect(repo.getMessages(conv.id)).toHaveLength(before);
   });
 
@@ -138,11 +138,11 @@ describe("협의·예약 HTTP 권한 및 입력 검증", () => {
       subjectId: "subject", lifeZoneId: "zone", learningGoal: "목표", askingPrice: 10000,
     });
     await request(app.getHttpServer()).post("/conversations")
-      .set("Cookie", "session=fake-learner-prep").send({ courseId: course.id }).expect(404);
+      .set("Cookie", "session=dev-learner-prep").send({ courseId: course.id }).expect(404);
     course.status = "published";
     await request(app.getHttpServer()).post("/conversations")
-      .set("Cookie", "session=fake-operator").send({ courseId: course.id }).expect(403);
+      .set("Cookie", "session=dev-operator").send({ courseId: course.id }).expect(403);
     await request(app.getHttpServer()).post("/conversations")
-      .set("Cookie", "session=fake-learner-prep").send({ courseId: course.id }).expect(201);
+      .set("Cookie", "session=dev-learner-prep").send({ courseId: course.id }).expect(201);
   });
 });

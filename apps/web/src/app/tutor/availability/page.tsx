@@ -9,7 +9,7 @@ import {
   type TimeWindow,
   ApiError,
 } from "../../../lib/api-client";
-import { Button, Card, CardBody } from "@campus-major-tutoring-mvp/ui";
+import { Button, Card, CardBody } from "@campus-major-tutoring/ui";
 
 const DAYS = [
   { val: 1, label: "월요일" },
@@ -203,7 +203,7 @@ export default function TutorAvailabilityPage() {
       </Card>
 
       <div className="cmt-notice cmt-notice--info">
-        <strong>💡 예약 겹침 방지 안내:</strong> 향후 S05에서 예약이 확정(confirmed)된 시간대는 다른 학습자가 중복 신청할 수 없도록 자동 차단됩니다.
+        <strong>💡 예약 겹침 방지 안내:</strong> 예약이 확정(confirmed)된 시간대는 다른 학습자가 중복 신청할 수 없도록 자동 차단됩니다.
       </div>
     </div>
   );

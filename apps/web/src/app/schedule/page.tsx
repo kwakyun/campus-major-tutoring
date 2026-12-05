@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { listMyBookings, type BookingRecord } from "../../lib/api-client";
-import { Button, StatusBadge } from "@campus-major-tutoring-mvp/ui";
+import { Button, StatusBadge } from "@campus-major-tutoring/ui";
 
 interface ScheduleSlot {
   id: string;
@@ -17,23 +17,6 @@ interface ScheduleSlot {
   bookingId?: string;
   status?: string;
 }
-
-const DEFAULT_FREE_SLOTS: ScheduleSlot[] = [
-  {
-    id: "slot-free-1",
-    day: "월",
-    time: "14:00 - 16:00",
-    title: "공강 시간 (과외 조율 가능)",
-    type: "free",
-  },
-  {
-    id: "slot-free-2",
-    day: "금",
-    time: "11:00 - 13:00",
-    title: "공강 시간 (과외 조율 가능)",
-    type: "free",
-  },
-];
 
 const DAYS = ["월", "화", "수", "목", "금", "토", "일"];
 const DAY_MAP: Record<number, string> = {
@@ -49,7 +32,7 @@ const DAY_MAP: Record<number, string> = {
 export default function ScheduleDashboardPage() {
   const router = useRouter();
   const [selectedDay, setSelectedDay] = useState<string>("목");
-  const [slots, setSlots] = useState<ScheduleSlot[]>(DEFAULT_FREE_SLOTS);
+  const [slots, setSlots] = useState<ScheduleSlot[]>([]);
   const [isLoading, setIsLoading] = useState(true);
 
   useEffect(() => {
@@ -78,25 +61,12 @@ export default function ScheduleDashboardPage() {
             };
           });
 
-          setSlots([...mappedClassSlots, ...DEFAULT_FREE_SLOTS]);
+          setSlots(mappedClassSlots);
         } else {
-          // 데모 예시 슬롯 유지
-          setSlots([
-            {
-              id: "slot-demo-1",
-              day: "목",
-              time: "19:00 - 20:00",
-              title: "파이썬 데이터 처리 기초 (1:1)",
-              type: "class",
-              tutor: "김민지 튜터",
-              location: "홍익대 정문 인근 스터디룸",
-              status: "confirmed",
-            },
-            ...DEFAULT_FREE_SLOTS,
-          ]);
+          setSlots([]);
         }
       } catch (err) {
-        console.warn("예약 목록 조회 실패 (오프라인 모드 유지):", err);
+        console.error("예약 목록 조회 실패:", err);
       } finally {
         setIsLoading(false);
       }
@@ -121,7 +91,7 @@ export default function ScheduleDashboardPage() {
             }}
           />
           <span style={{ fontSize: "0.78rem", fontWeight: 700, letterSpacing: "0.05em", color: "var(--text-muted)" }}>
-            CAMPUS TIMETABLE (S05 실연동)
+            CAMPUS TIMETABLE
           </span>
         </div>
         <h1 style={{ fontSize: "2rem", fontWeight: 800, color: "var(--charcoal-deep)", letterSpacing: "-0.02em", marginBottom: "4px" }}>

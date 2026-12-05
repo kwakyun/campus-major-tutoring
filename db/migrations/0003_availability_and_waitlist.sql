@@ -12,7 +12,7 @@ ALTER TABLE waitlist_entries
   ADD COLUMN IF NOT EXISTS notify_consent BOOLEAN NOT NULL DEFAULT true;
 
 COMMENT ON COLUMN waitlist_entries.notify_consent IS
-  '조건 일치 교육자 등록 또는 공석 발생 시 알림 수신 동의 여부 (S04-T01)';
+  '조건 일치 교육자 등록 또는 공석 발생 시 알림 수신 동의 여부';
 
 -- 2. 교육자 주간 정기 가용 시간대 테이블
 CREATE TABLE IF NOT EXISTS tutor_availability_windows (

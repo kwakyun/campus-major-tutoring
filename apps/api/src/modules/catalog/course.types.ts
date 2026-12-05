@@ -1,14 +1,14 @@
 /**
  * 수업(Course) 관련 타입 — packages/contracts/openapi.yaml `Course` 스키마와 동일한
- * 필드를 camelCase로 유지한다(S04-T01).
+ * 필드를 camelCase로 유지한다.
  *
  * 계약 차이(문서화, packages/contracts/openapi.yaml은 A1 소유라 이번 명령에서 직접
- * 수정하지 않음 — docs/handoffs/S04-T01.md contract_requests 참고):
+ * 수정하지 않음 — MVP 기록(git 태그 mvp-final) contract_requests 참고):
  * - `sampleDescription`이 DB(courses.sample_description)와 data-model.md §3에는
  *   있으나 현재 openapi.yaml Course 스키마에는 누락되어 있다. 이 필드는 교육
  *   능력의 실질적 근거(authorization.md §5 teachingEvidence)라 응답에 포함한다.
  *
- * 2026-09-19 추가(에드혹, docs/handoffs/ADHOC-01-ai-curriculum-draft.md):
+ * 2026-09-19 추가(에드혹, MVP 기록(git 태그 mvp-final)):
  * - `curriculumSource` — 이 커리큘럼(unitBreakdown 등)이 AI 초안 생성기로 시작됐는지
  *   수동 작성인지 구분한다. openapi.yaml Course 스키마·db/migrations/0004에도 동일하게
  *   반영했다. AI 초안이어도 튜터가 검토·수정 후 제출한 것이며, 자동 게시가 아니다.

@@ -72,7 +72,7 @@ importers:
 
   apps/web:
     dependencies:
-      '@campus-major-tutoring-mvp/ui':
+      '@campus-major-tutoring/ui':
         specifier: workspace:*
         version: link:../../packages/ui
       next:

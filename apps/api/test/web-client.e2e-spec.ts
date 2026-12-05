@@ -58,7 +58,7 @@ describe("웹 클라이언트와 실제 API 라우트 연결", () => {
   });
 
   it("학습자 세션으로 내 학습 요청을 조회한다", async () => {
-    session = "fake-learner-prep";
+    session = "dev-learner-prep";
     expect(await client.listMyLearningRequests()).toBeInstanceOf(Array);
   });
 });

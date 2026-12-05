@@ -6,7 +6,7 @@ import { TimeWindow } from "./course.types";
  * 교육자 가능 시간(Availability) — docs/ux/screens.md "가능 시간 관리 |
  * PUT /tutor/availability(기존 아키텍처 §9)"에서 이미 예고된 계약이지만
  * packages/contracts/openapi.yaml v0.2.0-s02-baseline에는 아직 반영되지 않았다
- * (docs/handoffs/S04-T01.md contract_requests).
+ * (MVP 기록(git 태그 mvp-final) contract_requests).
  *
  * DB에는 이 개념을 위한 전용 테이블이 없다 — `tutor_time_allocations`는 실제
  * 확정된 예약 점유 구간(EXCLUDE 제약)만 표현하고, "가르칠 수 있다고 선언한 시간"과는
@@ -14,7 +14,7 @@ import { TimeWindow } from "./course.types";
  * 여기서는 인메모리로 우선 구현하고 실제 스키마 반영을 remaining_work로 남긴다.
  *
  * packages/domain/time의 겹침 판정 유틸을 쓰고 싶지만, apps/api/package.json이
- * @campus-major-tutoring-mvp/domain-time을 의존성으로 선언하지 않고 있어(같은 이유로
+ * @campus-major-tutoring/domain-time을 의존성으로 선언하지 않고 있어(같은 이유로
  * 이번 명령 범위 밖) 겹침 판정을 이 파일 안에 최소 형태로 다시 구현한다.
  */
 function overlaps(a: TimeWindow, b: TimeWindow): boolean {

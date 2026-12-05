@@ -1,8 +1,8 @@
 {
-  "name": "@campus-major-tutoring-mvp/api",
+  "name": "@campus-major-tutoring/api",
   "version": "0.1.0",
   "private": true,
-  "description": "전공한시간 NestJS 업무 서버 — 모듈형 모놀리스 초기 골격 (S03-T01/T03)",
+  "description": "전공한시간 NestJS 업무 서버 (모듈형 모놀리스)",
   "scripts": {
     "build": "tsc -p tsconfig.json",
     "start": "node dist_app/main.js",

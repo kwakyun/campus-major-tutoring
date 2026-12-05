@@ -1,6 +1,6 @@
--- 전공한시간 초기 스키마 2/2: 수업 · 협의 · 예약 · 납부 · 결과 · 정산 (S03-T02, A1)
+-- 전공한시간 초기 스키마 2/2: 수업 · 협의 · 예약 · 납부 · 결과 · 정산
 -- 입력: docs/architecture/data-model.md §4·§5·§6·§7, state-machines.md §1·§2·§3·§7·§8·§9
---       docs/qa/S02-design-review.md F-02(자기거래 DB 제약) — 이 마이그레이션에서 해소한다.
+--       MVP 기록(git 태그 mvp-final) F-02(자기거래 DB 제약) — 이 마이그레이션에서 해소한다.
 
 BEGIN;
 
@@ -35,7 +35,7 @@ CREATE INDEX idx_courses_tutor_id ON courses(tutor_id);
 CREATE INDEX idx_courses_status_life_zone ON courses(status, life_zone_id);
 
 -- 소유자만 자신의 커리큘럼을 복제할 수 있다 — cloned_from_course_id의 tutor_id가
--- 새 course의 tutor_id와 같아야 하는 검사는 애플리케이션 계층(S04)에서 강제한다
+-- 새 course의 tutor_id와 같아야 하는 검사는 애플리케이션 계층에서 강제한다
 -- (다른 소유자의 course를 참조 자체는 FK로 막을 수 없어 트리거 또는 서비스 계층 필요).
 CREATE TABLE curriculum_versions (
   id                    UUID PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -92,7 +92,7 @@ CREATE TABLE waitlist_entries (
 -- conversations 테이블 자체에 CHECK(tutor_id <> learner_id)로 강제한다.
 -- proposals·bookings는 모두 conversation_id를 통해서만 당사자를 참조하므로,
 -- 이 하나의 제약이 하위 모든 거래 단계의 자기 거래를 원천 차단한다
--- (docs/qa/S02-design-review.md F-02, 상태를 OPEN → 이 마이그레이션으로 RESOLVED).
+-- (MVP 기록(git 태그 mvp-final) F-02, 상태를 OPEN → 이 마이그레이션으로 RESOLVED).
 -- ---------------------------------------------------------------------------
 CREATE TABLE conversations (
   id                  UUID PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -203,7 +203,7 @@ CREATE TABLE disputes (
 CREATE TYPE settlement_status AS ENUM ('PENDING', 'HELD', 'RELEASED', 'PAID', 'FAILED');
 
 -- open/under_review 상태인 분쟁이 있는 동안 정산 실행을 보류하는 규칙(state-machines.md §8)은
--- 애플리케이션 계층(S06)에서 강제한다 — DB 트리거로는 시점 경합을 완전히 막기 어렵다.
+-- 애플리케이션 계층에서 강제한다 — DB 트리거로는 시점 경합을 완전히 막기 어렵다.
 CREATE TABLE settlements (
   id              UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   booking_id      UUID NOT NULL REFERENCES bookings(id),

@@ -6,7 +6,7 @@ import { DomainError } from "../../common/errors";
 import { VerificationsRepository } from "./verifications.repository";
 
 /**
- * S03-T03 기반 골격: openapi.yaml `/verifications`의 최소 구현.
+ *기반 골격: openapi.yaml `/verifications`의 최소 구현.
  * 대학 미재학(affiliationType='prep'|'none')이어도 이 엔드포인트 사용에 제약이 없다(SRC-01).
  * evidenceKey는 본인 조회 응답에만 포함하고 목록 응답에서는 원본 파일 접근 링크를 만들지 않는다.
  */

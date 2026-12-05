@@ -15,7 +15,7 @@ import {
   type CurriculumSource,
   ApiError,
 } from "../../../../lib/api-client";
-import { Button, Card, FormField } from "@campus-major-tutoring-mvp/ui";
+import { Button, Card, FormField } from "@campus-major-tutoring/ui";
 
 export default function NewCoursePage() {
   const router = useRouter();
@@ -38,7 +38,7 @@ export default function NewCoursePage() {
     { title: "2단원: 실습 과제 및 코드 리뷰", description: "작성한 코드 디버깅 및 피드백" },
   ]);
 
-  // AI 커리큘럼 초안 생성 (에드혹 추가, docs/handoffs/ADHOC-01-ai-curriculum-draft.md).
+  // AI 커리큘럼 초안 생성 (에드혹 추가, MVP 기록(git 태그 mvp-final)).
   // 튜터는 이 섹션으로 "AI로 빠르게 만들기"를, 아래 기존 폼으로 "직접 작성"을 선택할 수 있다 —
   // 둘 다 같은 폼 필드를 채울 뿐이며, 등록 경로(POST /tutor/courses)는 하나로 공유한다.
   const [aiTopic, setAiTopic] = useState("");
@@ -237,7 +237,7 @@ export default function NewCoursePage() {
             style={{ marginTop: "10px", display: "flex", justifyContent: "space-between", alignItems: "center", gap: "8px" }}
           >
             <span style={{ fontSize: "0.82rem" }}>
-              아래 내용은 AI 초안({generatorVersion ?? "rule-based"})입니다. 실제 LLM이 아닌 규칙 기반 임시 생성기 결과이니
+              아래 내용은 AI 초안({generatorVersion ?? "rule-based"})입니다. 자동 생성 결과이니
               내용을 꼭 확인하고 필요한 부분을 직접 수정한 뒤 등록해주세요.
             </span>
             <Button size="sm" variant="ghost" type="button" onClick={() => setCurriculumSource("manual")}>

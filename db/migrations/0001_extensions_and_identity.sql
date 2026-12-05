@@ -1,4 +1,4 @@
--- 전공한시간 초기 스키마 1/2: 확장 · 정책 버전 · 학교/생활권 · 사용자/신원확인 (S03-T02, A1)
+-- 전공한시간 초기 스키마 1/2: 확장 · 정책 버전 · 학교/생활권 · 사용자/신원확인
 -- 입력: docs/architecture/data-model.md §2·§3·§7, docs/architecture/state-machines.md §4
 -- 원칙: 금액은 KRW 정수 원(BIGINT), 비율은 bps(INTEGER), 시간은 timestamptz.
 
@@ -31,7 +31,7 @@ CREATE TABLE campuses (
 CREATE TABLE life_zones (
   id                  UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   name                TEXT NOT NULL,             -- 예: "OO대 정문~OO역"
-  center_point        POINT,                     -- 파일럿 단계는 단일 값이어도 다건 스키마 전제(S10 대비)
+  center_point        POINT,                     -- 파일럿 단계는 단일 값이어도 다건 스키마 전제
   radius_meters       INTEGER,
   bounds_geojson      JSONB                      -- 원형 반경 대신 다각형 경계를 쓸 경우
 );

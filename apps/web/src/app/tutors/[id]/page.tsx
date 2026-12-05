@@ -7,7 +7,7 @@ import {
   getTutorPublicProfile,
   type TutorPublicProfile,
 } from "../../../lib/api-client";
-import { Button, StatusBadge } from "@campus-major-tutoring-mvp/ui";
+import { Button, StatusBadge } from "@campus-major-tutoring/ui";
 
 interface TutorCoursePreview {
   id: string;
@@ -59,7 +59,7 @@ const MOCK_REVIEWS = [
 export default function EducatorProfilePage() {
   const params = useParams();
   const router = useRouter();
-  const tutorId = typeof params?.id === "string" ? params.id : "tutor-1";
+  const tutorId = typeof params?.id === "string" ? params.id : "";
 
   const [profile, setProfile] = useState<TutorPublicProfile | null>(null);
   const [isLoading, setIsLoading] = useState(true);
@@ -77,9 +77,9 @@ export default function EducatorProfilePage() {
     void load();
   }, [tutorId]);
 
-  const displayName = profile?.displayName || "김민지";
-  const school = profile?.school || "홍익대학교";
-  const major = profile?.major || "컴퓨터공학과 3학년";
+  const displayName = profile?.displayName || "교육자";
+  const school = profile?.school || "";
+  const major = profile?.major || "";
 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: "32px", paddingBottom: "80px" }}>

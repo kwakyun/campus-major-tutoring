@@ -8,7 +8,7 @@
 |---|---|
 | `db/migrations/0001_extensions_and_identity.sql` | 확장(pgcrypto, btree_gist), 정책 버전, 학교/생활권, 사용자/역할/운영자 권한, 학교 소속, 튜터 프로필, 신원확인, 과목 |
 | `db/migrations/0002_catalog_and_transactions.sql` | 수업/커리큘럼 버전, 학습 요청/대기 신청, 협의/제안/예약/세션/시간점유, 납부의무/정산/분쟁, 학습결과/다음단계/재예약/후기, 교육활동집계/포트폴리오 동의 |
-| `db/seeds/demo.sql` | 허구 데모 데이터(학교 1, 생활권 1, 과목 2, 사용자 4, 수업 1, 학습요청 1) |
+| `db/seeds/dev.sql` | 허구 데모 데이터(학교 1, 생활권 1, 과목 2, 사용자 4, 수업 1, 학습요청 1) |
 | `scripts/run-migrations.mjs` | 파일명 순 적용 + `schema_migrations` 이력 관리(멱등) |
 | `scripts/run-seed.mjs` | 시드 실행기 |
 

@@ -1,11 +1,11 @@
-# 통합/E2E 테스트 위치 안내 (S03-T05)
+# 통합/E2E 테스트 위치 안내
 
 이 저장소의 실제 테스트 파일은 이 디렉터리가 아니라 각 패키지 안에 있다. 이유를 숨기지 않고 여기 남긴다.
 
 ## 실제 테스트 위치
 
-- **S04 백엔드 탐색·권한·추천·매칭 통합 테스트**: `tests/integration/s04-discovery-and-matching.spec.ts` (45건 전수 통과)
-- **S04 프론트엔드 이벤트추적·추천규칙 통합 테스트**: `tests/integration/s04-frontend-and-events.spec.ts` (11건 전수 통과)
+- **S04 백엔드 탐색·권한·추천·매칭 통합 테스트**: `tests/integration/discovery-and-matching.spec.ts` (45건 전수 통과)
+- **S04 프론트엔드 이벤트추적·추천규칙 통합 테스트**: `tests/integration/frontend-and-events.spec.ts` (11건 전수 통과)
 - **API 인증·인가 통합 테스트**: `apps/api/test/auth-and-verifications.e2e-spec.ts` (S03-T05)
 - **도메인 순수 함수 단위 테스트**: `packages/domain/time/src/interval-overlap.test.ts`
 
@@ -21,7 +21,7 @@ pnpm exec vitest run tests/integration/
 NestJS의 생성자 기반 의존성 주입(예: `constructor(private readonly repo: CoursesRepository)`처럼
 명시적 `@Inject()` 토큰 없이 타입만으로 주입하는 방식)은 TypeScript 컴파일러가 생성하는
 `emitDecoratorMetadata` 정보에 의존한다. vitest의 기본 변환기인 esbuild는 이 옵션을 지원하지
-않는다. 따라서 `tests/integration/s04-discovery-and-matching.spec.ts`는 tsc로 사전 컴파일된
+않는다. 따라서 `tests/integration/discovery-and-matching.spec.ts`는 tsc로 사전 컴파일된
 `apps/api/dist/`를 CommonJS require로 로드하여 운영 런타임과 동일한 DI 및 가드 체계를 검증한다.
 
 ## S04 통합 검증 내용 (45개 시나리오)

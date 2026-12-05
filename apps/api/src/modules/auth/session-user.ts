@@ -1,5 +1,5 @@
 /**
- * 세션 사용자 모델 (S03-T03).
+ * 세션 사용자 모델.
  *
  * identityVerificationStatus는 "본인 확인" 상태만 나타낸다. schoolAffiliation은
  * 별도이며, affiliationType='none'(편입준비생 등 미재학)이어도 학습자로 로그인·이용할 수 있다.

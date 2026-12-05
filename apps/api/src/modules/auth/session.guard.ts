@@ -1,18 +1,18 @@
 import { CanActivate, ExecutionContext, Injectable } from "@nestjs/common";
 import type { Request } from "express";
 import { DomainError } from "../../common/errors";
-import { FakeSessionVerifier, SessionVerifier } from "./session-verifier";
+import { DevSessionVerifier, SessionVerifier } from "./session-verifier";
 
 export const SESSION_COOKIE_NAME = "session";
 
 /**
- * 세션 검증 가드 (S03-T03).
+ * 세션 검증 가드.
  *
  * - 쿠키 인증 자체는 main.ts의 cookie-parser로 파싱된 값을 사용한다.
  * - 변경 요청(POST/PUT/PATCH/DELETE) 보호는 SameSite=Lax 이상 쿠키 설정 + Origin 검사로
  *   처리하며, 이 가드는 인증(누구인가)만 담당하고 인가(무엇을 할 수 있는가)는
  *   RolesGuard/리소스별 검사로 분리한다.
- * - 운영(APP_ENV=production)에서는 FakeSessionVerifier를 사용하지 않는다.
+ * - 운영(APP_ENV=production)에서는 DevSessionVerifier를 사용하지 않는다.
  */
 @Injectable()
 export class SessionGuard implements CanActivate {
@@ -35,7 +35,7 @@ export class SessionGuard implements CanActivate {
         },
       };
     } else {
-      this.verifier = new FakeSessionVerifier();
+      this.verifier = new DevSessionVerifier();
     }
   }
 

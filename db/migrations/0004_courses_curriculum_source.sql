@@ -1,5 +1,5 @@
 -- 전공한시간 마이그레이션 4: 커리큘럼 출처(curriculum_source) 컬럼 추가 (에드혹, 사용자 요청)
--- 입력: docs/handoffs/ADHOC-01-ai-curriculum-draft.md, docs/ai/contracts-proposal.md §5
+-- 입력: MVP 기록(git 태그 mvp-final), docs/ai/contracts-proposal.md §5
 -- 이미 적용된 migration(0001~0003)은 수정하지 않고 새 migration으로 추가한다
 -- (docs/api/internal-contracts.md §9 migration 원칙).
 

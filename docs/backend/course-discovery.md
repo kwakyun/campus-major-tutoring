@@ -137,7 +137,7 @@ S04-T01 시점에는 `가상대학교`/`서울`이라는 완전한 플레이스�
 
 - `apps/api/src/modules/catalog/reference-data.repository.ts`(A2 소유) — 생활권
   이름을 `부산대학교 정문~부산대역 생활권`으로 변경.
-- `db/seeds/demo.sql`(A7 소유, allowed_paths 밖이지만 위 인메모리 참조 데이터와
+- `db/seeds/dev.sql`(A7 소유, allowed_paths 밖이지만 위 인메모리 참조 데이터와
   UUID·라벨을 동일하게 유지해야 하는 명시적 요구사항 때문에 A2가 함께 수정 —
   S03-T03/S04-T01의 `app.module.ts` 교차 수정과 동일한 선례) — `campuses.name`을
   `부산대학교`, `region`을 `부산`으로, `tutor_profiles.self_reported_school`을
@@ -153,7 +153,7 @@ S04-T01 시점에는 `가상대학교`/`서울`이라는 완전한 플레이스�
   "자료구조와 알고리즘" 과목의 수업이 하나 더 등장하지만, 이는 백엔드
   `subjects`/`courses` 시드에는 아직 반영되어 있지 않다 — 새 과목·수업·튜터를
   지어내는 것은 이번 요청 범위를 벗어난다고 판단해 사용자에게 별도로 알렸다.
-- `tests/integration/s04-discovery-and-matching.spec.ts` 등 S04 QA 테스트는 생활권
+- `tests/integration/discovery-and-matching.spec.ts` 등 S04 QA 테스트는 생활권
   이름을 문자열로 검증하지 않고 UUID로만 참조함을 코드 검토로 확인했다 — 이번
   이름 변경이 이미 PASS된 S04 통합 테스트 결과를 무효화하지 않는다(단, 아래처럼
   이번 세션에서 재실행해 확인하지는 못했다).
@@ -170,7 +170,7 @@ S04-T01 시점에는 `가상대학교`/`서울`이라는 완전한 플레이스�
 **발견한 문제:** `apps/api`가 아직 실제 DB에 접속하지 않으므로(§3), 이 시점까지
 `CoursesRepository`·`TutorProfileRepository`·`TutorAvailabilityRepository`·
 `LearningRequestsRepository`·`WaitlistEntriesRepository`가 전부 **생성자에서 완전히
-빈 상태로 시작**했다. 즉 `db/seeds/demo.sql`이 존재함에도 실제로 `pnpm run dev`로
+빈 상태로 시작**했다. 즉 `db/seeds/dev.sql`이 존재함에도 실제로 `pnpm run dev`로
 서버를 띄우면 수업 목록·교육자 프로필·학습 요청이 전부 빈 화면이었다 — SQL 시드는
 DB 클라이언트가 없어 한 번도 실행되지 않았기 때문이다. §9에서 UI 시연 아티팩트에만
 등장하고 백엔드에는 없다고 알렸던 "자료구조와 알고리즘" 과목 불일치도 같은 근본
@@ -181,30 +181,30 @@ DB 클라이언트가 없어 한 번도 실행되지 않았기 때문이다. §9
 1), 교육자별 가능 시간(2026-09-19 기준 다음 주 구체적 날짜), 학습 요청 2건(편입준비생
 + 재학생), 대기 신청 1건. `apps/api/src/modules/catalog/reference-data.repository.ts`에
 과목 "자료구조와 알고리즘"(id `...203`)도 추가해 §9의 불일치를 해소했다. `db/seeds/
-demo.sql`(A7 소유, §9와 동일한 사유로 A2가 함께 갱신)에도 동일한 더미 데이터를
+dev.sql`(A7 소유, §9와 동일한 사유로 A2가 함께 갱신)에도 동일한 더미 데이터를
 미러링해 두 시드가 서로 발산하지 않도록 했다 — 실제 DB 연동 시점에 그대로 유효하다.
 
 **의도적으로 지킨 제약:**
 
-- `seed-tutor-0001`은 `FakeSessionVerifier`의 `fake-tutor` 로그인 픽스처와 동일한
+- `seed-tutor-0001`은 `DevSessionVerifier`의 `dev-tutor` 로그인 픽스처와 동일한
   ID라 실제로 로그인해 관리할 수 있다. `seed-tutor-0002`/`0003`은 로그인 픽스처가
   없다 — `apps/api/src/modules/auth/session-verifier.ts`는 이번 명령의
   allowed_paths(catalog|identity|matching) 밖이라 건드리지 않았고, 대신 다른
   교육자로서 목록에만 노출되는 마켓플레이스 시나리오로 설계했다.
-- `tests/integration/s04-discovery-and-matching.spec.ts`가 테스트용으로 동적
-  추가하는 `fake-tutor-2`(`seed-tutor-0002`) fixture와 내 시드가 같은 ID를 쓴다 —
+- `tests/integration/discovery-and-matching.spec.ts`가 테스트용으로 동적
+  추가하는 `dev-tutor-2`(`seed-tutor-0002`) fixture와 내 시드가 같은 ID를 쓴다 —
   코드 검토로 그 테스트 파일의 모든 assertion이 `toHaveLength`/`.length` 같은
   전역 개수 검증이 아니라 `find()`로 특정 ID를 찾거나 테스트가 직접 만든 레코드의
   반환값만 사용함을 한 줄씩 확인했다. `PUT /tutor/availability`는 항상 전체
   교체(replace) 방식이라 시드된 가능 시간도 테스트의 첫 PUT 호출에서 덮어써진다.
   `apps/api/test/*.e2e-spec.ts`(S05 관련 신규 파일 포함)와
-  `tests/integration/s04-frontend-and-events.spec.ts`(완전히 독립된 로컬 mock만
+  `tests/integration/frontend-and-events.spec.ts`(완전히 독립된 로컬 mock만
   사용)까지 모두 같은 방식으로 확인했다 — 어디에도 내 시드 데이터가 기존 PASS
   판정을 무효화할 만한 전역 개수 assertion이 없다.
 - ID 접두어를 분리했다(`course-seed-*`, `learning-request-seed-*`,
   `waitlist-seed-*`) — 각 저장소의 자동 생성 ID(`course-${seq++}` 등)는 seq를
   1000부터 시작하도록 올려 실제 생성 ID와 절대 겹치지 않는다.
-- `db/seeds/demo.sql`의 신규 교육자 사용자(id 405, 406)는 `FakeSessionVerifier`
+- `db/seeds/dev.sql`의 신규 교육자 사용자(id 405, 406)는 `DevSessionVerifier`
   픽스처와 연결되지 않는다 — 기존 데모 튜터(403)도 이미 그랬던, S03-T02부터의
   기존 미해결 갭(세션 인증-DB 사용자 연결 미완료)이며 이번에 새로 만든 문제가
   아니다.
@@ -215,4 +215,4 @@ tests/integration/`·`pnpm run dev`로 실제 화면 확인을 하나도 실행�
 코드 검토로 기존 테스트를 깨뜨리지 않는다고 판단했지만, 이는 실제 실행 결과가
 아니라 정적 검토다. 다음 세션에서 로컬 셸 접근이 가능해지면 반드시
 `pnpm run typecheck && pnpm exec vitest run tests/integration/ && pnpm --filter
-@campus-major-tutoring-mvp/api test`를 실행해 확인해야 한다.
+@campus-major-tutoring/api test`를 실행해 확인해야 한다.

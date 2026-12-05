@@ -13,7 +13,7 @@ import {
   type ReasonCode,
 } from "../../lib/api-client";
 import { eventTracker } from "../../lib/event-tracker";
-import { Button, Card, CardBody, CardFooter, FormField, StatusBadge } from "@campus-major-tutoring-mvp/ui";
+import { Button, Card, CardBody, CardFooter, FormField, StatusBadge } from "@campus-major-tutoring/ui";
 
 /**
  * 뷰포트 진입 감지 컴포넌트:

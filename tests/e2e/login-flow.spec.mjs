@@ -32,23 +32,23 @@ async function main() {
 
   await page.screenshot({ path: "/tmp/e2e/01-initial.png", fullPage: true });
 
-  // 2) login as fake-learner-prep (default value already in the input)
+  // 2) login as dev-learner-prep (default value already in the input)
   await page.click("button:has-text('로그인')");
   await page.waitForTimeout(800);
   const afterLoginText = await page.textContent("body");
   await page.screenshot({ path: "/tmp/e2e/02-after-login-prep.png", fullPage: true });
 
   const learnerPrepOk = afterLoginText.includes("seed-learner-prep-0001") && afterLoginText.includes("prep");
-  record("fake-learner-prep 로그인 시 whoami에 userId/affiliation 표시", learnerPrepOk, learnerPrepOk ? undefined : afterLoginText.replace(/\s+/g, " ").slice(0, 300));
+  record("dev-learner-prep 로그인 시 whoami에 userId/affiliation 표시", learnerPrepOk, learnerPrepOk ? undefined : afterLoginText.replace(/\s+/g, " ").slice(0, 300));
 
-  // 3) switch to fake-operator
-  await page.fill("#session-key", "fake-operator");
+  // 3) switch to dev-operator
+  await page.fill("#session-key", "dev-operator");
   await page.click("button:has-text('로그인')");
   await page.waitForTimeout(800);
   const operatorText = await page.textContent("body");
   await page.screenshot({ path: "/tmp/e2e/03-after-login-operator.png", fullPage: true });
   const operatorOk = operatorText.includes("seed-operator-0001") && operatorText.includes("operator");
-  record("fake-operator 로그인 시 운영자 역할 표시", operatorOk, operatorOk ? undefined : operatorText.replace(/\s+/g, " ").slice(0, 300));
+  record("dev-operator 로그인 시 운영자 역할 표시", operatorOk, operatorOk ? undefined : operatorText.replace(/\s+/g, " ").slice(0, 300));
 
   // 4) logout
   await page.click("button:has-text('로그아웃')");

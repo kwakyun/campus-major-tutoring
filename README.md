@@ -1,98 +1,82 @@
-# 전공한시간 (campus-major-tutoring-mvp)
+# 전공한시간 (campus-major-tutoring)
 
-같은 전공·같은 캠퍼스(또는 편입 준비) 튜터와 학습자를 이어주는 1:1 학습 매칭 서비스의 개발 저장소입니다.
+검증된 대학생 튜터와 학습자를 1:1로 연결하는 전공 튜터링 서비스입니다.
+수업 이력을 블록체인 증명서·뱃지로 남겨 취업 경력으로 활용할 수 있는 서비스를 목표로 합니다.
 
-비효율적인 학원이나 불투명한 개인 과외 대신, 대학생의 공강 시간표와 연계하여 1시간 단위의 집중 전공 튜터링을 제공합니다.
+> **현재 상태:** MVP를 마치고 정식 서비스로 전환하는 중입니다. 결제·인증·저장소 일부는 아직 로컬 개발용 구현입니다.
+> MVP 시점의 전체 코드와 문서는 git 태그 `mvp-final`에, 사업 자료와 디자인 시안은 `archive/mvp/`에 보관되어 있습니다.
 
----
+## 목표 기능
 
-## 1. 저장소 디렉터리 구조
+| 영역 | 내용 |
+|---|---|
+| 블록체인 결제 | 수업료 에스크로와 정산 |
+| 튜터 신원 확인 | 영지식증명으로 개인정보 노출 없이 "○○대 ○○학과 재학"만 증명 |
+| AI 인증 시험 | 커리큘럼 기반 시험을 AI가 등록하고, 튜터·학습자 모두 당일에 퀴즈 형식으로 응시 |
+| 증명서·뱃지 | 블록체인 기반 과외 증명서 발급, 후기·시험 결과에 따른 브론즈/실버/골드 뱃지 토큰 |
+| 수요 분석 (유료) | 학습자 요청을 RAG로 분석해 튜터에게 수요 제공, 요청 항목 열람, 소비 트렌드 분석 |
+| 커리큘럼 자동 생성 (유료) | AI 커리큘럼 생성 |
+
+## 디렉터리 구조
 
 ```text
-campus-major-tutoring-mvp/
+campus-major-tutoring/
 ├── apps/
-│   ├── api/                    # NestJS 기반 백엔드 모듈형 모놀리스 서버 (기본 포트: 4000)
-│   │   └── src/modules/        # 업무 도메인 모듈 (Identity, Catalog, Matching, Negotiation, Booking, Billing 등)
-│   └── web/                    # Next.js 14 기반 반응형 웹 프론트엔드 (기본 포트: 3000)
-│       └── src/app/            # App Router 페이지 (수업 탐색, 맞춤 추천, 조율 채팅, 시간표 등)
+│   ├── api/            # NestJS 업무 서버 (포트 4000)
+│   └── web/            # Next.js 14 웹 프론트엔드 (포트 3000)
 ├── packages/
-│   ├── contracts/              # OpenAPI(v3.0.3) 및 이벤트 인터페이스 계약 명세
-│   ├── domain/time/            # 시간대 겹침 판정 등 순수 도메인 로직 라이브러리
-│   └── ui/                     # 디자인 시스템 공통 컴포넌트 라이브러리 (Button, Card, FormField 등)
+│   ├── contracts/      # OpenAPI·이벤트 계약 명세
+│   ├── domain/time/    # 시간대 겹침 판정 등 순수 도메인 로직
+│   └── ui/             # 공통 UI 컴포넌트
 ├── db/
-│   ├── migrations/             # PostgreSQL DDL 스키마 마이그레이션 SQL
-│   └── seeds/                  # 로컬 시연용 개발 데모 데이터
-├── docs/                       # 기획, 소프트웨어 아키텍처, 정책, QA 검증 및 핸드오프 문서
-├── tests/
-│   └── integration/            # 도메인 및 API e2e 통합 테스트
-├── scripts/                    # 마이그레이션 및 시드 실행 유틸리티 스크립트
-├── package.json                # pnpm 모노레포 워크스페이스 루트 설정
-└── pnpm-workspace.yaml         # 워크스페이스 패키지 정의
+│   ├── migrations/     # PostgreSQL 스키마 마이그레이션
+│   └── seeds/          # 로컬 개발용 시드 (허구 데이터)
+├── docs/               # 아키텍처·정책·API 문서
+├── tests/              # 통합·e2e 테스트
+├── scripts/            # 마이그레이션·시드 실행 스크립트
+└── archive/mvp/        # MVP 사업 자료·디자인 시안 보관
 ```
 
----
+## 시작하기
 
-## 2. 빠른 시작 가이드 (Quick Start)
+### 요구 사항
+- Node.js 22 LTS (`.nvmrc` 참고)
+- pnpm 10 (`corepack enable`로 활성화)
 
-### 1) 사전 준비물
-- Node.js: 20 이상 24 이하 권장
-- 패키지 매니저: `pnpm` (v9 이상)
-
-### 2) 설치 및 환경변수 준비
+### 설치 및 실행
 ```powershell
-# 의존성 설치
+corepack enable
 pnpm install
-
-# 환경변수 파일 복사 (기본 목 모드로 외부 유료 서비스 없이 즉시 구동)
 Copy-Item .env.example .env
-```
 
-### 3) 서비스 실행 (터미널 2개 병렬 실행)
-```powershell
-# [터미널 1] 백엔드 API 서버 구동 (포트 4000)
+# 터미널 1 — API 서버
 pnpm run dev:api
 
-# [터미널 2] 프론트엔드 웹 구동 (포트 3000)
+# 터미널 2 — 웹
 pnpm run dev:web
 ```
 
----
+- 웹: http://localhost:3000
+- API 헬스체크: http://localhost:4000/health
 
-## 3. 접속 링크 및 시연 안내
+### 로컬 개발용 로그인
+실제 인증이 연동되기 전까지 `APP_ENV=local`에서만 개발용 세션을 쓸 수 있습니다. 운영 환경에서는 서버가 이 세션을 거부합니다.
+`/login`에서 아래 키 중 하나를 선택하세요.
 
-| 접속 대상 | 접속 URL | 설명 |
-| :--- | :--- | :--- |
-| **로컬 웹 브라우저** | `http://localhost:3000` | 서비스 메인 홈 접속 |
-| **타 기기 (동일 Wi-Fi)** | `http://192.168.22.27:3000` | 모바일/타 PC 브라우저 접속 |
-| **API 헬스체크** | `http://localhost:4000/health` | 백엔드 정상 구동 여부 확인 (`status: ok`) |
-| **로그인 / 세션 전환** | `http://localhost:3000/login` | 역할별 데모 세션 키 입력 |
+| 세션 키 | 역할 |
+|---|---|
+| `dev-learner-prep` | 학습자 (편입·전과 준비생) |
+| `dev-learner-enrolled` | 학습자 (재학생) |
+| `dev-tutor` | 튜터 |
+| `dev-operator` | 운영자 |
 
-### 시연용 데모 세션 키
-로그인 페이지(`/login`)에서 입력하여 즉시 역할을 전환할 수 있습니다.
-- `fake-learner-prep` : 편입 / 전과 준비생 (학습자)
-- `fake-learner-enrolled` : 대학 재학생 (학습자)
-- `fake-tutor` : 전공 튜터 (교육자 센터)
-- `fake-operator` : 서비스 운영자
-
----
-
-## 4. 핵심 제공 기능 및 화면 경로
-
-1. **메인 홈 (`/`)**: 서비스 소개, 전공별 카테고리 필터, 실시간 인기 수업 카드
-2. **수업 탐색 (`/courses`)**: 생활권 및 과목별 세부 필터, 1:1 전공 수업 상세 및 커리큘럼 조회
-3. **AI 맞춤 추천 (`/recommendations`)**: 학습 목표 및 수준에 맞춘 객관적 추천 사유 뱃지 제공
-4. **1:1 조율 채팅 (`/chat/sample-1`)**: 수업 일정/장소 실시간 협의 및 공식 수업 제안서 안전 합의
-5. **공강 연계 시간표 (`/schedule`)**: 대학생 공강 시간대 자동 연계 및 과외 수업 일정 대시보드
-6. **교육자 센터 (`/tutor/courses`)**: 튜터 전용 수업 개설 관리 및 AI 커리큘럼 초안 생성
-
----
-
-## 5. 최종 시스템 검증 내역
-
-CI 검증과 동일한 명령어로 전체 무결성을 검증합니다:
+## 스크립트
 
 ```powershell
-pnpm run typecheck    # 전체 워크스페이스 TypeScript 정적 타입 검사 통과
-pnpm run build        # API 서버 및 웹 17개 라우트 정적/동적 프로덕션 빌드 완료
-pnpm run test         # 도메인 로직 및 e2e 통합 테스트 통과 (31 passed)
+pnpm run typecheck          # 전체 타입 검사
+pnpm run build              # 전체 빌드
+pnpm run test               # 테스트
+pnpm run db:migrate         # DB 마이그레이션
+pnpm run db:seed            # 로컬 개발용 시드
+pnpm run contracts:generate # 계약 기반 클라이언트 생성
 ```

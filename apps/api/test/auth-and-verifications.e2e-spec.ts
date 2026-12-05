@@ -14,15 +14,15 @@ import { AppModule } from "../dist_app/app.module";
 import { AllExceptionsFilter } from "../dist_app/common/http-exception.filter";
 
 /**
- * 인증·인가 흐름 통합 테스트 (S03-T05, A6).
+ * 인증·인가 흐름 통합 테스트.
  *
- * docs/qa/S03-foundation.md §3에서 수동 curl로 먼저 검증한 시나리오를 자동화된
- * 회귀 테스트로 고정한다. APP_ENV=local(기본값)이므로 FakeSessionVerifier가
+ * MVP 기록(git 태그 mvp-final) §3에서 수동 curl로 먼저 검증한 시나리오를 자동화된
+ * 회귀 테스트로 고정한다. APP_ENV=local(기본값)이므로 DevSessionVerifier가
  * 사용된다 — production 분기(부팅 차단)는 별도 프로세스 스폰이 필요해
- * docs/qa/S03-foundation.md §3 시나리오 8/9에서 수동으로 검증했다(이 파일의
+ * MVP 기록(git 태그 mvp-final) §3 시나리오 8/9에서 수동으로 검증했다(이 파일의
  * 범위 밖. 이유: 부팅 실패를 같은 프로세스 안에서 안전하게 재현할 수 없음).
  */
-describe("인증·인가 흐름 (FakeSessionVerifier, APP_ENV=local)", () => {
+describe("인증·인가 흐름 (DevSessionVerifier, APP_ENV=local)", () => {
   let app: INestApplication;
 
   beforeAll(async () => {
@@ -62,7 +62,7 @@ describe("인증·인가 흐름 (FakeSessionVerifier, APP_ENV=local)", () => {
   it("편입준비생(affiliationType=prep)도 로그인·조회 성공 — SRC-01", async () => {
     const response = await request(app.getHttpServer())
       .get("/health/whoami")
-      .set("Cookie", ["session=fake-learner-prep"])
+      .set("Cookie", ["session=dev-learner-prep"])
       .expect(200);
 
     expect(response.body.schoolAffiliation.affiliationType).toBe("prep");
@@ -72,26 +72,26 @@ describe("인증·인가 흐름 (FakeSessionVerifier, APP_ENV=local)", () => {
   it("본인 증빙은 조회할 수 있다", async () => {
     const created = await request(app.getHttpServer())
       .post("/verifications")
-      .set("Cookie", ["session=fake-tutor"])
+      .set("Cookie", ["session=dev-tutor"])
       .send({ type: "certification", evidenceKey: "evidence/e2e-test.pdf" })
       .expect(201);
 
     await request(app.getHttpServer())
       .get(`/verifications/${created.body.id}`)
-      .set("Cookie", ["session=fake-tutor"])
+      .set("Cookie", ["session=dev-tutor"])
       .expect(200);
   });
 
   it("제3자의 증빙 조회는 403 FORBIDDEN — 타인 증빙 접근 차단 인수 기준", async () => {
     const created = await request(app.getHttpServer())
       .post("/verifications")
-      .set("Cookie", ["session=fake-tutor"])
+      .set("Cookie", ["session=dev-tutor"])
       .send({ type: "certification", evidenceKey: "evidence/e2e-test-2.pdf" })
       .expect(201);
 
     const response = await request(app.getHttpServer())
       .get(`/verifications/${created.body.id}`)
-      .set("Cookie", ["session=fake-learner-enrolled"])
+      .set("Cookie", ["session=dev-learner-enrolled"])
       .expect(403);
 
     expect(response.body.code).toBe("FORBIDDEN");
@@ -100,13 +100,13 @@ describe("인증·인가 흐름 (FakeSessionVerifier, APP_ENV=local)", () => {
   it("심사 담당 운영자는 타인 증빙을 조회할 수 있다", async () => {
     const created = await request(app.getHttpServer())
       .post("/verifications")
-      .set("Cookie", ["session=fake-tutor"])
+      .set("Cookie", ["session=dev-tutor"])
       .send({ type: "certification", evidenceKey: "evidence/e2e-test-3.pdf" })
       .expect(201);
 
     await request(app.getHttpServer())
       .get(`/verifications/${created.body.id}`)
-      .set("Cookie", ["session=fake-operator"])
+      .set("Cookie", ["session=dev-operator"])
       .expect(200);
   });
 });

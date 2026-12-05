@@ -21,7 +21,7 @@ export interface CurriculumDraftResult {
 
 /**
  * 튜터가 입력한 "가르치고 싶은 분야"로부터 커리큘럼 초안을 생성한다
- * (에드혹 추가, 사용자 요청 — docs/handoffs/ADHOC-01-ai-curriculum-draft.md 참고).
+ * (에드혹 추가, 사용자 요청 — MVP 기록(git 태그 mvp-final) 참고).
  *
  * 설계 근거: docs/ai/contracts-proposal.md §5가 이미 `POST /internal/v1/drafts`
  * ("작업ID, 목표·수준·시간·교육자 제공 사실 → 접수결과/검증된 초안")를 커리큘럼
@@ -29,7 +29,7 @@ export interface CurriculumDraftResult {
  * 별도 계약으로 관리하기로 이미 결정되어 있고(docs/api/internal-contracts.md §7),
  * 아직 존재하지 않는다 — 실제 LLM/임베딩 제공자 계약도 미체결 상태다(.env.example에
  * SUPABASE_*·PAYMENTS_PROVIDER_API_KEY처럼 "미확보"로 표시된 값만 있고, 허구의
- * API 키를 만들어내지 않는다는 00-workflow.yaml 공통 지침을 그대로 따른다).
+ * API 키를 만들어내지 않는다는 프로젝트 원칙을 따른다).
  *
  * 그래서 이 서비스는 규칙 기반(템플릿) 생성기로 **임시 대체**한다. "AI 커리큘럼
  * 자동생성"이라는 사용자 대상 기능은 제공하되, 내부 구현은 결정론적 로직이라는

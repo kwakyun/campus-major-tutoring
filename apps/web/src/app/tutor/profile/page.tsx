@@ -10,7 +10,7 @@ import {
   type WhoAmI,
   ApiError,
 } from "../../../lib/api-client";
-import { Button, Card, CardBody, FormField, StatusBadge } from "@campus-major-tutoring-mvp/ui";
+import { Button, Card, CardBody, FormField, StatusBadge } from "@campus-major-tutoring/ui";
 
 export default function TutorProfilePage() {
   const [currentUser, setCurrentUser] = useState<WhoAmI | null>(null);

@@ -11,7 +11,7 @@ export class BillingService {
   private obligations = new Map<string, PaymentObligationRecord>();
 
   /**
-   * 예약 생성 시 원자적으로 호출되는 납부 의무 생성 인터페이스 (S05-T02)
+   * 예약 생성 시 원자적으로 호출되는 납부 의무 생성 인터페이스
    */
   createPaymentObligation(input: CreatePaymentObligationInput): PaymentObligationRecord {
     const fees = calculateTuitionFees(

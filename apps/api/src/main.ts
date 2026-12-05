@@ -6,7 +6,7 @@ import { AllExceptionsFilter } from "./common/http-exception.filter";
 import { RequestIdMiddleware } from "./common/request-id.middleware";
 
 /**
- * 전공한시간 업무 서버 부트스트랩 (S03-T01/T03, A7/A2).
+ * 전공한시간 업무 서버 부트스트랩.
  *
  * - 서버 비밀키(SESSION_COOKIE_SECRET, SUPABASE_SERVICE_ROLE_KEY 등)는
  *   여기서만 읽고 브라우저 응답에 절대 포함하지 않는다(웹서비스 아키텍처 §10).
@@ -39,7 +39,7 @@ async function bootstrap() {
 
   const appEnv = process.env.APP_ENV ?? "local";
   if (appEnv === "production" && process.env.AUTH_TEST_BYPASS === "true") {
-    // 운영 환경에서 테스트 인증 우회가 켜지는 것을 부팅 단계에서 차단한다(S03-T05 검증 대상).
+    // 운영 환경에서 테스트 인증 우회가 켜지는 것을 부팅 단계에서 차단한다.
     throw new Error(
       "AUTH_TEST_BYPASS=true는 production에서 허용되지 않습니다. 서버를 시작하지 않습니다.",
     );

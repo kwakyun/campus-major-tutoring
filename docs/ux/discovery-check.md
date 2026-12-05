@@ -11,7 +11,7 @@
 | 경로 | 화면명 | 주요 기능 및 연결 API | 상태 및 예외 처리 |
 |---|---|---|---|
 | `/` | 홈 (랜딩) | 대학생(전공 심화)과 편입준비생(기초 개념)의 2개 진입 카드(SRC-01), 플랫폼 안심 원칙 고지 | 비로그인 누구나 접근 가능 |
-| `/login` | 로그인 (세션 설정) | 역할별 세션 키 원클릭 변경(`fake-learner-prep`, `fake-learner-enrolled`, `fake-tutor`, `fake-operator`) | 401/403/네트워크 오류 피드백 |
+| `/login` | 로그인 (세션 설정) | 역할별 세션 키 원클릭 변경(`dev-learner-prep`, `dev-learner-enrolled`, `dev-tutor`, `dev-operator`) | 401/403/네트워크 오류 피드백 |
 | `/courses` | 수업 탐색 목록 | 과목·생활권 필터, 수업 카드(시간·결과물·희망가·비식별 라벨·공식 인증 배지 동시 노출), `GET /courses` | **빈 결과 처리**: 대체 시간 확인 및 맞춤 요청/대기 신청 연결 (SRC-03) |
 | `/courses/[id]` | 수업 상세 | 단원별 커리큘럼 계획, 교육 품질 근거(`sampleDescription`, `expectedOutcome`), 교육자 가능 시간 슬롯, 1:1 협의 신청 모달 | **이벤트 전송**: `course_detail_view`, `inquiry_started` / 404 비공개 수업 은폐 처리 |
 | `/recommendations` | 맞춤 추천 | 조건·태그 기반 추천 질의, 검증 가능한 추천 이유 코드(`REASON_*`) 표시 | **이벤트 분리 전송**: 응답 수신 시 `recommendation_served`, 뷰포트 진입 시 `recommendation_impression` / 빈 결과 대체 행동 제공 |
@@ -61,13 +61,13 @@
 ## 3. 검증 증적 (Evidence)
 
 1. **Next.js 프로덕션 빌드 (Static Page Generation)**:
-   - 실행 명령: `pnpm run --filter @campus-major-tutoring-mvp/web build`
+   - 실행 명령: `pnpm run --filter @campus-major-tutoring/web build`
    - 결과: **Exit code 0 (전체 13개 라우트 정적 생성 성공)**
    - 라우트: `/`, `/login`, `/courses`, `/courses/[id]`, `/recommendations`, `/learning-requests`, `/learning-requests/new`, `/tutor/courses`, `/tutor/courses/new`, `/tutor/profile`, `/tutor/availability`, `/_not-found`
 2. **타입 안전성 (TypeScript Typecheck)**:
-   - `pnpm run --filter @campus-major-tutoring-mvp/ui typecheck`: **Pass (Exit code 0)**
-   - `pnpm run --filter @campus-major-tutoring-mvp/web typecheck`: **Pass (Exit code 0)**
+   - `pnpm run --filter @campus-major-tutoring/ui typecheck`: **Pass (Exit code 0)**
+   - `pnpm run --filter @campus-major-tutoring/web typecheck`: **Pass (Exit code 0)**
 3. **API 회귀 테스트**:
-   - `pnpm run --filter @campus-major-tutoring-mvp/api test`: **7 passed (Exit code 0)**
+   - `pnpm run --filter @campus-major-tutoring/api test`: **7 passed (Exit code 0)**
 4. **Node 24 Windows 호환성 보장**:
    - Node 24 Windows 환경에서 `fs.promises.readlink` 및 `readlinkSync`가 일반 파일에 대해 `EISDIR`을 발생시켜 webpack 빌드를 중단시키는 현상을 `node-24-fix.cjs` 프리로드 스크립트로 패치하여 `EINVAL`을 반환하도록 보정, 빌드 무결성을 확보했습니다.

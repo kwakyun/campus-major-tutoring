@@ -8,7 +8,7 @@
 - pnpm 9 이상 (`corepack enable` 후 `corepack prepare pnpm@10.28.0 --activate` 권장)
 - PostgreSQL 16 (로컬 설치 또는 컨테이너 — 이 문서는 로컬 설치 기준으로 작성됨. `btree_gist`, `pgcrypto` 확장이 필요하며 마이그레이션이 자동으로 활성화한다)
 
-**외부 유료 서비스(Supabase, 결제 제공자 등)는 현재 계약이 확정되지 않았다.** 이 개발 환경 설정은 그 어떤 외부 유료 자격증명도 요구하지 않는다 — 로컬 세션 인증 테스트 대역(`FakeSessionVerifier`)과 `PAYMENT_MODE=fake`로 전체 흐름을 시연한다.
+**외부 유료 서비스(Supabase, 결제 제공자 등)는 현재 계약이 확정되지 않았다.** 이 개발 환경 설정은 그 어떤 외부 유료 자격증명도 요구하지 않는다 — 로컬 세션 인증 테스트 대역(`DevSessionVerifier`)과 `PAYMENT_MODE=fake`로 전체 흐름을 시연한다.
 
 ## 2. 최초 설정
 
@@ -35,7 +35,7 @@ pnpm run dev:api
 pnpm run dev:web
 ```
 
-`http://localhost:3000/login`에서 `fake-learner-prep` / `fake-learner-enrolled` / `fake-tutor` / `fake-operator` 중 하나를 세션 키로 입력하면 해당 역할로 로그인된 것처럼 시연할 수 있다(`apps/api/src/modules/auth/session-verifier.ts`의 고정 픽스처). **이 방식은 로컬 개발 전용이며 `APP_ENV=production`에서는 이중으로 차단된다**(`docs/backend/auth-foundation.md` 참고).
+`http://localhost:3000/login`에서 `dev-learner-prep` / `dev-learner-enrolled` / `dev-tutor` / `dev-operator` 중 하나를 세션 키로 입력하면 해당 역할로 로그인된 것처럼 시연할 수 있다(`apps/api/src/modules/auth/session-verifier.ts`의 고정 픽스처). **이 방식은 로컬 개발 전용이며 `APP_ENV=production`에서는 이중으로 차단된다**(`docs/backend/auth-foundation.md` 참고).
 
 ## 4. 검증 명령 (CI와 동일)
 

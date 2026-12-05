@@ -17,54 +17,15 @@ import {
   ApiError,
 } from "../../../lib/api-client";
 import { eventTracker } from "../../../lib/event-tracker";
-import { Button, StatusBadge } from "@campus-major-tutoring-mvp/ui";
+import { Button, StatusBadge } from "@campus-major-tutoring/ui";
 
 const DAY_LABELS = ["일", "월", "화", "수", "목", "금", "토"];
 
 // Fallback mock course data when viewing sample courses or backend is empty
-const MOCK_COURSES: Record<string, Partial<CourseRecord>> = {
-  "course-seed-0-python": {
-    id: "course-seed-0-python",
-    tutorId: "seed-tutor-0003",
-    subjectId: "00000000-0000-0000-0000-000000000204",
-    lifeZoneId: "00000000-0000-0000-0000-000000000101",
-    learningGoal: "파이썬으로 데이터 다루기 — 엑셀보다 빠른 데이터 조작 실습",
-    askingPrice: 35000,
-    totalMinutes: 60,
-    prerequisiteLevel: "introductory",
-    sampleDescription: "예제 데이터 파일을 직접 다루며 판다스(Pandas) 기초부터 1:1 코드 리뷰까지 비전공자 눈높이로 60분 만에 마스터합니다.",
-    expectedOutcome: "Jupyter Notebook 설치 및 실행, CSV 파일 읽기/쓰기, Pandas 데이터프레임 필터링 및 요약 통계량 산출 능숙",
-  },
-  "sample-1": {
-    id: "sample-1",
-    tutorId: "tutor-1",
-    subjectId: "sub-python",
-    lifeZoneId: "zone-sinchon",
-    learningGoal: "파이썬으로 데이터 다루기 — 엑셀보다 빠른 데이터 조작 실습",
-    askingPrice: 25000,
-    totalMinutes: 60,
-    prerequisiteLevel: "introductory",
-    sampleDescription: "예제 파일을 직접 다루면서 데이터를 불러오고 조건에 맞는 데이터를 필터링합니다. 비전공자 눈높이에 맞춰 에러 해결부터 실무 판다스(Pandas) 기초까지 1시간 안에 압축 정복합니다.",
-    expectedOutcome: "Jupyter Notebook 설치 및 실행, CSV 파일 읽기/쓰기, Pandas 데이터프레임 필터링 및 요약 통계량 산출 능숙",
-  },
-  "sample-2": {
-    id: "sample-2",
-    tutorId: "tutor-2",
-    subjectId: "sub-figma",
-    lifeZoneId: "zone-sinchon",
-    learningGoal: "비전공자를 위한 피그마 컴포넌트 & 오토레이아웃 기초 1:1",
-    askingPrice: 28000,
-    totalMinutes: 60,
-    prerequisiteLevel: "introductory",
-    sampleDescription: "피그마의 꽃인 Auto-layout과 Variants를 실제 모바일 UI를 조립해보면서 마스터합니다.",
-    expectedOutcome: "피그마 기본 단축키 완벽 습득 및 재사용 가능한 버튼/인풋 컴포넌트 세트 직접 제작",
-  },
-};
-
 export default function CourseDetailPage() {
   const params = useParams();
   const router = useRouter();
-  const courseId = typeof params?.id === "string" ? params.id : "sample-1";
+  const courseId = typeof params?.id === "string" ? params.id : "";
 
   const [course, setCourse] = useState<CourseRecord | null>(null);
   const [tutorProfile, setTutorProfile] = useState<TutorPublicProfile | null>(null);
@@ -88,10 +49,7 @@ export default function CourseDetailPage() {
       setErrorText(null);
       try {
         const [c, subs, zones] = await Promise.all([
-          getCourse(courseId).catch(() => {
-            const fallback = MOCK_COURSES[courseId] || MOCK_COURSES["sample-1"];
-            return fallback as CourseRecord;
-          }),
+          getCourse(courseId),
           listSubjects().catch(() => [] as SubjectRecord[]),
           listLifeZones().catch(() => [] as LifeZoneRecord[]),
         ]);
@@ -169,8 +127,8 @@ export default function CourseDetailPage() {
     );
   }
 
-  const tutorName = tutorProfile?.displayName || "김민지";
-  const tutorSchool = tutorProfile?.school || "홍익대 컴퓨터공학과 3학년";
+  const tutorName = tutorProfile?.displayName || "교육자";
+  const tutorSchool = tutorProfile?.school || "";
 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: "28px", paddingBottom: "100px" }}>

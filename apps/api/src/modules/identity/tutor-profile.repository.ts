@@ -9,7 +9,7 @@ export interface TutorProfileRecord {
 }
 
 /**
- * 교육자 자기기재 프로필(tutor_profiles) 인메모리 저장소 (S04-T01, openapi.yaml
+ * 교육자 자기기재 프로필(tutor_profiles) 인메모리 저장소 (openapi.yaml
  * `POST /tutor/profile`). 실제 DB 연동은 catalog/reference-data.repository.ts 상단
  * 주석과 같은 사유로 이번 명령 범위 밖이다(apps/api DB 클라이언트 의존성 부재).
  *

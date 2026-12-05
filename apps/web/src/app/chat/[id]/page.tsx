@@ -13,20 +13,21 @@ import {
   type ProposalRecord,
   type ChatMessageRecord,
 } from "../../../lib/api-client";
-import { Button, StatusBadge } from "@campus-major-tutoring-mvp/ui";
+import { Button, StatusBadge } from "@campus-major-tutoring/ui";
 
 function ChatRoomPageContent() {
   const params = useParams();
   const searchParams = useSearchParams();
   const router = useRouter();
 
-  const chatId = typeof params?.id === "string" ? params.id : "sample-1";
+  const chatId = typeof params?.id === "string" ? params.id : "";
 
   const [conversation, setConversation] = useState<ConversationRecord | null>(null);
   const [currentProposal, setCurrentProposal] = useState<ProposalRecord | null>(null);
   const [messages, setMessages] = useState<ChatMessageRecord[]>([]);
   const [inputMessage, setInputMessage] = useState("");
   const [isLoading, setIsLoading] = useState(true);
+  const [errorText, setErrorText] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [bookingConfirmedId, setBookingConfirmedId] = useState<string | null>(null);
 
@@ -48,43 +49,9 @@ function ChatRoomPageContent() {
         if (!isMounted) return;
         setMessages(msgs);
       } catch (err) {
-        // 서버에 아직 없는 샘플 채팅방인 경우 클라이언트 데모 상태로 fallback
-        console.warn("실제 협의방 조회가 불가하여 데모 모드로 전환합니다:", err);
+        console.error("협의방 조회 실패:", err);
         if (!isMounted) return;
-        setMessages([
-          {
-            id: "msg-1",
-            conversationId: chatId,
-            senderId: "learner",
-            senderRole: "learner",
-            text: "이번 주 목요일 저녁에 가능할까요? 데이터 필터링 부분을 집중적으로 배우고 싶어요.",
-            createdAt: new Date(Date.now() - 3600000).toISOString(),
-          },
-          {
-            id: "msg-2",
-            conversationId: chatId,
-            senderId: "tutor",
-            senderRole: "tutor",
-            text: "네! 그 부분 중심으로 60분 수업으로 조정할 수 있어요. 학교 근처 조용한 스터디룸에서 진행하면 어떨까요?",
-            createdAt: new Date(Date.now() - 1800000).toISOString(),
-          },
-        ]);
-        setCurrentProposal({
-          id: `prop-${chatId}`,
-          conversationId: chatId,
-          version: 1,
-          proposedBy: "tutor",
-          scheduledStart: "2026-10-15T19:00:00.000Z",
-          scheduledEnd: "2026-10-15T20:00:00.000Z",
-          totalMinutes: 60,
-          location: "홍익대 정문 인근 스터디룸 (대면)",
-          agreedPriceAmount: 25000,
-          learningGoal: "파이썬 데이터 처리 기초 1:1 실습",
-          agreedByLearner: false,
-          agreedByTutor: true,
-          status: "proposed",
-          createdAt: new Date().toISOString(),
-        });
+        setErrorText("협의방 정보를 불러오지 못했습니다. 잠시 후 다시 시도해 주세요.");
       } finally {
         if (isMounted) setIsLoading(false);
       }
@@ -110,19 +77,10 @@ function ChatRoomPageContent() {
     try {
       const newMsg = await sendMessage(chatId, text);
       setMessages((prev) => [...prev, newMsg]);
-    } catch {
-      // 오프라인/데모 모드 로컬 반영
-      setMessages((prev) => [
-        ...prev,
-        {
-          id: `msg-${Date.now()}`,
-          conversationId: chatId,
-          senderId: "me",
-          senderRole: "learner",
-          text,
-          createdAt: new Date().toISOString(),
-        },
-      ]);
+    } catch (err) {
+      console.error("메시지 전송 실패:", err);
+      setInputMessage(text);
+      setErrorText("메시지를 보내지 못했습니다. 다시 시도해 주세요.");
     }
   }
 
@@ -135,17 +93,8 @@ function ChatRoomPageContent() {
       const msgs = await listMessages(chatId);
       setMessages(msgs);
     } catch (err) {
-      // 데모 모드일 경우 즉시 합의 상태로 전환
-      setCurrentProposal((prev) =>
-        prev
-          ? {
-              ...prev,
-              agreedByLearner: true,
-              agreedByTutor: true,
-              status: "agreed",
-            }
-          : null,
-      );
+      console.error("제안 동의 실패:", err);
+      setErrorText("제안 동의를 처리하지 못했습니다. 다시 시도해 주세요.");
     } finally {
       setIsSubmitting(false);
     }
@@ -158,18 +107,33 @@ function ChatRoomPageContent() {
       const res = await createBooking(chatId, currentProposal.id);
       setBookingConfirmedId(res.booking.id);
     } catch (err) {
-      const mockBookingId = `bk-${Date.now()}`;
-      setBookingConfirmedId(mockBookingId);
+      console.error("예약 생성 실패:", err);
+      setErrorText("예약을 생성하지 못했습니다. 다시 시도해 주세요.");
     } finally {
       setIsSubmitting(false);
     }
   }
 
-  const tutorLabel = conversation ? `교육자-${conversation.tutorId.slice(-4)}` : "김민지 튜터";
+  const tutorLabel = conversation ? `교육자-${conversation.tutorId.slice(-4)}` : "교육자";
   const isAgreed = currentProposal?.status === "agreed" || (currentProposal?.agreedByLearner && currentProposal?.agreedByTutor);
 
   return (
     <div style={{ display: "flex", flexDirection: "column", minHeight: "85vh", paddingBottom: "80px" }}>
+      {errorText && (
+        <div
+          role="alert"
+          style={{
+            margin: "0 0 12px 0",
+            padding: "12px 16px",
+            borderRadius: "var(--radius-md)",
+            background: "var(--tone-critical-bg)",
+            color: "var(--tone-critical-text)",
+            fontSize: "0.85rem",
+          }}
+        >
+          {errorText}
+        </div>
+      )}
       {/* Top Header & Tutor Info */}
       <div
         style={{
@@ -328,7 +292,7 @@ function ChatRoomPageContent() {
           );
         })}
 
-        {/* Structured "공식 수업 조건 제안서" Card (S05 핵심) */}
+        {/* Structured "공식 수업 조건 제안서" Card  */}
         {currentProposal && (
           <div
             style={{

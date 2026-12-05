@@ -10,7 +10,7 @@ import {
   type LifeZoneRecord,
   ApiError,
 } from "../../../lib/api-client";
-import { Button, Card, FormField } from "@campus-major-tutoring-mvp/ui";
+import { Button, Card, FormField } from "@campus-major-tutoring/ui";
 
 function NewLearningRequestForm() {
   const router = useRouter();

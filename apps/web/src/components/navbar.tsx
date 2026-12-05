@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { fetchWhoAmI, type WhoAmI } from "../lib/api-client";
-import { StatusBadge } from "@campus-major-tutoring-mvp/ui";
+import { StatusBadge } from "@campus-major-tutoring/ui";
 
 export function Navbar() {
   const pathname = usePathname();

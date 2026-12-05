@@ -12,7 +12,7 @@ export interface WaitlistEntryRecord {
   desiredWindows: TimeWindow[];
   alternativeTimeAccepted: boolean;
   /** 알림 동의 — DB(waitlist_entries)·openapi.yaml 어디에도 이 컬럼이 없다(계약 공백,
-   * docs/handoffs/S04-T01.md contract_requests: notify_consent 컬럼 추가 요청). */
+   * MVP 기록(git 태그 mvp-final) contract_requests: notify_consent 컬럼 추가 요청). */
   notifyConsent: boolean;
   status: WaitlistStatus;
   createdAt: string;
@@ -26,7 +26,7 @@ export interface CreateWaitlistInput {
 }
 
 /**
- * 대기 신청(waitlist_entries) 인메모리 저장소 (S04-T01, SRC-03).
+ * 대기 신청(waitlist_entries) 인메모리 저장소 (SRC-03).
  * 대기 신청은 예약·좌석 점유·결제를 생성하지 않는다 — 이 저장소는 bookings/
  * payment_obligations를 전혀 참조하지 않으며, 관련 로직 자체가 없다(설계로 보장).
  *

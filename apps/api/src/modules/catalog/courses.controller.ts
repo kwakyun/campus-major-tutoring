@@ -37,8 +37,8 @@ function validateReferenceIds(refData: ReferenceDataRepository, subjectId: strin
 
 /**
  * 수업 탐색·등록·수정 API (openapi.yaml `/courses`, `/courses/{id}`, `/tutor/courses`,
- * `/tutor/courses/{courseId}/versions` — S04-T01. `/tutor/courses/curriculum/draft`는
- * 에드혹 추가 — docs/handoffs/ADHOC-01-ai-curriculum-draft.md 참고).
+ * `/tutor/courses/{courseId}/versions`. `/tutor/courses/curriculum/draft`는
+ * 에드혹 추가 — MVP 기록(git 태그 mvp-final) 참고).
  *
  * 공개 조회(GET /courses, GET /courses/{id})는 인증이 필요 없고 published 상태만
  * 노출한다. 등록·수정은 세션 인증 + tutor 역할 + 본인 소유 검사를 거친다.
@@ -114,7 +114,7 @@ export class CoursesController {
   /**
    * AI 커리큘럼 초안 생성 — 튜터가 "가르치고 싶은 분야"만 입력하면 학습목표·단원별
    * 커리큘럼(unitBreakdown)·예상 결과물 초안을 즉시 반환한다(에드혹 추가, 사용자
-   * 요청 — docs/handoffs/ADHOC-01-ai-curriculum-draft.md, docs/ai/contracts-proposal.md §5).
+   * 요청 — MVP 기록(git 태그 mvp-final), docs/ai/contracts-proposal.md §5).
    *
    * 이 엔드포인트는 아무것도 저장하지 않는다 — 반환된 초안은 그대로 또는 자유롭게
    * 수정한 뒤 기존 POST /tutor/courses로 제출해야 실제 커리큘럼이 된다. 즉 "AI로
@@ -152,7 +152,7 @@ export class CoursesController {
   /**
    * 부분 수정 + 상태 전이(draft/pending_review/published/unpublished)를 함께 처리한다.
    * openapi.yaml v0.2.0-s02-baseline에는 아직 이 엔드포인트가 명시되지 않았다
-   * (docs/handoffs/S04-T01.md contract_requests에 계약 반영 요청을 남긴다).
+   * (MVP 기록(git 태그 mvp-final) contract_requests에 계약 반영 요청을 남긴다).
    */
   @Patch("tutor/courses/:id")
   @UseGuards(SessionGuard)
