@@ -1,0 +1,115 @@
+schema_version: "1.0"
+id: w2-b-domain-booking
+name: "V4 최종 W2-B: 예약 흐름 — /bookings 404 수정 · 학습 요청서 totalBudgetAmount 단일화 · 모의결제 문구 정리"
+role: "Booking & Learning Request Domain Lead"
+wave: 2
+parallel_group: "W2"
+execution_mode: "parallel"
+depends_on: [w1-contract-freeze]
+blocks: [w3-integration-verification]
+scope:
+  goal: >-
+    예약 0건 학습자가 채팅 헤더의 '예약 목록'을 누를 때 생기는 404를 없애고(역할별 리다이렉트 + 링크 교체),
+    학습 요청서의 희망 최소/최대 예산 2필드를 '총 지불 희망 금액(totalBudgetAmount)' 단일 필드로 바꾼다.
+    DB 마이그레이션 0008과 레거시 budgetRange 호환, 검증, 화면 표시, 테스트를 포함한다.
+  non_goals:
+    - "매칭 점수·추천 알고리즘 변경(totalBudgetAmount는 표시·저장 전용)"
+    - "예약·결제·정산 도메인 로직 변경"
+    - "레거시 budget_range_json → total_budget_amount_krw 임의 변환(의미가 달라 금지)"
+ownership:
+  owned_paths:
+    - "apps/api/src/modules/matching/learning-requests.controller.ts"
+    - "apps/api/src/modules/matching/matching.service.ts"
+    - "apps/api/src/modules/matching/learning-requests.repository.ts"
+    - "apps/web/src/app/bookings/**"
+    - "apps/web/src/app/chat/**"
+    - "apps/web/src/app/learning-requests/**"
+    - "db/migrations/0008_v4_learning_request_total_budget.sql"
+    - "tests/integration/discovery-and-matching.spec.ts"
+    - "tests/integration/v4-total-budget.spec.ts"
+  read_only_paths:
+    - "apps/api/src/modules/matching/matching.module.ts"
+    - "apps/api/src/modules/matching/learning-requests.repository.port.ts"
+    - "apps/api/src/modules/matching/waitlist-entries.repository.ts"
+    - "apps/api/src/modules/booking/**"
+    - "apps/web/src/lib/api-client.ts"
+    - "apps/web/src/app/my-classes/page.tsx"
+  forbidden_paths:
+    - "packages/contracts/openapi.yaml"
+    - "db/migrations/0001_*.sql ~ 0006_*.sql"
+    - "package.json"
+inputs:
+  contracts:
+    - "packages/contracts/openapi.yaml (LearningRequest.totalBudgetAmount, budgetRange deprecated — W1 동결)"
+    - "apps/web/src/app/my-classes/page.tsx (리다이렉트 패턴 참고)"
+  domain_rules:
+    - "학습 요청은 learner 역할만 생성 가능(기존 requireLearner 유지)"
+    - "totalBudgetAmount는 1 이상 정수(원). 0·음수·소수·문자 → 400 VALIDATION_ERROR"
+    - "전환기: totalBudgetAmount 또는 budgetRange 중 하나 이상 허용(둘 다 없어도 기존 동작이 막지 않았다면 그대로)"
+    - "1만 원 미만은 경고 문구만(강제 거부 아님)"
+deliverables:
+  - id: V4F-W2B-01
+    title: "/bookings 404 제거 — 리다이렉트 페이지 + 채팅 헤더 링크 교체"
+    target_paths:
+      - "apps/web/src/app/bookings/page.tsx"
+      - "apps/web/src/app/chat/[id]/page.tsx"
+      - "apps/web/src/app/chat/[id]/agreement/page.tsx"
+      - "apps/web/src/app/chat/page.tsx"
+    requirements:
+      - "bookings/page.tsx 신규: my-classes/page.tsx 패턴 — 로딩 중 '내 수업 페이지로 이동 중입니다...', 튜터(학습자 역할 없음) → /tutor/dashboard, 그 외 → /student/my-classes, 비로그인 → /login"
+      - "chat/[id] 헤더 버튼(290행 Link href=/bookings, 292행 '예약 목록')을 역할별 목적지로 교체: 학습자 /student/my-classes 라벨 '내 수업', 튜터 /tutor/dashboard 라벨 '튜터 센터'. chat/**의 /bookings 링크 전부 점검"
+      - "예약이 없을 때 버튼을 숨기지 않는다(원인 은폐 금지)"
+  - id: V4F-W2B-02
+    title: "totalBudgetAmount 단일화 — API·DB·검증"
+    target_paths:
+      - "apps/api/src/modules/matching/learning-requests.repository.ts"
+      - "apps/api/src/modules/matching/matching.service.ts"
+      - "apps/api/src/modules/matching/learning-requests.controller.ts"
+      - "db/migrations/0008_v4_learning_request_total_budget.sql"
+    requirements:
+      - "LearningRequestRecord·CreateLearningRequestInput에 totalBudgetAmount 반영(W1 포트 타입 import), 시드 예시 1건은 totalBudgetAmount: 300000으로"
+      - "검증: Number.isInteger && >= 1. 0·음수·소수·문자·NaN → DomainError VALIDATION_ERROR. 레거시 budgetRange 클라이언트는 계속 수용"
+      - "마이그레이션 0008: ALTER TABLE learning_requests ADD COLUMN IF NOT EXISTS total_budget_amount_krw BIGINT; (멱등, budget_range_json은 legacy로 유지·이름 변경 금지)"
+  - id: V4F-W2B-03
+    title: "웹 화면 — 학습 요청서 총액 단일 입력 + 목록 표시 + 모의결제 문구"
+    target_paths:
+      - "apps/web/src/app/learning-requests/new/page.tsx"
+      - "apps/web/src/app/learning-requests/page.tsx"
+      - "apps/web/src/app/bookings/[id]/checkout/page.tsx"
+      - "apps/web/src/app/bookings/[id]/confirmation/page.tsx"
+    requirements:
+      - "new/page.tsx: '희망 최소/최대 예산 (1시간/KRW)' 제거 → '총 지불 희망 금액 (KRW)' 단일 입력 + 프리셋 칩(3만·5만·10만·직접입력) + 도움말 '수업 1회 또는 여러 차시를 합친 총액이에요.' + 1만 원 미만 경고. '시급'·'1시간당' 문구 금지"
+      - "page.tsx: ₩min ~ ₩max 표시 → '총 ₩50,000' 형태, 값 없으면 '미입력'(레거시 budgetRange만 있으면 총액 미입력으로 표시)"
+      - "checkout/confirmation: '(테스트)' 라벨을 '모의 결제(테스트 환경)'·'실제 카드 승인·계좌 출금이 일어나지 않는 모의 결제입니다' 문구로 정리(실결제 아님 유지)"
+  - id: V4F-W2B-04
+    title: "테스트 갱신·신규"
+    target_paths:
+      - "tests/integration/discovery-and-matching.spec.ts"
+      - "tests/integration/v4-total-budget.spec.ts"
+    requirements:
+      - "discovery-and-matching.spec.ts:650의 budgetRange 사용을 totalBudgetAmount로 교체 + 레거시 budgetRange 호환 1케이스 유지"
+      - "v4-total-budget.spec.ts: 정상(50000)·0/음수/소수/문자 거부·레거시 호환·목록/상세 직렬화"
+acceptance_criteria:
+  - "pnpm build 라우트 목록에 /bookings 존재, 예약 0건 학습자·튜터·비로그인 각각 기대 목적지로 이동"
+  - "totalBudgetAmount 검증·호환 테스트 통과, 마이그레이션 멱등(db:migrate 2회)"
+  - "게이트 7종 종료 코드 0, 소유 경로 외 변경 0"
+verification_commands:
+  - "pnpm contracts:check"
+  - "pnpm typecheck"
+  - "pnpm lint"
+  - "pnpm build"
+  - "pnpm --filter @campus-major-tutoring/api test"
+  - "pnpm test:unit"
+  - "pnpm check:boundaries"
+  - "pnpm db:migrate"
+handoff_output_format: |
+  ## V4 최종 W2-B 완료 보고
+  - /bookings 리다이렉트 동작(역할별)·교체한 링크 목록
+  - totalBudgetAmount 스키마·검증·마이그레이션 결과
+  - 화면 문구 변경 요약
+  - 테스트 결과·게이트 7종 결과
+system_prompt: |
+  너는 `campus-major-tutoring` V4 최종 W2-B(예약·학습 요청서) 에이전트다. 기준선 main @ f766f90.
+  /bookings 404를 리다이렉트 페이지 + 역할별 링크 교체로 고치고, 학습 요청서 예산을 totalBudgetAmount 단일
+  필드로 바꿔라(마이그레이션 0008, 검증, 레거시 허용, 웹 폼·목록, checkout 모의결제 문구, 테스트).
+  openapi·api-client·matching.module.ts·booking 도메인은 건드리지 마라. 게이트 7종을 실제 실행하고 PR만 만들어라.

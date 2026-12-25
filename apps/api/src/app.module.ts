@@ -1,8 +1,10 @@
 import { Module } from "@nestjs/common";
 import { CommonModule } from "./common/common.module";
 import { AdminModule } from "./modules/admin/admin.module";
+import { AiStudioModule } from "./modules/ai-studio/ai-studio.module";
 import { AuthModule } from "./modules/auth/auth.module";
 import { AvailabilityModule } from "./modules/availability/availability.module";
+import { BadgeLedgerModule } from "./modules/badge-ledger/badge-ledger.module";
 import { BillingModule } from "./modules/billing/billing.module";
 import { BookingModule } from "./modules/booking/booking.module";
 import { CourseModule } from "./modules/course/course.module";
@@ -30,6 +32,8 @@ import { VerificationsModule } from "./modules/verifications/verifications.modul
     AvailabilityModule,
     CourseModule,
     CurriculumAiModule,
+    AiStudioModule,
+    BadgeLedgerModule,
     SubscriptionModule,
     VerificationsModule,
     IdentityModule,

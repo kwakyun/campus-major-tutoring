@@ -1,0 +1,104 @@
+schema_version: "1.0"
+id: w2-c-domain-search
+name: "V4 최종 W2-C: 검색 개편 — 서버 q(정규화·동의어·가중치) · 계열/형식/캠퍼스 필터 · 서울 하드코딩 제거 · 0건 CTA"
+role: "Search & Discovery Domain Lead"
+wave: 2
+parallel_group: "W2"
+execution_mode: "parallel"
+depends_on: [w1-contract-freeze]
+blocks: [w3-integration-verification]
+scope:
+  goal: >-
+    GET /courses에 q·category·classFormat·campusId를 서버에서 처리하고(W1 검색 정규화기 사용), 검색 페이지를
+    키워드 1순위 구조로 개편한다. 서울 지명 하드코딩을 제거하고 과목 드롭다운을 선택사항으로 격하하며,
+    결과 0건 화면에 '학습 요청서 남기기' CTA를 넣는다.
+  non_goals:
+    - "임베딩·의미 검색(pgvector) — AI v2"
+    - "recommendations API 점수 변경"
+    - "search 로그 저장 테이블 신규(이번 범위 아님)"
+ownership:
+  owned_paths:
+    - "apps/api/src/modules/course/course.service.ts"
+    - "apps/api/src/modules/course/courses.controller.ts"
+    - "apps/api/src/modules/course/courses.repository.ts"
+    - "apps/api/src/modules/reference/**"
+    - "apps/web/src/app/courses/page.tsx"
+    - "apps/web/src/app/courses/_components/**"
+    - "apps/web/src/lib/search/**"
+    - "tests/integration/v4-search.spec.ts"
+  read_only_paths:
+    - "apps/api/src/common/search/query-normalizer.ts"
+    - "apps/api/src/modules/course/courses.repository.port.ts"
+    - "apps/api/src/modules/course/course.module.ts"
+    - "apps/web/src/lib/api-client.ts"
+    - "apps/web/src/app/courses/[id]/page.tsx"
+  forbidden_paths:
+    - "packages/contracts/openapi.yaml"
+    - "apps/api/src/common/**"
+    - "package.json"
+inputs:
+  contracts:
+    - "packages/contracts/openapi.yaml (GET /courses query q·category·classFormat·campusId — W1 동결)"
+    - "apps/api/src/common/search/query-normalizer.ts (SEARCH_SYNONYMS·SEARCH_WEIGHTS — W1 동결)"
+  domain_rules:
+    - "공개 수업(published)만 검색 대상"
+    - "가중치: 제목·customTopic 3 / 과목명 2 / 설명 1 / 계열 0.5, 점수 0 제외, 관련도 우선 정렬 후 기존 id 정렬·cursor 페이지네이션 유지"
+    - "부산대학교 정문~부산대역 생활권·캠퍼스 1개(부산대학교)가 기준. 서울 지명 문자열 0건"
+deliverables:
+  - id: V4F-W2C-01
+    title: "서버 검색·필터 (인메모리)"
+    target_paths:
+      - "apps/api/src/modules/course/courses.repository.ts"
+      - "apps/api/src/modules/course/course.service.ts"
+      - "apps/api/src/modules/course/courses.controller.ts"
+    requirements:
+      - "listPublic(filter)에 q·category·classFormat·campusId 반영. q는 normalizeSearchQuery로 정규화·동의어 확장(expandedTerms) 후 제목/topic/과목명/설명/계열 라벨을 가중치 합산"
+      - "controller listPublic에 @Query q·category·classFormat·campusId 추가, 잘못된 enum 값은 400 VALIDATION_ERROR"
+      - "q가 비면 기존 동작(필터·커서)과 100% 동일"
+  - id: V4F-W2C-02
+    title: "참조 데이터 — 캠퍼스/생활권 구조"
+    target_paths: ["apps/api/src/modules/reference/**"]
+    requirements:
+      - "캠퍼스 목록(부산대학교 1개)·생활권('부산대학교 정문~부산대역 생활권') 제공, campusId로 수업을 좁힐 수 있게 course 필터와 연결"
+      - "기존 subjects 20개·lifeZones id 유지(호환)"
+  - id: V4F-W2C-03
+    title: "검색 페이지 개편 + 서울 하드코딩 제거"
+    target_paths:
+      - "apps/web/src/app/courses/page.tsx"
+      - "apps/web/src/lib/search/**"
+      - "apps/web/src/app/courses/_components/**"
+    requirements:
+      - "검색창이 1순위. 입력 → URL ?q= 동기화 → 서버 listCourses({ q, category, classFormat, lifeZoneId, campusId }) 호출. 클라이언트 부분문자열 includes 필터 제거"
+      - "필터 칩: 계열(7개)·수업 형식(1:1/1:N)·생활권/캠퍼스. 과목 드롭다운은 '과목 선택(선택사항, 접힘)'으로 격하"
+      - "'오늘 열린 대학생 전공 수업 N개' → '등록된 전공 수업 N개', '신촌 · 홍대 · 대학로 캠퍼스타운' 삭제, fallback '신촌/홍대' → '생활권 미지정', '교육자-xxxx' → '프로필 준비 중 튜터'"
+      - "결과 0건: '조건에 맞는 수업이 없어요' + 주 버튼 '학습 요청서 남기기'(/learning-requests/new)"
+  - id: V4F-W2C-04
+    title: "검색 통합 테스트"
+    target_paths: ["tests/integration/v4-search.spec.ts"]
+    requirements:
+      - "'자구' 검색 → 자료구조와 알고리즘 수업 노출 / '피그마' → figma·UI 동의어 매칭 / 대소문자·전각문자 정규화"
+      - "category·classFormat 필터 / q 없음 회귀 0 / q 0건일 때 items []"
+      - "웹 소스에서 '신촌'·'홍대'·'대학로'·'오늘 열린' 문자열 0건(파일 읽어 검사)"
+acceptance_criteria:
+  - "pnpm build·게이트 7종 종료 코드 0, 스킵 0"
+  - "기존 discovery-and-matching 테스트 회귀 0(memory 모드)"
+  - "v4-search.spec.ts 통과"
+verification_commands:
+  - "pnpm contracts:check"
+  - "pnpm typecheck"
+  - "pnpm lint"
+  - "pnpm build"
+  - "pnpm --filter @campus-major-tutoring/api test"
+  - "pnpm test:unit"
+  - "pnpm check:boundaries"
+handoff_output_format: |
+  ## V4 최종 W2-C 완료 보고
+  - 서버 검색 알고리즘 요약(정규화·동의어·가중치·정렬)
+  - 필터·reference 변경
+  - 검색 페이지 변경 요약과 제거한 서울 문구 목록
+  - 테스트·게이트 7종 결과
+system_prompt: |
+  너는 `campus-major-tutoring` V4 최종 W2-C(검색 개편) 에이전트다. 기준선 main @ f766f90.
+  GET /courses에 q·category·classFormat·campusId를 반영(W1 query-normalizer 사용)하고, courses/page.tsx를
+  키워드 1순위 검색 페이지로 개편하라. 서울 지명 하드코딩 제거, 과목 드롭다운 격하, 0건 요청서 CTA.
+  course.module.ts·openapi·api-client·common/search는 건드리지 마라. 게이트 7종을 실제 실행하고 PR만 만들어라.

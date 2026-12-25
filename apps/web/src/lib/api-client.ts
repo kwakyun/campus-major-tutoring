@@ -89,7 +89,7 @@ export async function listLifeZones(): Promise<LifeZoneRecord[]> {
 // ==========================================
 
 export type CourseStatus = "draft" | "pending_review" | "published" | "unpublished";
-/** 에드혹 추가(MVP 기록(git 태그 mvp-final)) — 커리큘럼 작성 출처. */
+/** 커리큘럼 작성 출처(수동 작성 또는 AI 초안 기반). */
 export type CurriculumSource = "manual" | "ai_generated";
 export type ClassFormat = "one_on_one" | "group";
 
@@ -182,6 +182,10 @@ export interface CurriculumVersionRecord {
 }
 
 export interface ListCoursesParams {
+  q?: string;
+  category?: string;
+  classFormat?: ClassFormat;
+  campusId?: string;
   subject?: string;
   lifeZoneId?: string;
   cursor?: string;
@@ -194,6 +198,10 @@ export interface ListCoursesResponse {
 
 export async function listCourses(params?: ListCoursesParams): Promise<ListCoursesResponse> {
   const query = new URLSearchParams();
+  if (params?.q) query.set("q", params.q);
+  if (params?.category) query.set("category", params.category);
+  if (params?.classFormat) query.set("classFormat", params.classFormat);
+  if (params?.campusId) query.set("campusId", params.campusId);
   if (params?.subject) query.set("subject", params.subject);
   if (params?.lifeZoneId) query.set("lifeZoneId", params.lifeZoneId);
   if (params?.cursor) query.set("cursor", params.cursor);
@@ -238,9 +246,9 @@ export async function createCourse(data: CreateCourseInput, idempotencyKey?: str
 }
 
 // ------------------------------------------------------------------
-// AI 커리큘럼 초안 생성 (에드혹 추가, MVP 기록(git 태그 mvp-final))
+// AI 커리큘럼 초안 생성 (Pro 튜터 전용)
 // 아무것도 저장하지 않는다 — 반환된 초안은 createCourse()로 그대로/수정 후 제출해야
-// 실제 커리큘럼이 된다. 현재 서버 구현은 실제 LLM이 아니라 규칙 기반 임시 생성기다.
+// 실제 커리큘럼이 된다. generatorVersion은 `llm-agent-v3`(LLM) 또는 `rule-based-template-v2`(폴백)다.
 // ------------------------------------------------------------------
 
 export interface GenerateCurriculumDraftInput {
@@ -252,6 +260,12 @@ export interface GenerateCurriculumDraftInput {
   sessionCount?: number;
 }
 
+export interface CurriculumDraftQuota {
+  periodEnd: string;
+  curriculumDraftUsed: number;
+  curriculumDraftLimit: number;
+}
+
 export interface CurriculumDraftResult {
   learningGoal: string;
   unitBreakdown: UnitBreakdownItem[];
@@ -260,6 +274,7 @@ export interface CurriculumDraftResult {
   curriculumSource: "ai_generated";
   generatorVersion: string;
   topic: string;
+  quota?: CurriculumDraftQuota;
 }
 
 export async function generateCurriculumDraft(
@@ -418,7 +433,10 @@ export interface LearningRequestRecord {
   goal: string;
   level: string | null;
   deadline: string | null;
+  /** @deprecated 레거시 — 전환기 동안만 수용 */
   budgetRange: { min?: number; max?: number } | null;
+  /** 총 지불 희망 금액(원). 1 이상 정수, 미입력 시 null */
+  totalBudgetAmount?: number | null;
   desiredWindows: TimeWindow[];
   lifeZoneId: string;
   status: LearningRequestStatus;
@@ -431,7 +449,10 @@ export interface CreateLearningRequestInput {
   goal: string;
   level?: string | null;
   deadline?: string | null;
+  /** @deprecated 레거시 — 전환기 동안만 수용 */
   budgetRange?: { min?: number; max?: number } | null;
+  /** 총 지불 희망 금액(원). 1 이상 정수 */
+  totalBudgetAmount?: number | null;
   desiredWindows?: TimeWindow[];
   lifeZoneId: string;
   purposeType?: "enrolled_prep" | "transfer_prep";

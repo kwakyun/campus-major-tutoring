@@ -6,49 +6,23 @@ import {
   ClassFormat,
   CourseRecord,
   CourseStatus,
-  CurriculumSource,
   CurriculumVersionRecord,
-  UnitBreakdownItem,
 } from "./course.types";
+import type {
+  CourseCategory,
+  CreateCourseInput,
+  ListPublicCoursesFilter,
+  PublicCoursePage,
+  UpdateCourseInput,
+} from "./courses.repository.port";
 
-export interface CreateCourseInput {
-  subjectId?: string;
-  category?: string | null;
-  customTopic?: string | null;
-  classFormat?: ClassFormat;
-  lifeZoneId: string;
-  targetAudience?: string | null;
-  prerequisiteLevel?: string | null;
-  learningGoal: string;
-  unitBreakdown?: UnitBreakdownItem[];
-  totalMinutes?: number | null;
-  expectedOutcome?: string | null;
-  sampleDescription?: string | null;
-  capacity?: number | null;
-  askingPrice: number;
-  feeBps?: number | null;
-  policyVersionId?: string | null;
-  /**
-   * 2026-09-19 추가(에드혹, MVP 기록(git 태그 mvp-final)) — 이 커리큘럼이
-   * POST /tutor/courses/curriculum/draft 초안을 기반으로 등록되는지 표시. 생략 시 "manual".
-   * 튜터가 초안을 그대로 제출하든 수정해서 제출하든 값은 호출자가 명시적으로 넘긴다
-   * (서버가 diff를 비교해 추론하지 않는다 — 추론은 오탐 소지가 있다).
-   */
-  curriculumSource?: CurriculumSource;
-}
-
-export type UpdateCourseInput = Partial<Omit<CreateCourseInput, "subjectId" | "lifeZoneId">> & {
-  subjectId?: string;
-  lifeZoneId?: string;
-  status?: CourseStatus;
+export type {
+  CourseCategory,
+  CreateCourseInput,
+  ListPublicCoursesFilter,
+  PublicCoursePage,
+  UpdateCourseInput,
 };
-
-export interface ListPublicCoursesFilter {
-  subjectId?: string;
-  lifeZoneId?: string;
-  cursor?: string;
-  limit?: number;
-}
 
 /**
  * 수업(courses)·커리큘럼 버전(curriculum_versions) 인메모리 저장소.

@@ -1,0 +1,69 @@
+schema_version: "1.0"
+id: w4-a-pilot-demo-capture
+name: "V4 최종 W4-A(선택): 파일럿 시연 자료 — 허구 데모 시드 · 캡처 체크리스트 3~5장 · 30~60초 숏폼 콘티 · 신청서 근거"
+role: "Pilot Demo & Submission Evidence Lead"
+wave: 4
+parallel_group: "W4 (optional)"
+execution_mode: "parallel"
+depends_on: [w3-integration-verification]
+blocks: []
+scope:
+  goal: >-
+    모두의 창업 3차 첨부(시연 이미지 3~5장·30~60초 숏폼)를 만들 수 있도록 허구 데모 시드, 캡처 체크리스트,
+    숏폼 콘티, 신청서 근거 체크리스트를 준비한다. 실제 촬영·업로드는 사람이 한다.
+  non_goals:
+    - "실제 사용자·실제 학교·실제 개인정보 포함"
+    - "실제 촬영·업로드·광고"
+ownership:
+  owned_paths:
+    - "db/seeds/demo-pilot.sql"
+    - "docs/demo/**"
+    - "docs/product/**"
+  read_only_paths:
+    - "apps/**"
+    - "db/seeds/dev.sql"
+  forbidden_paths:
+    - "db/migrations/**"
+    - "packages/contracts/**"
+inputs:
+  contracts:
+    - "docs/qa/v4-final-verification-report.md"
+    - "docs/design/DESIGN.md"
+  domain_rules:
+    - "시드는 전부 허구이며 '예시 데이터' 라벨을 붙인다. 실명·실연락처·실계정 금지"
+    - "합격·취업 보장 문구 금지, '1위·최고' 금지"
+deliverables:
+  - id: V4F-W4A-01
+    title: "허구 데모 시드"
+    target_paths: ["db/seeds/demo-pilot.sql"]
+    requirements:
+      - "튜터 3·학습자 2·수업 4(1:1 2·1:N 1)·완료 예약 1·후기 2·운영자 1, totalBudgetAmount 포함, '예시 데이터' 주석. 기존 dev.sql 유지"
+  - id: V4F-W4A-02
+    title: "시연 캡처 체크리스트 · 숏폼 콘티 · 신청서 근거"
+    target_paths:
+      - "docs/demo/demo-walkthrough.md"
+      - "docs/demo/shortform-30-60s-storyboard.md"
+      - "docs/product/submission-evidence-checklist.md"
+    requirements:
+      - "캡처 3~5장: ① 수업 탐색·상세 ② 협의 제안·재제안 ③ 합의·예약 ④ 모의 결제(테스트 표시 유지) ⑤ 정산·등급 배지·후기. 각 경로·계정·예시 데이터·숨길 것"
+      - "숏폼 0~5초 훅 → 탐색 → 협의·합의 → 예약·모의결제 → 정산·기록 → 슬로건, 자막·내레이션·금지 문구"
+      - "신청서 [작성 필요] 항목·첨부와의 연결표"
+acceptance_criteria:
+  - "문서만으로 다른 사람이 캡처 3~5장과 숏폼을 찍을 수 있음"
+  - "허구가 아닌 데이터 0, 게이트 7종 종료 코드 0"
+verification_commands:
+  - "pnpm contracts:check"
+  - "pnpm typecheck"
+  - "pnpm lint"
+  - "pnpm build"
+  - "pnpm --filter @campus-major-tutoring/api test"
+  - "pnpm test:unit"
+  - "pnpm check:boundaries"
+handoff_output_format: |
+  ## V4 최종 W4-A 완료 보고
+  - 데모 시드 내용
+  - 캡처 3~5장 목록·경로
+  - 숏폼 콘티 타임라인 요약
+system_prompt: |
+  너는 `campus-major-tutoring` V4 최종 W4-A(시연 자료) 에이전트다. 허구 데모 시드, 캡처 체크리스트,
+  30~60초 숏폼 콘티, 신청서 근거 체크리스트를 작성하라. 실제 개인정보·실제 학교/인물 데이터 금지, 촬영·업로드 금지.

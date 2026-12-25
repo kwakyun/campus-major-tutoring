@@ -1,0 +1,160 @@
+schema_version: "1.0"
+id: v4-final-orchestrator
+name: "전공한시간 V4 최종(파일럿 릴리스) 마스터 오케스트레이터 — 계약 동결 → W2 6트랙 병렬(디자인·예약·검색·PG·AI·배지) → 통합 검증 → 시연/SBT(선택)"
+role: "Final Release Multi-Wave Orchestrator"
+wave: "all"
+execution_mode: "orchestrator"
+baseline:
+  repository: "kwakyun/campus-major-tutoring"
+  branch: "main"
+  commit: "f766f90911e45369de24c9317edb32714305ff69"
+  note: "2026-12-25 Wave 0 PR #1 머지 완료. W0는 다시 하지 않는다."
+decisions:
+  D-C1: "체인 = Base(EVM L2). 1단계 시즌 머클루트 앵커(Foundry, Base Sepolia chainId 84532) 먼저 → 2단계 ERC-5192 SBT + ERC-4337 Paymaster(W4 선택). Solana는 예비 후보. 메인넷 금지."
+  D-C2: "파일럿은 V3 3등급 수수료 감면 유지(브론즈 13%·실버 10%·골드 5%). 시즌 배지는 별도 이름·트랙 — 금속 등급명 금지, SEASON_TOP_1/5/15/40/ACTIVE(백분위 라벨), 활동 튜터 30명 이상부터 비율제 활성, 수수료 감면·현금 혜택과 비연동."
+  D-C3: "지갑 없이 가입. 배지 클레임 때 임베디드 지갑 지연 생성 + 가스 대납. 기본 화면에서 지갑·가스·NFT·SBT·머클·정책 해시 용어 숨김. 공개 배지 응답에 지갑 주소·토큰 ID 없음."
+  D-C4: "AI Pro 9,900원/월 유지. 쿼터 초안 20(하드캡 30)·교재 2(하드캡 3), 3.1 Flash-Lite(초안)+3.8 Flash(교재) 라우팅, rule-based-template-v2 폴백. 실제 유료 LLM 호출은 이번 작업에서 하지 않는다(AI_PROVIDER_MODE=disabled 기본)."
+  D-C5: "모두의 창업 3차까지 예비창업자 유지, 실결제 보류(PAYMENT_MODE=live 계속 차단). 개발 순서 PLAN(버그·검색·디자인) → AI → 온체인 앵커."
+depends_on: []
+blocks:
+  - w1-contract-freeze
+  - w2-a-ui-design-system
+  - w2-b-domain-booking
+  - w2-c-domain-search
+  - w2-d-core-persistence
+  - w2-e-port-ai-studio
+  - w2-f-port-badge-ledger
+  - w3-integration-verification
+  - w4-a-pilot-demo-capture
+  - w4-b-sbt-claim-wallet
+  - w4-c-ratio-policy-activation
+
+topology:
+  - level: 0
+    nodes: ["W0 (baseline, 완료)"]
+    mode: "merged"
+    depends_on: []
+    artifact: "PR #1 → main @ f766f90"
+  - level: 1
+    nodes: [w1-contract-freeze]
+    mode: "sequential"
+    depends_on: ["W0"]
+    artifact: "PR #2"
+  - level: 2
+    nodes:
+      - w2-a-ui-design-system
+      - w2-b-domain-booking
+      - w2-c-domain-search
+      - w2-d-core-persistence
+      - w2-e-port-ai-studio
+      - w2-f-port-badge-ledger
+    mode: "parallel"
+    depends_on: [w1-contract-freeze]
+    artifact: "PR 6개 (워크트리, 각 1 PR)"
+  - level: 3
+    nodes: [w3-integration-verification]
+    mode: "sequential"
+    depends_on: [w2-a-ui-design-system, w2-b-domain-booking, w2-c-domain-search, w2-d-core-persistence, w2-e-port-ai-studio, w2-f-port-badge-ledger]
+    artifact: "PR 1개"
+  - level: 4
+    nodes: [w4-a-pilot-demo-capture, w4-b-sbt-claim-wallet, w4-c-ratio-policy-activation]
+    mode: "parallel (optional)"
+    depends_on: [w3-integration-verification]
+    artifact: "PR 3개 (선택)"
+
+scope:
+  goal: >-
+    기준선 main@f766f90(Wave 0 머지) 위에서, ① W1에서 계약을 동결하고 ② W2 6트랙을 파일 소유권 비중복으로
+    완전 병렬 실행해 PLAN의 즉시 개선(예약 404·예산 총액·검색·디자인), PG 영속화, AI 커리큘럼·교재·수요 인사이트,
+    시즌 배지 원장·머클 앵커를 구현하며, ③ W3에서 통합·보안·PII 검증을 끝내고 ④ W4(선택)에서
+    시연 자료, ERC-5192 SBT·임베디드 지갑, 비율제 활성 절차를 준비한다.
+  non_goals:
+    - "실결제 활성화(PAYMENT_MODE=live)·PG 계약·통신판매업 신고"
+    - "실제 유료 LLM·RPC·클라우드 호출·가입·키 발급"
+    - "메인넷 배포·토큰 거래·에어드랍·수수료 감면과 배지 연동"
+    - "개인정보·학생증/신분증 원본 수집, 허구가 아닌 시드·실적"
+    - "기존 agent/v1~v3·v4-pilot-readiness·0001~0006 마이그레이션·common/persistence/postgres 수정"
+    - "W1 머지 전 W2 시작, main 직접 커밋·푸시·머지"
+
+business_logic_standards:
+  architecture:
+    summary: "고응집·저결합 — 모듈 간에는 export된 service·common/ports 포트·packages/contracts 타입으로만 통신한다."
+    requirements:
+      - "모듈 간 컨트롤러·저장소 import 금지(B1), 포트 파일 순수성(B2), pg 격리(B3), 웹 계층(B4), 외부 네트워크 격리(B5), 순환 0(B6)"
+      - "CI 게이트 G7: pnpm check:boundaries (W1이 scripts/check-module-boundaries.mjs와 ci.yml에 추가)"
+  contract_first:
+    summary: "새 operation은 W1에서 x-status: planned로 동결 → 구현 PR에서 자기 op만 active 전환 → W3 최종 정합."
+    requirements:
+      - "contracts:check가 active operation ↔ 컨트롤러 라우트 1:1, Error.code enum ↔ errors.ts 1:1을 검사"
+      - "Error.code 신규 AI_QUOTA_EXCEEDED(429)는 W1에서 openapi enum과 errors.ts에 동시 추가"
+  security:
+    summary: "온체인 PII 0건, PAYMENT_MODE=live 차단, ops.badge_admin 역할 분리, provider 기본 disabled, seed 허구."
+    requirements:
+      - "Part 5 체크리스트 전 항목을 테스트·문서로 고정"
+
+ownership:
+  owned_paths:
+    - "agent/v4-final/**"
+  read_only_paths:
+    - "apps/**"
+    - "packages/**"
+    - "db/**"
+    - "docs/**"
+  forbidden_paths:
+    - ".git/** (force push·history rewrite)"
+    - "실제 환경변수·비밀키 파일(.env 등)"
+
+inputs:
+  contracts:
+    - "packages/contracts/openapi.yaml"
+    - "docs/architecture/persistence-adapter-contract.md"
+    - "docs/qa/v4-gate-definition.md"
+    - "docs/policies/pilot-decision-register.md"
+  domain_rules:
+    - "V3 수수료 등급 standard 1500 / bronze 1300 / silver 1000 / gold 500 bps 유지"
+    - "Pro 월구독 9,900원/30일(PRO_MONTHLY_PRICE_KRW=9900, PRO_BILLING_PERIOD_DAYS=30)"
+    - "PAYMENT_MODE=live·AUTH_TEST_BYPASS·dev-* 쿠키는 production에서 차단 유지"
+    - "policies.md의 '제안(미정)' 값(보증금 20%·24시간 취소·가격 하한 12,500원·결제 대기 만료·후기 공개 시점)은 확정 상수로 굳히지 않는다"
+    - "신분증·학생증 원본 미수집, 학습자 재학 필수 아님, 합격·취업 보장·'1위·최고' 문구 금지"
+
+acceptance_criteria:
+  - "W1 머지 후에만 W2 시작, W2 6트랙 PR 간 파일 충돌 0건"
+  - "게이트 7종(G1~G7)과 db-schema job(G-PG1~3) 모두 종료 코드 0, 스킵·약화 assertion 0"
+  - "W2-E·W2-F의 자기 담당 operation만 active 전환, W3 후 contracts:check 그린·generated 최신"
+  - "온체인·앵커·머클 리프 PII 0건, PAYMENT_MODE=live 차단 테스트, ops.badge_admin 403 테스트"
+  - "실결제·실 LLM·메인넷·클라우드 과금 코드/키 0건"
+  - "미실행·미검증 항목과 사유, 사람이 할 일(Foundry·typst·faucet·키·머지)이 보고서에 있음"
+
+verification_commands:
+  - "pnpm contracts:check"
+  - "pnpm typecheck"
+  - "pnpm lint"
+  - "pnpm build"
+  - "pnpm --filter @campus-major-tutoring/api test"
+  - "pnpm test:unit"
+  - "pnpm check:boundaries"
+  - "PERSISTENCE_MODE=postgres DATABASE_URL=... pnpm test:pg"
+
+handoff_output_format: |
+  ## 전공한시간 V4 최종 오케스트레이션 완료 보고
+  - 기준선: main @ f766f90 / 최종 main SHA
+  - PR 목록: W1(#n URL SHA 머지), W2-A~F(각 #n URL SHA 머지·변경 파일 수), W3(#n), W4(선택: #n)
+  - 게이트: G1~G7 실제 결과(명령·종료코드·테스트 수) / db-schema(G-PG1~3) 결과
+  - 소유권 감사: 트랙 간 파일 충돌 0 / owned_paths 밖 변경 0 / openapi 예외 적용 목록
+  - W1: 동결한 operation·스키마·포트·DESIGN.md·경계 검사 요약
+  - W2-A~F: 완료/부분/차단 + 산출 파일 + 미완·이관
+  - W3: 통합 시나리오 통과 목록, PII 0 검증 결과, guard 테스트 결과, Typst PDF 결과(실행/미실행 사유)
+  - W4(선택): 수행/건너뜀
+  - 사람이 실행할 일: Foundry 설치·배포, Base Sepolia faucet, typst 설치, GEMINI_API_KEY 등 env, PR 머지, W4 선택
+  - 미실행·미검증 항목과 사유
+  - 다음 액션 3개 이내
+
+system_prompt: |
+  너는 `campus-major-tutoring` V4 최종(파일럿 릴리스) 마스터 오케스트레이터다. 기준선은 main @ f766f90이다.
+  1. W1(w1-contract-freeze.yaml) 단독 실행: OpenAPI·포트·검색 계약·DESIGN.md 토큰·경계 검사 G7·새 모듈 스켈레톤 동결. PR #2.
+  2. W2-A~F(병렬 6트랙, 워크트리, 각 1 PR): ui-design-system / domain-booking / domain-search / core-persistence / port-ai-studio / port-badge-ledger.
+  3. W3(w3-integration-verification.yaml) 단독: 계약 최종 정합, 통합 E2E, 보안 가드, PII 온체인 0, Typst 검증, 보고서.
+  4. W4(선택): pilot-demo-capture / sbt-claim-wallet / ratio-policy-activation.
+  절대 금지: 실결제(PAYMENT_MODE=live), 실제 유료 LLM·RPC·클라우드 호출, 메인넷, 개인정보·학생증 원본 수집,
+  온체인 PII, main 직접 커밋·푸시·머지, 기존 agent/v1~v3·v4-pilot-readiness·0001~0006·common/persistence/postgres 수정,
+  검증하지 않은 통과 보고. 소유 밖 파일은 고치지 말고 보고한다.
