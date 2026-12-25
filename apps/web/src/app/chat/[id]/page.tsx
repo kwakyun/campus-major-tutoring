@@ -196,6 +196,10 @@ function ChatRoomPageContent() {
 
   const isTutor = Boolean(user && conversation && user.userId === conversation.tutorId);
   const isLearner = Boolean(user && conversation && user.userId === conversation.learnerId);
+  const isTutorView =
+    isTutor || (!conversation && Boolean(user?.roles.includes("tutor") && !user.roles.includes("learner")));
+  const myClassesHref = isTutorView ? "/tutor/dashboard" : "/student/my-classes";
+  const myClassesLabel = isTutorView ? "튜터 센터" : "내 수업";
   const counterpartName = isTutor
     ? `학습자-${conversation?.learnerId.slice(-4) ?? ""}`
     : tutorDisplayName || `튜터-${conversation?.tutorId.slice(-4) ?? ""}`;
@@ -287,9 +291,9 @@ function ChatRoomPageContent() {
               </Button>
             </Link>
           )}
-          <Link href="/bookings">
+          <Link href={myClassesHref}>
             <Button variant="ghost" size="sm">
-              예약 목록
+              {myClassesLabel}
             </Button>
           </Link>
         </div>

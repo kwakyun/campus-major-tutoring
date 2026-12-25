@@ -5,6 +5,7 @@ import type {
   AcquisitionChannel,
   CreateLearningRequestInput,
   LearningRequestRecord,
+  LearningRequestsRepositoryPort,
   LearningRequestStatus,
   MatchingFailureReason,
 } from "./learning-requests.repository.port";
@@ -53,8 +54,8 @@ const SEED_REQUESTS: LearningRequestRecord[] = [
     goal: "자료구조 전공 수업을 따라가기 어려워서 그래프 알고리즘부터 다시 배우고 싶습니다",
     level: "중급",
     deadline: null,
-    budgetRange: { max: 300000 },
-    totalBudgetAmount: null,
+    budgetRange: null,
+    totalBudgetAmount: 300000,
     desiredWindows: [],
     lifeZoneId: SEED_LIFE_ZONE_MAIN,
     acquisitionChannel: "organic",
@@ -66,7 +67,7 @@ const SEED_REQUESTS: LearningRequestRecord[] = [
 ];
 
 @Injectable()
-export class LearningRequestsRepository implements ResettableForTest {
+export class LearningRequestsRepository implements ResettableForTest, LearningRequestsRepositoryPort {
   private records = new Map<string, LearningRequestRecord>();
   private seq = 1000;
 

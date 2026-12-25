@@ -14,9 +14,9 @@ import {
 import { ApiError } from "../../../../lib/api/http";
 
 const PAYMENT_METHOD_LABELS: Record<PaymentMethod, string> = {
-  card: "신용 · 체크카드 (테스트)",
-  bank_transfer: "계좌이체 (테스트)",
-  easy_pay: "간편결제 (테스트)",
+  card: "신용 · 체크카드 · 모의 결제(테스트 환경)",
+  bank_transfer: "계좌이체 · 모의 결제(테스트 환경)",
+  easy_pay: "간편결제 · 모의 결제(테스트 환경)",
 };
 
 function toIcsTimestamp(iso: string): string {
@@ -95,6 +95,11 @@ export default function BookingConfirmationPage() {
           <p style={{ color: "var(--text-muted)", fontSize: "0.9375rem", marginTop: "4px" }}>
             결제 내역과 수업 일정을 확인하고 캘린더(.ics)에 추가하세요.
           </p>
+        </div>
+
+        <div className="cmt-notice cmt-notice--info" role="status">
+          <span className="cmt-notice__title">모의 결제(테스트 환경)</span>
+          <span>실제 카드 승인·계좌 출금이 일어나지 않는 모의 결제입니다.</span>
         </div>
 
         <ol className="cmt-stepper" aria-label="결제 완료 단계">

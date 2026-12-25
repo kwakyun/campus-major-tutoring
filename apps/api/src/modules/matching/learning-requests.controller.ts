@@ -2,7 +2,7 @@ import { Body, Controller, Get, Param, Post, UseGuards } from "@nestjs/common";
 import { CurrentUser } from "../auth/current-user.decorator";
 import { SessionGuard } from "../auth/session.guard";
 import { SessionUser } from "../auth/session-user";
-import { CreateLearningRequestInput } from "./learning-requests.repository";
+import type { CreateLearningRequestInput } from "./learning-requests.repository.port";
 import { MatchingService } from "./matching.service";
 import { CreateWaitlistInput } from "./waitlist-entries.repository";
 

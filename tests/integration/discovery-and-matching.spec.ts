@@ -647,7 +647,7 @@ describe("S04 탐색·권한·추천 통합 검증 (S04-T04)", () => {
           level: "기초",
           lifeZoneId: LIFE_ZONE_MAIN,
           desiredWindows: [{ start: "2026-09-22T10:00:00.000Z", end: "2026-09-22T12:00:00.000Z" }],
-          budgetRange: { min: 20000, max: 35000 },
+          totalBudgetAmount: 50000,
         })
         .expect(201);
 
@@ -655,6 +655,24 @@ describe("S04 탐색·권한·추천 통합 검증 (S04-T04)", () => {
       expect(prepRequestId).toBeDefined();
       expect(res.body.learnerId).toBe("seed-learner-prep-0001");
       expect(res.body.status).toBe("open");
+      expect(res.body.totalBudgetAmount).toBe(50000);
+      expect(res.body.budgetRange).toBeNull();
+    });
+
+    it("전환기 레거시 budgetRange 요청도 수용하되 totalBudgetAmount로 임의 변환하지 않는다", async () => {
+      const res = await request(app.getHttpServer())
+        .post("/learning-requests")
+        .set("Cookie", ["session=dev-learner-prep"])
+        .send({
+          goal: "레거시 예산 범위 호환 확인",
+          level: "기초",
+          lifeZoneId: LIFE_ZONE_MAIN,
+          budgetRange: { min: 20000, max: 35000 },
+        })
+        .expect(201);
+
+      expect(res.body.budgetRange).toEqual({ min: 20000, max: 35000 });
+      expect(res.body.totalBudgetAmount).toBeNull();
     });
 
     it("타인 학습자(dev-learner-enrolled)가 미재학 학습자의 요청 조회 시도 시 403 FORBIDDEN", async () => {

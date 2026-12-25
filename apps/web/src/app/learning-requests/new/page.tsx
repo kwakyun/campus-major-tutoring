@@ -13,6 +13,12 @@ import {
 import { Button, Card, FormField } from "@campus-major-tutoring/ui";
 import { RoleGuard } from "../../../components/role-guard";
 
+const BUDGET_PRESETS: readonly { label: string; amount: number }[] = [
+  { label: "3만 원", amount: 30000 },
+  { label: "5만 원", amount: 50000 },
+  { label: "10만 원", amount: 100000 },
+];
+
 function NewLearningRequestForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -22,13 +28,21 @@ function NewLearningRequestForm() {
   const [goal, setGoal] = useState("");
   const [level, setLevel] = useState("수준 확인 필요");
   const [deadline, setDeadline] = useState("");
-  const [budgetMin, setBudgetMin] = useState("15000");
-  const [budgetMax, setBudgetMax] = useState("30000");
+  const [totalBudgetAmountInput, setTotalBudgetAmountInput] = useState("50000");
+  const [isCustomBudget, setIsCustomBudget] = useState(false);
   const [lifeZoneId, setLifeZoneId] = useState("");
   const [lifeZones, setLifeZones] = useState<LifeZoneRecord[]>([]);
 
   const [isLoading, setIsLoading] = useState(false);
   const [errorText, setErrorText] = useState<string | null>(null);
+
+  const trimmedBudget = totalBudgetAmountInput.trim();
+  const parsedBudget = trimmedBudget === "" ? null : Number(trimmedBudget);
+  const isLowBudgetWarning =
+    parsedBudget !== null &&
+    Number.isInteger(parsedBudget) &&
+    parsedBudget >= 1 &&
+    parsedBudget < 10000;
 
   useEffect(() => {
     async function init() {
@@ -58,6 +72,16 @@ function NewLearningRequestForm() {
       return;
     }
 
+    let validatedTotalBudget: number | undefined;
+    if (trimmedBudget !== "") {
+      const numeric = Number(trimmedBudget);
+      if (!Number.isInteger(numeric) || numeric < 1) {
+        setErrorText("총 지불 희망 금액은 1원 이상의 정수로 입력해주세요.");
+        return;
+      }
+      validatedTotalBudget = numeric;
+    }
+
     setIsLoading(true);
     setErrorText(null);
 
@@ -66,10 +90,7 @@ function NewLearningRequestForm() {
         goal: goal.trim(),
         level: level.trim() || undefined,
         deadline: deadline ? new Date(deadline).toISOString() : undefined,
-        budgetRange: {
-          min: Number(budgetMin) || 0,
-          max: Number(budgetMax) || undefined,
-        },
+        totalBudgetAmount: validatedTotalBudget,
         lifeZoneId,
         purposeType: purpose === "enrolled_prep" ? "enrolled_prep" : undefined,
       });
@@ -193,22 +214,80 @@ function NewLearningRequestForm() {
             ))}
           </FormField>
 
-          {/* 5. 예산 범위 */}
-          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "12px", marginBottom: "16px" }}>
+          {/* 5. 총 지불 희망 금액 */}
+          <div style={{ marginBottom: "16px" }}>
+            <div style={{ display: "flex", gap: "8px", flexWrap: "wrap", marginBottom: "10px" }}>
+              {BUDGET_PRESETS.map((preset) => {
+                const isSelected = !isCustomBudget && trimmedBudget === String(preset.amount);
+                return (
+                  <button
+                    key={preset.amount}
+                    type="button"
+                    onClick={() => {
+                      setIsCustomBudget(false);
+                      setTotalBudgetAmountInput(String(preset.amount));
+                    }}
+                    style={{
+                      padding: "6px 14px",
+                      borderRadius: "var(--radius-full)",
+                      border: `1px solid ${isSelected ? "var(--primary)" : "var(--border-subtle)"}`,
+                      background: isSelected ? "var(--primary-light)" : "var(--bg-surface)",
+                      color: isSelected ? "var(--primary)" : "var(--text-main)",
+                      fontSize: "0.85rem",
+                      fontWeight: 700,
+                      cursor: "pointer",
+                    }}
+                  >
+                    {preset.label}
+                  </button>
+                );
+              })}
+              <button
+                type="button"
+                onClick={() => {
+                  setIsCustomBudget(true);
+                  setTotalBudgetAmountInput("");
+                  if (typeof document !== "undefined") {
+                    document.getElementById("lr-total-budget")?.focus();
+                  }
+                }}
+                style={{
+                  padding: "6px 14px",
+                  borderRadius: "var(--radius-full)",
+                  border: `1px solid ${isCustomBudget ? "var(--primary)" : "var(--border-subtle)"}`,
+                  background: isCustomBudget ? "var(--primary-light)" : "var(--bg-surface)",
+                  color: isCustomBudget ? "var(--primary)" : "var(--text-main)",
+                  fontSize: "0.85rem",
+                  fontWeight: 700,
+                  cursor: "pointer",
+                }}
+              >
+                직접입력
+              </button>
+            </div>
+
             <FormField
-              label="희망 최소 예산 (1시간/KRW)"
-              fieldId="lr-budget-min"
+              label="총 지불 희망 금액 (KRW)"
+              fieldId="lr-total-budget"
               type="number"
-              value={budgetMin}
-              onChange={(e: React.ChangeEvent<HTMLInputElement>) => setBudgetMin(e.target.value)}
+              min={1}
+              step={1000}
+              value={totalBudgetAmountInput}
+              onChange={(e: React.ChangeEvent<HTMLInputElement>) => {
+                const next = e.target.value;
+                setTotalBudgetAmountInput(next);
+                const matchesPreset = BUDGET_PRESETS.some((p) => String(p.amount) === next.trim());
+                setIsCustomBudget(!matchesPreset);
+              }}
+              placeholder="예: 50000 (미입력 가능)"
+              helperText="수업 1회 또는 여러 차시를 합친 총액이에요."
             />
-            <FormField
-              label="희망 최대 예산 (1시간/KRW)"
-              fieldId="lr-budget-max"
-              type="number"
-              value={budgetMax}
-              onChange={(e: React.ChangeEvent<HTMLInputElement>) => setBudgetMax(e.target.value)}
-            />
+
+            {isLowBudgetWarning && (
+              <div className="cmt-notice cmt-notice--warning" role="status" style={{ marginTop: "8px" }}>
+                1만 원 미만의 총액은 조건에 맞는 튜터 매칭이 어려울 수 있어요. (등록은 그대로 진행할 수 있습니다)
+              </div>
+            )}
           </div>
 
           {/* 6. 희망 기한 */}

@@ -202,10 +202,12 @@ export default function LearningRequestsPage() {
                     📊 <strong>현재 수준:</strong> {req.level ?? "수준 확인 필요 (제한 없음)"}
                   </div>
                   <div>
-                    💰 <strong>희망 예산:</strong>{" "}
-                    {req.budgetRange
-                      ? `₩${req.budgetRange.min?.toLocaleString()} ~ ₩${req.budgetRange.max?.toLocaleString()}`
-                      : "미지정"}
+                    💰 <strong>총 지불 희망 금액:</strong>{" "}
+                    {typeof req.totalBudgetAmount === "number" &&
+                    Number.isInteger(req.totalBudgetAmount) &&
+                    req.totalBudgetAmount >= 1
+                      ? `총 ₩${req.totalBudgetAmount.toLocaleString("ko-KR")}`
+                      : "미입력"}
                   </div>
                   {req.deadline && (
                     <div>
