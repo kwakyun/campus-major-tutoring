@@ -23,6 +23,13 @@ import {
   type SubscriptionPaymentMethod,
   type TutorSubscriptionRecord,
 } from "../../../../lib/api/subscription";
+import {
+  createCourseTextbookPdf,
+  getCourseTextbookPdfDownloadUrl,
+  getMyAiUsage,
+  type AiUsageSummary,
+  type TextbookExport,
+} from "../../../../lib/api/ai-studio";
 import { Button, Card, FormField, StatusBadge } from "@campus-major-tutoring/ui";
 import { RoleGuard } from "../../../../components/role-guard";
 import { TutorSubnav } from "../../_components/tutor-subnav";
@@ -72,6 +79,11 @@ function NewCourseContent() {
   const [draftError, setDraftError] = useState<string | null>(null);
   const [curriculumSource, setCurriculumSource] = useState<CurriculumSource>("manual");
   const [generatorVersion, setGeneratorVersion] = useState<string | null>(null);
+  const [aiUsage, setAiUsage] = useState<AiUsageSummary | null>(null);
+  const [createdCourseId, setCreatedCourseId] = useState<string | null>(null);
+  const [textbookExport, setTextbookExport] = useState<TextbookExport | null>(null);
+  const [isGeneratingTextbook, setIsGeneratingTextbook] = useState(false);
+  const [textbookError, setTextbookError] = useState<string | null>(null);
 
   const [isLoading, setIsLoading] = useState(false);
   const [errorText, setErrorText] = useState<string | null>(null);
@@ -79,15 +91,17 @@ function NewCourseContent() {
   useEffect(() => {
     async function init() {
       try {
-        const [subs, zones, subStatus] = await Promise.all([
+        const [subs, zones, subStatus, usageStatus] = await Promise.all([
           listSubjects().catch(() => [] as SubjectRecord[]),
           listLifeZones().catch(() => [] as LifeZoneRecord[]),
           getMySubscription().catch(() => null),
+          getMyAiUsage().catch(() => null),
         ]);
         setSubjects(subs);
         setLifeZones(zones);
         if (zones.length > 0) setLifeZoneId(zones[0].id);
         setSubscription(subStatus);
+        setAiUsage(usageStatus);
       } finally {
         setIsLoadingSubscription(false);
       }
@@ -146,12 +160,14 @@ function NewCourseContent() {
     try {
       const updated = await subscribeTutorPro(paymentMethod);
       setSubscription(updated);
+      const usage = await getMyAiUsage().catch(() => null);
+      if (usage) setAiUsage(usage);
       setSubscriptionMessage(
-        `Pro 월구독이 활성화되었습니다. (영수증: ${updated.receiptNo ?? "발급 완료"})`,
+        `모의 결제(테스트 환경)로 Pro 월구독(월 9,900원)이 활성화되었습니다. (영수증: ${updated.receiptNo ?? "발급 완료"})`,
       );
     } catch (err) {
       setDraftError(
-        err instanceof Error ? err.message : "테스트 Pro 월구독 활성화에 실패했습니다.",
+        err instanceof Error ? err.message : "모의 결제(테스트 환경) Pro 월구독 활성화에 실패했습니다.",
       );
     } finally {
       setIsSubscribing(false);
@@ -165,7 +181,9 @@ function NewCourseContent() {
     try {
       const updated = await cancelTutorSubscription();
       setSubscription(updated);
-      setSubscriptionMessage("Pro 월구독이 해지되었습니다. 기본 Free 플랜으로 전환되었습니다.");
+      setSubscriptionMessage(
+        "모의 결제(테스트 환경) Pro 월구독이 해지되었습니다. 기본 Free 플랜으로 전환되었습니다.",
+      );
     } catch (err) {
       setDraftError(err instanceof Error ? err.message : "구독 해지에 실패했습니다.");
     } finally {
@@ -201,16 +219,61 @@ function NewCourseContent() {
       setTotalMinutes(String(draft.totalMinutes));
       setCurriculumSource(draft.curriculumSource);
       setGeneratorVersion(draft.generatorVersion);
+      if (draft.quota) {
+        setAiUsage((prev) =>
+          prev
+            ? {
+                ...prev,
+                periodEnd: draft.quota!.periodEnd,
+                curriculumDraft: {
+                  ...prev.curriculumDraft,
+                  used: draft.quota!.curriculumDraftUsed,
+                  monthlyLimit: draft.quota!.curriculumDraftLimit,
+                },
+              }
+            : prev,
+        );
+      }
+      const latestUsage = await getMyAiUsage().catch(() => null);
+      if (latestUsage) setAiUsage(latestUsage);
     } catch (err) {
       if (err instanceof ApiError && err.status === 403) {
         setDraftError(err.message || "AI 커리큘럼 구성은 Pro 월구독(월 9,900원) 튜터 전용 기능입니다.");
         const refreshed = await getMySubscription().catch(() => null);
         if (refreshed) setSubscription(refreshed);
+      } else if (err instanceof ApiError && err.status === 429) {
+        setDraftError(err.message || "이번 달 또는 시간당 AI 초안 생성 한도에 도달했습니다.");
+        const latestUsage = await getMyAiUsage().catch(() => null);
+        if (latestUsage) setAiUsage(latestUsage);
       } else {
         setDraftError(err instanceof Error ? err.message : "커리큘럼 초안 생성에 실패했습니다.");
       }
     } finally {
       setIsGeneratingDraft(false);
+    }
+  }
+
+  async function handleGenerateTextbook() {
+    if (!createdCourseId) {
+      setTextbookError("먼저 아래 '수업 개설 완료'로 수업을 등록한 뒤 교재 PDF를 생성할 수 있습니다.");
+      return;
+    }
+    setIsGeneratingTextbook(true);
+    setTextbookError(null);
+    try {
+      const validUnits = units.filter((u) => u.title.trim().length > 0).length;
+      const unitCount = Math.min(Math.max(validUnits, 2), 8);
+      const exported = await createCourseTextbookPdf(createdCourseId, {
+        unitCount,
+        level: prerequisiteLevel,
+      });
+      setTextbookExport(exported);
+      const latestUsage = await getMyAiUsage().catch(() => null);
+      if (latestUsage) setAiUsage(latestUsage);
+    } catch (err) {
+      setTextbookError(err instanceof Error ? err.message : "교재 PDF 생성 요청에 실패했습니다.");
+    } finally {
+      setIsGeneratingTextbook(false);
     }
   }
 
@@ -253,7 +316,7 @@ function NewCourseContent() {
 
     try {
       const idempotencyKey = `course-create-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
-      await createCourse(
+      const created = await createCourse(
         {
           category: selectedCategory,
           customTopic: customTopic.trim(),
@@ -274,6 +337,7 @@ function NewCourseContent() {
         idempotencyKey,
       );
 
+      setCreatedCourseId(created.id);
       alert("수업이 등록되었습니다 (기본 상태: draft). 내 수업 관리 페이지로 이동합니다.");
       router.push("/tutor/courses");
     } catch (err) {
@@ -623,10 +687,38 @@ function NewCourseContent() {
                     isLoading={isSubscribing}
                     onClick={handleCancelSubscription}
                   >
-                    테스트 구독 해지
+                    모의 결제(테스트 환경) 구독 해지
                   </Button>
                 )}
               </div>
+
+              {aiUsage && (
+                <div
+                  style={{
+                    display: "flex",
+                    gap: "12px",
+                    flexWrap: "wrap",
+                    fontSize: "0.78rem",
+                    color: "var(--text-muted)",
+                    marginBottom: "10px",
+                  }}
+                >
+                  <span>
+                    이번 달 초안 잔여 쿼터:{" "}
+                    <strong>
+                      {Math.max(0, aiUsage.curriculumDraft.monthlyLimit - aiUsage.curriculumDraft.used)} /{" "}
+                      {aiUsage.curriculumDraft.monthlyLimit}회
+                    </strong>
+                  </span>
+                  <span>
+                    교재 PDF 잔여:{" "}
+                    <strong>
+                      {Math.max(0, aiUsage.textbook.monthlyLimit - aiUsage.textbook.used)} /{" "}
+                      {aiUsage.textbook.monthlyLimit}권
+                    </strong>
+                  </span>
+                </div>
+              )}
 
               {subscriptionMessage && (
                 <div className="cmt-notice" style={{ marginBottom: "10px", fontSize: "0.82rem" }}>
@@ -642,7 +734,7 @@ function NewCourseContent() {
                   </p>
                   <div style={{ display: "flex", gap: "8px", flexWrap: "wrap", alignItems: "center" }}>
                     <select
-                      aria-label="테스트 결제 수단"
+                      aria-label="모의 결제(테스트 환경) 수단"
                       value={paymentMethod}
                       onChange={(e) => setPaymentMethod(e.target.value as SubscriptionPaymentMethod)}
                       className="cmt-form-field__input"
@@ -658,7 +750,7 @@ function NewCourseContent() {
                       isLoading={isSubscribing}
                       onClick={handleSubscribePro}
                     >
-                      테스트 월구독 시작하기 (월 9,900원)
+                      모의 결제(테스트 환경) 월구독 시작하기 (월 9,900원)
                     </Button>
                   </div>
                 </div>
@@ -773,7 +865,9 @@ function NewCourseContent() {
                   }}
                 >
                   <span style={{ fontSize: "0.82rem" }}>
-                    AI 초안({generatorVersion ?? "rule-based"})이 아래 학습 목표·단원 목록에 반영되었습니다.
+                    {generatorVersion === "llm-agent-v3"
+                      ? "AI 초안(llm-agent-v3)이 아래 학습 목표·단원 목록에 반영되었습니다."
+                      : "기본 초안(rule-based-template-v2·무료)이 아래 학습 목표·단원 목록에 반영되었습니다(쿼터 미차감)."}{" "}
                     내용을 검토하고 자유롭게 수정한 뒤 등록해주세요.
                   </span>
                   <Button size="sm" variant="ghost" type="button" onClick={() => setCurriculumSource("manual")}>
@@ -828,7 +922,7 @@ function NewCourseContent() {
               ))}
             </div>
 
-            {/* 단원 목록 하단: AI PDF 교재 생성 (Pro 추후 제공) 안내 배너 */}
+            {/* 단원 목록 하단: AI PDF 교재 생성 (Pro · Typst + QC 파이프라인) */}
             <div
               style={{
                 marginTop: "16px",
@@ -844,20 +938,60 @@ function NewCourseContent() {
               }}
             >
               <div>
-                <div style={{ display: "flex", alignItems: "center", gap: "8px", marginBottom: "4px" }}>
+                <div style={{ display: "flex", alignItems: "center", gap: "8px", marginBottom: "4px", flexWrap: "wrap" }}>
                   <span style={{ fontSize: "0.88rem", fontWeight: 800, color: "var(--text-main)" }}>
-                    AI PDF 교재 생성 (Pro 추후 제공)
+                    AI PDF 교재 생성 (Pro 월구독 · 월 {aiUsage?.textbook.monthlyLimit ?? 2}권)
                   </span>
-                  <StatusBadge label="추후 제공 예정" tone="purple" size="sm" />
+                  {textbookExport ? (
+                    <StatusBadge
+                      label={`교재 상태: ${textbookExport.status}`}
+                      tone={textbookExport.status === "ready" ? "chartreuse" : "warning"}
+                      size="sm"
+                    />
+                  ) : (
+                    <StatusBadge
+                      label={
+                        aiUsage
+                          ? `잔여 ${Math.max(0, aiUsage.textbook.monthlyLimit - aiUsage.textbook.used)}/${aiUsage.textbook.monthlyLimit}권`
+                          : "수업 등록 후 생성"
+                      }
+                      tone="purple"
+                      size="sm"
+                    />
+                  )}
                 </div>
                 <p style={{ fontSize: "0.8rem", color: "var(--text-muted)", margin: 0 }}>
-                  작성된 {units.filter((u) => u.title.trim()).length}개 단원 커리큘럼과 참고 자료를 바탕으로
-                  수업용 PDF 교재·연습문제집을 자동 생성하는 기능이 Pro 월구독에 연동될 예정입니다.
+                  작성된 {units.filter((u) => u.title.trim()).length}개 단원 커리큘럼(2~8단원)을 QC 검증과 Typst
+                  템플릿으로 렌더링합니다. 수업 개설을 완료한 뒤 생성할 수 있습니다.
                 </p>
+                {textbookError && (
+                  <p style={{ fontSize: "0.78rem", color: "var(--critical, #dc2626)", margin: "6px 0 0 0" }}>
+                    {textbookError}
+                  </p>
+                )}
               </div>
-              <Button type="button" size="sm" variant="secondary" disabled>
-                PDF 교재 생성 (준비 중)
-              </Button>
+              <div style={{ display: "flex", gap: "8px", alignItems: "center" }}>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="secondary"
+                  disabled={!isProActive || !createdCourseId}
+                  isLoading={isGeneratingTextbook}
+                  onClick={handleGenerateTextbook}
+                >
+                  {createdCourseId ? "PDF 교재 생성" : "수업 저장 후 생성 가능"}
+                </Button>
+                {textbookExport?.status === "ready" && createdCourseId && (
+                  <a
+                    href={getCourseTextbookPdfDownloadUrl(createdCourseId, textbookExport.exportId)}
+                    target="_blank"
+                    rel="noreferrer"
+                    style={{ fontSize: "0.8rem", fontWeight: 700, color: "var(--primary)" }}
+                  >
+                    PDF 다운로드
+                  </a>
+                )}
+              </div>
             </div>
           </div>
 
