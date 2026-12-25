@@ -388,7 +388,10 @@ describe.skipIf(!DATABASE_URL)("PG 트랜잭션 통합: 1:N 정원·중복·충�
         isHidden: false,
       }),
     ]);
-    expect(reviewAttempts.filter((r) => r.status === "fulfilled")).toHaveLength(1);
+    const revFulfilled = reviewAttempts.filter((r) => r.status === "fulfilled");
+    expect(revFulfilled).toHaveLength(1);
+    const wonReview = revFulfilled[0].status === "fulfilled" ? revFulfilled[0].value : null;
+    expect(wonReview).not.toBeNull();
     const revRejected = reviewAttempts.filter((r) => r.status === "rejected");
     expect(revRejected).toHaveLength(1);
     if (revRejected[0].status === "rejected") {
@@ -427,7 +430,8 @@ describe.skipIf(!DATABASE_URL)("PG 트랜잭션 통합: 1:N 정원·중복·충�
       expect(loadedTx?.receiptNo).toBe(canonicalReceipt);
 
       const loadedReview = reviewRepo2.findByBookingId(firstWonBooking.id);
-      expect(loadedReview?.rating).toBe(5);
+      expect(loadedReview?.id).toBe(wonReview?.id);
+      expect(loadedReview?.rating).toBe(wonReview?.rating);
 
       const cachedPay = idemStore2.checkExisting(
         firstWonBooking.learnerId,
