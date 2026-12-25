@@ -1,0 +1,75 @@
+schema_version: "1.0"
+id: track-3-deploy-observability-demo-mode
+name: "V4 Track 3: Deploy, Observability & Demo Mode Guardrails"
+role: "Deployment Runbook, Readiness & Demo Mode Lead"
+wave: 1
+execution_mode: "parallel"
+depends_on: [wave0-baseline-audit-and-ci]
+blocks: [wave2a-contract-freeze]
+scope:
+  goal: >
+    파일럿·데모 인스턴스를 사람이 직접 띄울 수 있도록 Dockerfile·docker-compose·배포 런북·백업 복원 스크립트·
+    readiness·구조화 로그를 준비하고, 데모 환경에서 "예시 데이터 / 모의 결제" 라벨이 화면에 고정되게 한다.
+    클라우드 가입·배포·과금은 하지 않는다.
+  non_goals:
+    - "실제 클라우드·도메인·TLS 프로비저닝(사람 실행)"
+    - "비즈니스 로직·도메인 모듈 수정"
+ownership:
+  owned_paths:
+    - "apps/api/Dockerfile"
+    - "apps/web/Dockerfile"
+    - ".dockerignore"
+    - "docker-compose.yml"
+    - ".env.example"
+    - "apps/api/src/modules/health/**"
+    - "apps/api/src/main.ts"
+    - "apps/web/src/app/layout.tsx"
+    - "apps/web/src/app/globals.css"
+    - "apps/web/src/components/demo-mode-banner.tsx"
+    - "scripts/backup-db.mjs"
+    - "scripts/restore-db.mjs"
+    - "docs/operations/deploy-runbook.md"
+    - "docs/operations/observability.md"
+  read_only_paths:
+    - "docs/operations/development.md"
+    - "apps/api/src/modules/** (health 제외)"
+  forbidden_paths:
+    - "apps/web/src/app/{courses,tutor,admin}/**"
+    - "packages/contracts/**"
+deliverables:
+  - id: V4-T3-01
+    title: "컨테이너·로컬 컴포즈·환경변수"
+    target_paths: ["apps/api/Dockerfile", "apps/web/Dockerfile", ".dockerignore", "docker-compose.yml", ".env.example"]
+    requirements:
+      - "Node 22·pnpm 10 멀티스테이지, postgres 포함 로컬 컴포즈(허구 시드)"
+      - ".env.example에 PERSISTENCE_MODE·DEMO_MODE·신규 변수 주석"
+  - id: V4-T3-02
+    title: "readiness·로그·데모 모드 배너"
+    target_paths: ["apps/api/src/modules/health/**", "apps/api/src/main.ts", "apps/web/src/app/layout.tsx", "apps/web/src/app/globals.css", "apps/web/src/components/demo-mode-banner.tsx"]
+    requirements:
+      - "/health 기존 필드 유지 + db 연결·persistenceMode·demoMode, requestId 로그·민감정보 마스킹"
+      - "APP_ENV=staging에서 화면 상단 고정 배너 '예시 데이터 / 모의 결제'"
+  - id: V4-T3-03
+    title: "배포·관측 런북, 백업·복원 스크립트"
+    target_paths: ["docs/operations/deploy-runbook.md", "docs/operations/observability.md", "scripts/backup-db.mjs", "scripts/restore-db.mjs"]
+    requirements:
+      - "배포 후보 비교표(무료/저비용 vs 기존 Azure 학생 크레딧), 사람이 실행할 명령 단계, 헬스체크, 백업·복원"
+acceptance_criteria:
+  - "docker compose로 로컬 기동·시드·헬스 확인 가능(사람이 실행할 명령 포함)"
+  - "게이트 6종 그린, 실제 클라우드 호출·과금 0"
+verification_commands:
+  - "pnpm contracts:check"
+  - "pnpm typecheck"
+  - "pnpm lint"
+  - "pnpm build"
+  - "pnpm --filter @campus-major-tutoring/api test"
+  - "pnpm test:unit"
+handoff_output_format: |
+  ## V4 Track 3 완료 보고
+  - Dockerfile·compose 구성과 사람이 실행할 명령
+  - readiness 응답·데모 배너 동작
+  - 배포 후보 비교표와 비용 가정
+system_prompt: |
+  너는 `campus-major-tutoring` V4 Track 3(배포·관측·데모 모드) 에이전트다.
+  컨테이너·로컬 컴포즈·readiness·구조화 로그·데모 배너·배포 런북·백업 복원을 준비하라.
+  실제 클라우드 가입·프로비저닝·과금 금지. 도메인 모듈은 건드리지 마라.

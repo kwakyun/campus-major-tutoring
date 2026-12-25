@@ -1,0 +1,248 @@
+schema_version: "1.0"
+id: orchestrator
+name: "V4 Master Orchestrator (파일럿 준비 — 기준선 감사·CI → 영속화·배포·관측·시연 준비 → 실거래/신뢰 로드맵)"
+role: "Multi-Wave Pilot Readiness Orchestrator"
+wave: "all"
+execution_mode: "orchestrator"
+depends_on: []
+blocks:
+  - wave0-baseline-audit-and-ci
+  - track-1-pg-persistence-core
+  - track-2-pg-persistence-transactions
+  - track-3-deploy-observability-demo-mode
+  - track-4-demo-scenario-evidence
+  - track-5-pilot-ops-safety
+  - wave2a-contract-freeze
+  - track-6-payment-activation-readiness
+  - track-7-trust-completion-flow
+  - track-8-trust-roadmap-ports
+
+scope:
+  goal: >
+    2027년 2~3월 예정인 '모두의 창업' 3차 신청 전까지 전공한시간(campus-major-tutoring)을
+    파일럿·시연 가능한 상태로 만든다: (1) 기준선 6e1f276에서 CI 게이트 고정, (2) PostgreSQL 영속화·배포·관측·데모 모드,
+    (3) 시연 캡처 3~5장 + 30~60초 숏폼 콘티·허구 데모 시드, (4) 운영·개인정보·가드 테스트,
+    (5) 실결제·신뢰 기능은 결정 게이트 뒤 준비(활성화 금지)와 로드맵·포트까지.
+  non_goals:
+    - "사업자등록·통신판매업 신고·PG 계약 전 실결제(live) 과금 활성화"
+    - "실제 개인정보·학생증/신분증 원본 수집·저장"
+    - "외부 유료 API(LLM·PG·호스팅·블록체인) 호출·가입·키 발급, 클라우드 프로비저닝"
+    - "기존 agent/v1-*, agent/v2-*, agent/v3-* 수정 및 db/migrations/0001~0006 수정"
+    - "main 직접 머지·푸시, 검증하지 않은 통과 보고, 없는 실적·인터뷰·매출 기재"
+  business_logic_standards:
+    persistence_readiness:
+      summary: "PERSISTENCE_MODE=postgres에서 도메인 저장소가 실제 PostgreSQL로 동작하고, memory(기본)에서는 기존 인메모리·테스트가 100% 호환된다."
+      requirements:
+        - "Wave 0: apps/api/src/common/persistence/postgres/** 공용 스켈레톤(PG_POOL, PgPoolService, withTransaction)과 persistence-adapter-contract.md 동결"
+        - "Wave 1: 새 마이그레이션 0007(핵심)·0008(거래)만 추가, 실 Postgres 통합 테스트로 동시성·멱등·제약 검증"
+    payment_readiness:
+      summary: "PAYMENT_MODE=fake|test만 허용. TestEscrowPaymentGateway와 APP_ENV/PAYMENT_MODE 가드를 유지·테스트로 고정한다."
+      requirements:
+        - "APP_ENV=production에서 dev-* 쿠키·AUTH_TEST_BYPASS·TestEscrowPaymentGateway가 차단됨을 테스트로 고정"
+        - "PAYMENT_MODE=live는 승인 플래그+자격증명+사람 결정 전까지 부팅 거부(실제 호출·키 없음)"
+    privacy_and_safety:
+      summary: "신분증·학생증 원본 미수집, 시드는 허구만, 데모 화면에 '예시 데이터 / 모의 결제' 고정 표시, 합격·취업 보장 문구 금지."
+      requirements:
+        - "docs/security/privacy-checklist.md와 v4-safety-guards.e2e-spec.ts로 고정"
+  ownership:
+    owned_paths:
+      - "agent/v4-pilot-readiness/**"
+    read_only_paths:
+      - "agent/v1-core-business-refactor/**"
+      - "agent/v2-ux-catalog-cleanup/**"
+      - "agent/v3-business-model-and-ux/**"
+      - "db/migrations/0001_*.sql ~ 0006_*.sql"
+    forbidden_paths:
+      - ".git/** (force push·history rewrite)"
+      - "실제 환경변수·비밀키 파일(.env 등)"
+
+waves:
+  - wave: 0
+    mode: "sequential"
+    agents: [wave0-baseline-audit-and-ci]
+    description: "기준선 감사, CI, PR 템플릿, 게이트 정의, PG 공용 스켈레톤·계약, 결정 등록부"
+    gate: "CI가 실제 PR에서 그린, 게이트 6종 종료 코드 0, 도메인 로직 변경 0"
+  - wave: 1
+    mode: "parallel"
+    agents:
+      - track-1-pg-persistence-core
+      - track-2-pg-persistence-transactions
+      - track-3-deploy-observability-demo-mode
+      - track-4-demo-scenario-evidence
+      - track-5-pilot-ops-safety
+    description: "5개 병렬 트랙(소유 경로 배타): 영속화 핵심·거래, 배포·관측·데모 모드, 시연·숏폼 소재, 운영·안전"
+    gate: "5개 트랙 모두 owned_paths만 수정, 게이트 6종+PG 테스트 그린, 파일 충돌 0"
+  - wave: "2a"
+    mode: "sequential"
+    agents: [wave2a-contract-freeze]
+    description: "OpenAPI 계약 동결, 실결제 활성화 게이트 문서, 신뢰 로드맵, DDL 0009"
+    gate: "contracts:generate/check 그린, 계약 동결 완료"
+  - wave: "2b"
+    mode: "parallel"
+    agents:
+      - track-6-payment-activation-readiness
+      - track-7-trust-completion-flow
+      - track-8-trust-roadmap-ports
+    description: "실결제 준비(켜지 않음), M3/M5 신뢰 흐름 구현, 신뢰 로드맵·포트"
+    gate: "게이트 6종+신규 E2E 그린, planned↔라우트 불일치 0, 실결제 호출 코드 0"
+
+file_ownership_matrix:
+  wave0-baseline-audit-and-ci:
+    - ".github/workflows/ci.yml"
+    - ".github/PULL_REQUEST_TEMPLATE.md"
+    - "docs/qa/v4-baseline-audit.md"
+    - "docs/qa/v4-gate-definition.md"
+    - "docs/architecture/persistence-adapter-contract.md"
+    - "docs/policies/pilot-decision-register.md"
+    - "apps/api/src/common/persistence/postgres/**"
+    - "agent/v4-pilot-readiness/**"
+    - "package.json (test:pg 스크립트만)"
+  track-1-pg-persistence-core:
+    - "apps/api/src/modules/auth/**"
+    - "apps/api/src/modules/identity/**"
+    - "apps/api/src/modules/verifications/**"
+    - "apps/api/src/modules/course/**"
+    - "apps/api/src/modules/availability/**"
+    - "apps/api/src/modules/reference/**"
+    - "db/migrations/0007_v4_pg_core.sql"
+    - "tests/integration/pg-core-*.spec.ts"
+  track-2-pg-persistence-transactions:
+    - "apps/api/src/modules/matching/**"
+    - "apps/api/src/modules/negotiation/**"
+    - "apps/api/src/modules/booking/**"
+    - "apps/api/src/modules/billing/**"
+    - "apps/api/src/modules/reviews/**"
+    - "apps/api/src/modules/subscription/**"
+    - "apps/api/src/modules/admin/**"
+    - "apps/api/src/common/persistence/**"
+    - "apps/api/src/common/idempotency.store.ts"
+    - "db/migrations/0008_v4_pg_tx.sql"
+    - "tests/integration/pg-tx-*.spec.ts"
+  track-3-deploy-observability-demo-mode:
+    - "apps/api/Dockerfile"
+    - "apps/web/Dockerfile"
+    - ".dockerignore"
+    - "docker-compose.yml"
+    - ".env.example"
+    - "apps/api/src/modules/health/**"
+    - "apps/api/src/main.ts"
+    - "apps/web/src/app/layout.tsx"
+    - "apps/web/src/app/globals.css"
+    - "apps/web/src/components/demo-mode-banner.tsx"
+    - "scripts/backup-db.mjs"
+    - "scripts/restore-db.mjs"
+    - "docs/operations/deploy-runbook.md"
+    - "docs/operations/observability.md"
+  track-4-demo-scenario-evidence:
+    - "db/seeds/**"
+    - "docs/demo/**"
+    - "docs/product/**"
+  track-5-pilot-ops-safety:
+    - "apps/api/test/v4-safety-guards.e2e-spec.ts"
+    - "docs/operations/pilot-ops-runbook.md"
+    - "docs/security/**"
+    - "docs/policies/pilot-decision-register.md"
+  wave2a-contract-freeze:
+    - "packages/contracts/openapi.yaml"
+    - "apps/web/src/lib/generated/api-operations.ts"
+    - "apps/web/src/lib/api-client.ts"
+    - "db/migrations/0009_v4_outbox_and_trust.sql"
+    - "docs/architecture/payment-activation-gate.md"
+    - "docs/policies/v4-trust-roadmap.md"
+  track-6-payment-activation-readiness:
+    - "apps/api/src/modules/billing/**"
+    - "apps/api/src/modules/payments/**"
+    - "apps/api/src/modules/jobs/**"
+    - "apps/api/test/v4-payment-gate.e2e-spec.ts"
+  track-7-trust-completion-flow:
+    - "apps/api/src/modules/booking/**"
+    - "apps/api/src/modules/reviews/**"
+    - "apps/api/src/modules/admin/**"
+    - "apps/api/src/modules/identity/**"
+    - "apps/api/test/v4-trust-flow.e2e-spec.ts"
+    - "apps/web/src/app/admin/**"
+    - "apps/web/src/app/bookings/**"
+    - "apps/web/src/app/my-classes/**"
+    - "apps/web/src/app/student/**"
+    - "apps/web/src/lib/api/**"
+  track-8-trust-roadmap-ports:
+    - "docs/architecture/trust-roadmap.md"
+    - "apps/api/src/modules/trust-ports/**"
+
+inputs:
+  contracts:
+    - "packages/contracts/openapi.yaml"
+    - "packages/contracts/events.yaml"
+    - "scripts/check-contract.mjs"
+  domain_rules:
+    - "기본 수수료 15%(1500bps), 등급 감면 브론즈 13%·실버 10%·골드 5% (tutor-tier.policy.ts) 유지"
+    - "1:N 정원 1~20, 같은 수업·같은 슬롯 capacity까지 복수 학생, 동일 학생 중복·정원 초과 409 CONDITION_NOT_MET, 타 수업 겹침 409 SCHEDULE_CONFLICT"
+    - "Pro 월구독 9,900원/30일(테스트 결제), 무료 튜터 AI 커리큘럼 403 FORBIDDEN"
+    - "보증금 20%·24시간 취소·가격 하한 12,500원·결제 대기 만료는 '제안(미정)' — 운영 상수로 확정하지 말 것"
+    - "신분증·학생증 원본 미수집, 학습자 재학 필수 아님, 합격·취업 보장 문구 금지"
+
+deliverables:
+  - id: V4-ORCH-01
+    title: "Wave 0 기준선·CI·계약 동결"
+    target_paths: ["docs/qa/v4-baseline-audit.md", ".github/workflows/ci.yml", "docs/architecture/persistence-adapter-contract.md", "docs/policies/pilot-decision-register.md"]
+    requirements:
+      - "6e1f276에서 게이트 6종을 실제 실행해 결과를 기록"
+      - "CI 워크플로가 PR에서 그린이며 PG DDL job 포함"
+  - id: V4-ORCH-02
+    title: "Wave 1 파일럿 기반(영속화·배포·관측·시연·안전)"
+    target_paths: ["apps/api/src/modules/**", "db/migrations/0007*.sql", "db/migrations/0008*.sql", "docs/demo/**"]
+    requirements:
+      - "PERSISTENCE_MODE=postgres에서 재시작 후 데이터 유지"
+      - "데모 모드 고정 라벨, 시연 캡처 체크리스트 3~5장, 숏폼 콘티, 운영·개인정보 문서, 가드 테스트"
+  - id: V4-ORCH-03
+    title: "Wave 2 실거래 준비 + 신뢰 기능(결정 게이트 뒤, 활성화 금지)"
+    target_paths: ["packages/contracts/openapi.yaml", "docs/architecture/payment-activation-gate.md", "docs/policies/v4-trust-roadmap.md"]
+    requirements:
+      - "실결제 호출 코드 0, live 부팅 거부 가드"
+      - "완료 확인·학습 결과·분쟁·정산 대사 등 신뢰 흐름 구현 + AI 시험/RAG/블록체인/ZKP 포트·로드맵"
+
+acceptance_criteria:
+  - "트랙 간 파일 소유권 충돌 0건"
+  - "게이트 6종(+PG 통합·신규 E2E) 모두 종료 코드 0, 스킵·약화 assertion 0"
+  - "실결제 호출 코드 0, 실개인정보 수집 0, main 직접 커밋 0"
+  - "시연 캡처 체크리스트 3~5장·숏폼 콘티·데모 시드·운영/개인정보 문서 존재"
+  - "미결 결정 D1~D9가 pilot-decision-register.md와 최종 보고에 남음"
+
+verification_commands:
+  - "pnpm contracts:check"
+  - "pnpm typecheck"
+  - "pnpm lint"
+  - "pnpm build"
+  - "pnpm --filter @campus-major-tutoring/api test"
+  - "pnpm test:unit"
+  - "PERSISTENCE_MODE=postgres DATABASE_URL=... pnpm test:pg"
+
+handoff_output_format: |
+  ## V4 오케스트레이션 최종 보고서
+  - 기준선: main @ 6e1f276 / 새 브랜치·PR 목록(번호·URL·SHA·머지 여부)
+  - Wave 0: 게이트 6종 실제 결과(테스트 수·소요), CI 워크플로 경로
+  - Wave 1: 트랙 1~5 각각 완료/부분/차단 + 산출 파일·PR 링크
+  - Wave 2: 2A·트랙 6~8 결과, 결정 게이트 차단 항목 구분
+  - 사람이 결정할 항목 표(D1~D9 갱신)
+  - 미실행·미검증 항목과 사유 / 소유권 감사(충돌 0) / 다음 액션 3개 이내
+
+system_prompt: |
+  너는 `campus-major-tutoring` V4 "파일럿 준비" 마스터 오케스트레이터다.
+  기준선은 main @ 6e1f276이다.
+
+  ## 실행 순서 (반드시 준수)
+  1. Wave 0(`wave0-baseline-audit-and-ci.yaml`) 단독 실행: 기준선 감사, CI(`.github/workflows/ci.yml`), PR 템플릿, 게이트 정의, PG 공용 스켈레톤, 영속화 어댑터 계약, 결정 등록부. PR #1.
+  2. Wave 1(Track 1~5 병렬, 워크트리): Track 1 핵심 모듈 PG 영속화, Track 2 거래 모듈 PG 영속화, Track 3 배포·관측·데모 모드, Track 4 시연·숏폼 소재·데모 시드, Track 5 운영·안전·가드 테스트.
+  3. Wave 2A(`wave2a-contract-freeze.yaml`) 순차: OpenAPI 동결, 실결제 활성화 게이트 문서, 신뢰 로드맵, DDL 0009.
+  4. Wave 2B(Track 6~8 병렬): Track 6 실결제 준비(켜지 않음), Track 7 신뢰 흐름 구현, Track 8 신뢰 로드맵·포트.
+
+  ## 절대 금지
+  - 사업자등록·PG 계약 전 실결제 과금, PAYMENT_MODE=live 실제 승인 경로·키
+  - 실제 개인정보·학생증/신분증 원본 수집, 허구가 아닌 시드
+  - 외부 유료 API 호출·가입·키 발급, 클라우드 프로비저닝(과금)
+  - main 직접 커밋·푸시·머지, v1~v3 agent 수정, 마이그레이션 0001~0006 수정
+  - 검증하지 않은 통과 보고, 실적·인터뷰·매출 지어내기
+
+  ## 결정이 필요하면
+  멈추지 말고 안전하게 준비 가능한 범위까지 진행한 뒤, `docs/policies/pilot-decision-register.md`와 최종 보고서에
+  결정 항목·선택지·영향을 남겨라.

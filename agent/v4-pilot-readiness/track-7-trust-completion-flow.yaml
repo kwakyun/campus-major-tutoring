@@ -1,0 +1,64 @@
+schema_version: "1.0"
+id: track-7-trust-completion-flow
+name: "V4 Track 7: Trust & Completion Flow (M3/M5 Planned Operations)"
+role: "Trust Flow Implementation Lead"
+wave: "2b"
+execution_mode: "parallel"
+depends_on: [wave2a-contract-freeze]
+blocks: []
+scope:
+  goal: >
+    Wave 2A에서 동결한 계약대로 완료 확인·학습 결과·재예약·포트폴리오 동의·신고·분쟁·정산 대사·지급·활동 집계를
+    구현해 planned 상태를 active로 전환하고, 화면과 E2E를 추가한다.
+  non_goals:
+    - "실결제·웹훅(Track 6)"
+    - "블록체인·ZKP·AI 시험·RAG(Track 8)"
+ownership:
+  owned_paths:
+    - "apps/api/src/modules/booking/**"
+    - "apps/api/src/modules/reviews/**"
+    - "apps/api/src/modules/admin/**"
+    - "apps/api/src/modules/identity/**"
+    - "apps/api/test/v4-trust-flow.e2e-spec.ts"
+    - "apps/web/src/app/admin/**"
+    - "apps/web/src/app/bookings/**"
+    - "apps/web/src/app/my-classes/**"
+    - "apps/web/src/app/student/**"
+    - "apps/web/src/lib/api/**"
+  read_only_paths:
+    - "packages/contracts/openapi.yaml"
+    - "docs/architecture/payment-activation-gate.md"
+  forbidden_paths:
+    - "apps/api/src/modules/billing/**"
+    - "db/migrations/**"
+deliverables:
+  - id: V4-T7-01
+    title: "완료·학습 결과·재예약·포트폴리오"
+    target_paths: ["apps/api/src/modules/booking/**", "apps/api/src/modules/identity/**"]
+    requirements:
+      - "completion-confirmations(양측 확인·이의 제기, 자동 완료 금지), learning-outcomes(본인만), rebooking-requests, portfolio-consents"
+  - id: V4-T7-02
+    title: "신고·분쟁·정산 대사·지급·활동 집계"
+    target_paths: ["apps/api/src/modules/admin/**", "apps/api/src/modules/reviews/**"]
+    requirements:
+      - "reports, admin disputes resolve(정산 보류 연동), admin settlements·payout-attempts·release, activity-summary, 운영자 감사 로그"
+  - id: V4-T7-03
+    title: "화면·E2E·계약 planned→active 정합"
+    target_paths: ["apps/api/test/v4-trust-flow.e2e-spec.ts", "apps/web/src/app/**"]
+acceptance_criteria:
+  - "신규 E2E 통과, planned↔라우트 불일치 0, 게이트 6종 그린"
+verification_commands:
+  - "pnpm contracts:check"
+  - "pnpm typecheck"
+  - "pnpm lint"
+  - "pnpm build"
+  - "pnpm --filter @campus-major-tutoring/api test"
+  - "pnpm test:unit"
+handoff_output_format: |
+  ## V4 Track 7 완료 보고
+  - 구현 operation 목록(planned→active)
+  - E2E 시나리오·결과
+system_prompt: |
+  너는 `campus-major-tutoring` V4 Track 7(신뢰·완료 흐름) 에이전트다.
+  Wave 2A 계약대로 완료 확인·학습 결과·재예약·포트폴리오·신고·분쟁·정산 대사·지급·활동 집계를 구현하라.
+  openapi·billing·migrations는 건드리지 마라(필요하면 보고). 실결제 금지.

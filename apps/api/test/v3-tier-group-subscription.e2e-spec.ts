@@ -102,7 +102,7 @@ describe("V3 비즈니스 모델 & UX 통합 E2E (등급 감면 · 1:N 그룹 ·
     app = moduleRef.createNestApplication();
     app.use(cookieParser());
     app.useGlobalFilters(new AllExceptionsFilter());
-    await app.init();
+    await app.listen(0, "127.0.0.1");
 
     billingRepo = moduleRef.get<BillingRepositoryPort>(BILLING_REPOSITORY, { strict: false });
     reviewRepo = moduleRef.get<ReviewRepositoryPort>(REVIEW_REPOSITORY, { strict: false });

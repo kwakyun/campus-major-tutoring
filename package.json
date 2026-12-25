@@ -16,6 +16,7 @@
     "lint": "pnpm -r --if-present run lint",
     "test": "pnpm -r --if-present run test",
     "test:unit": "vitest run",
+    "test:pg": "vitest run --passWithNoTests tests/integration/pg-",
     "db:migrate": "node scripts/run-migrations.mjs",
     "db:seed": "node scripts/run-seed.mjs",
     "contracts:generate": "node scripts/generate-contracts-client.mjs",

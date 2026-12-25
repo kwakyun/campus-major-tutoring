@@ -1,0 +1,67 @@
+schema_version: "1.0"
+id: wave2a-contract-freeze
+name: "V4 Wave 2A: OpenAPI Contract Freeze, Payment Activation Gate & Trust Roadmap"
+role: "Contract Freeze & Roadmap Owner"
+wave: "2a"
+execution_mode: "sequential"
+depends_on:
+  - track-1-pg-persistence-core
+  - track-2-pg-persistence-transactions
+  - track-3-deploy-observability-demo-mode
+  - track-4-demo-scenario-evidence
+  - track-5-pilot-ops-safety
+blocks:
+  - track-6-payment-activation-readiness
+  - track-7-trust-completion-flow
+  - track-8-trust-roadmap-ports
+scope:
+  goal: >
+    Wave 2B 3트랙이 계약 불일치 없이 병렬 작업하도록 완료 확인·학습 결과·재예약·포트폴리오 동의·신고·분쟁·
+    정산 대사·지급·활동 집계·결제 웹훅·배치 계약을 openapi.yaml에 동결하고, 실결제 활성화 체크리스트와
+    노션 초기 아이디어 8개의 신뢰 로드맵, outbox·정산·분쟁·학습결과 DDL 0009를 준비한다.
+  non_goals:
+    - "실결제 활성화, 외부 PG·LLM·블록체인 호출"
+ownership:
+  owned_paths:
+    - "packages/contracts/openapi.yaml"
+    - "apps/web/src/lib/generated/api-operations.ts"
+    - "apps/web/src/lib/api-client.ts"
+    - "db/migrations/0009_v4_outbox_and_trust.sql"
+    - "docs/architecture/payment-activation-gate.md"
+    - "docs/policies/v4-trust-roadmap.md"
+  read_only_paths:
+    - "apps/api/src/**"
+    - "agent/v1-*/**, agent/v2-*/**, agent/v3-*/**"
+  forbidden_paths:
+    - "db/migrations/0001_*.sql ~ 0008_*.sql"
+deliverables:
+  - id: V4-W2A-01
+    title: "OpenAPI 동결 + 생성 클라이언트 재생성"
+    target_paths: ["packages/contracts/openapi.yaml", "apps/web/src/lib/generated/api-operations.ts", "apps/web/src/lib/api-client.ts"]
+    requirements:
+      - "Wave 2B 대상 operation의 요청·응답·오류 코드·권한 스키마 확정, 구현 전은 x-status: planned 유지"
+      - "pnpm contracts:generate && pnpm contracts:check 그린"
+  - id: V4-W2A-02
+    title: "실결제 활성화 게이트·신뢰 로드맵·DDL 0009"
+    target_paths: ["docs/architecture/payment-activation-gate.md", "docs/policies/v4-trust-roadmap.md", "db/migrations/0009_v4_outbox_and_trust.sql"]
+    requirements:
+      - "실결제 체크리스트(사업자등록→통신판매업 신고→PG·분리정산→3.3% 원천징수→정책 확정)와 담당(사람) 표시"
+      - "노션 초기 아이디어 8개(AI 시험·RAG 수요·블록체인 증명서·뱃지·ZKP·소비트렌드·유료 요청 열람·등급 체계) 마일스톤·의존성·결정 필요"
+      - "outbox_jobs·learning_outcomes·disputes·reports·settlements·portfolio_consents·rebooking_requests DDL"
+acceptance_criteria:
+  - "contracts:generate/check 그린, 기존 테스트 회귀 0"
+  - "실결제 호출·키 0"
+verification_commands:
+  - "pnpm contracts:generate"
+  - "pnpm contracts:check"
+  - "pnpm typecheck"
+handoff_output_format: |
+  ## V4 Wave 2A 완료 보고
+  - 동결한 operation·스키마 목록
+  - 실결제 활성화 체크리스트 항목
+  - 신뢰 로드맵 마일스톤 요약 및 결정 필요 항목
+system_prompt: |
+  너는 `campus-major-tutoring` V4 Wave 2A 계약 동결 에이전트다.
+  openapi.yaml에 Wave 2B 대상 계약을 먼저 동결하고 contracts:generate/check를 통과시켜라.
+  실결제 활성화 게이트 문서(사람 체크리스트)와 신뢰 로드맵(노션 초기 아이디어 8개), DDL 0009를 작성하라.
+  도메인 코드·웹 화면은 수정하지 마라. 실결제·외부 호출 금지.
