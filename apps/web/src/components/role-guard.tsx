@@ -71,11 +71,12 @@ export function RoleGuard({ allowedRoles, redirectTo, children }: RoleGuardProps
         <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
           <span
             className="material-symbols-outlined"
-            style={{ fontSize: "24px", color: "var(--primary-olive)" }}
+            style={{ fontSize: "24px", color: "var(--brand)" }}
+            aria-hidden="true"
           >
             lock
           </span>
-          <h2 style={{ margin: 0, fontSize: "1.2rem", fontWeight: 800, color: "var(--charcoal-deep)" }}>
+          <h2 style={{ margin: 0, fontSize: "1.25rem", fontWeight: 700, color: "var(--ink)" }}>
             로그인이 필요합니다
           </h2>
         </div>
@@ -119,11 +120,12 @@ export function RoleGuard({ allowedRoles, redirectTo, children }: RoleGuardProps
         <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
           <span
             className="material-symbols-outlined"
-            style={{ fontSize: "24px", color: "var(--tone-critical-text)" }}
+            style={{ fontSize: "24px", color: "var(--danger)" }}
+            aria-hidden="true"
           >
             gpp_maybe
           </span>
-          <h2 style={{ margin: 0, fontSize: "1.2rem", fontWeight: 800, color: "var(--charcoal-deep)" }}>
+          <h2 style={{ margin: 0, fontSize: "1.25rem", fontWeight: 700, color: "var(--ink)" }}>
             접근 권한이 없습니다
           </h2>
         </div>

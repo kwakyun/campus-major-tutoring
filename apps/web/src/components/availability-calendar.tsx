@@ -527,8 +527,9 @@ export function AvailabilityCalendar({
           transition: background 0.14s ease, border-color 0.14s ease, transform 0.1s ease;
         }
         .cmt-avail-cal__preset-btn:hover:not(:disabled) {
-          background: var(--soft-lime);
-          border-color: var(--primary-olive);
+          background: var(--brand-soft);
+          border-color: var(--brand);
+          color: var(--brand);
         }
         .cmt-avail-cal__preset-btn--danger {
           color: var(--tone-critical-text);
@@ -607,8 +608,8 @@ export function AvailabilityCalendar({
           gap: 3px;
         }
         .cmt-avail-cal__mobile-tab[aria-selected="true"] {
-          background: var(--charcoal-deep);
-          color: var(--electric-chartreuse);
+          background: var(--brand);
+          color: #FFFFFF;
         }
         .cmt-avail-cal__shell {
           position: relative;
@@ -629,11 +630,11 @@ export function AvailabilityCalendar({
         }
         .cmt-avail-cal__corner {
           padding: 10px 6px;
-          font-size: 0.72rem;
-          font-weight: 700;
-          color: var(--text-muted);
+          font-size: 0.75rem;
+          font-weight: 600;
+          color: var(--ink-3);
           text-align: center;
-          border-right: 1px solid var(--border-subtle);
+          border-right: 1px solid var(--line);
           display: flex;
           align-items: center;
           justify-content: center;
@@ -672,9 +673,9 @@ export function AvailabilityCalendar({
           left: 0;
           right: 6px;
           text-align: right;
-          font-size: 0.7rem;
-          font-weight: 600;
-          color: var(--text-muted);
+          font-size: 0.75rem;
+          font-weight: 500;
+          color: var(--ink-3);
           transform: translateY(-50%);
           font-variant-numeric: tabular-nums;
           pointer-events: none;
@@ -712,9 +713,9 @@ export function AvailabilityCalendar({
           left: 4px;
           right: 4px;
           border-radius: 8px;
-          background: rgba(210, 248, 36, 0.42);
-          border: 1.5px solid var(--primary-olive);
-          color: var(--charcoal-deep);
+          background: var(--brand-soft);
+          border: 1.5px solid var(--brand);
+          color: var(--ink);
           padding: 4px 7px;
           z-index: 2;
           cursor: pointer;
@@ -722,17 +723,16 @@ export function AvailabilityCalendar({
           display: flex;
           flex-direction: column;
           justify-content: flex-start;
-          transition: box-shadow 0.12s ease, background 0.12s ease;
-          box-shadow: 0 2px 6px rgba(86, 101, 0, 0.12);
+          transition: background-color 150ms ease-out, border-color 150ms ease-out;
         }
         .cmt-avail-cal__block:hover {
-          background: rgba(210, 248, 36, 0.65);
-          box-shadow: 0 4px 12px rgba(86, 101, 0, 0.22);
+          background: #D5E8DD;
         }
         .cmt-avail-cal__block--selected {
-          background: var(--electric-chartreuse);
-          border-color: var(--charcoal-deep);
-          box-shadow: 0 0 0 2px rgba(18, 19, 22, 0.25);
+          background: #C7E0D2;
+          border-color: var(--brand);
+          outline: 2px solid var(--brand);
+          outline-offset: 1px;
           z-index: 4;
         }
         .cmt-avail-cal__block-remove {
@@ -743,17 +743,17 @@ export function AvailabilityCalendar({
           height: 18px;
           border-radius: 50%;
           border: none;
-          background: rgba(18, 19, 22, 0.14);
-          color: var(--charcoal-deep);
-          font-size: 0.72rem;
-          font-weight: 800;
+          background: rgba(20, 22, 26, 0.12);
+          color: var(--ink);
+          font-size: 0.75rem;
+          font-weight: 600;
           line-height: 1;
           display: flex;
           align-items: center;
           justify-content: center;
           cursor: pointer;
           opacity: 0;
-          transition: opacity 0.12s ease, background 0.12s ease;
+          transition: opacity 150ms ease-out, background-color 150ms ease-out;
         }
         .cmt-avail-cal__block:hover .cmt-avail-cal__block-remove,
         .cmt-avail-cal__block--selected .cmt-avail-cal__block-remove,
@@ -761,23 +761,23 @@ export function AvailabilityCalendar({
           opacity: 1;
         }
         .cmt-avail-cal__block-remove:hover {
-          background: var(--charcoal-deep);
-          color: var(--electric-chartreuse);
+          background: var(--brand);
+          color: #FFFFFF;
         }
         .cmt-avail-cal__drag-preview {
           position: absolute;
           left: 4px;
           right: 4px;
           border-radius: 8px;
-          background: rgba(210, 248, 36, 0.75);
-          border: 2px dashed var(--charcoal-deep);
-          color: var(--charcoal-deep);
+          background: rgba(230, 240, 234, 0.9);
+          border: 2px dashed var(--brand);
+          color: var(--brand);
           padding: 4px 7px;
           z-index: 6;
           pointer-events: none;
-          font-size: 0.74rem;
-          font-weight: 800;
-          box-shadow: var(--shadow-sm);
+          font-size: 0.75rem;
+          font-weight: 600;
+          box-shadow: var(--shadow-card);
         }
         .cmt-avail-cal__booking {
           position: absolute;
@@ -881,8 +881,8 @@ export function AvailabilityCalendar({
             <span
               className="cmt-avail-cal__legend-swatch"
               style={{
-                background: "rgba(210, 248, 36, 0.6)",
-                border: "1.5px solid var(--primary-olive)",
+                background: "var(--brand-soft)",
+                border: "1.5px solid var(--brand)",
               }}
             />
             수업 가능 시간
@@ -891,8 +891,8 @@ export function AvailabilityCalendar({
             <span
               className="cmt-avail-cal__legend-swatch"
               style={{
-                background: "var(--charcoal-deep)",
-                border: "1.5px solid var(--charcoal-deep)",
+                background: "var(--ink)",
+                border: "1.5px solid var(--ink)",
               }}
             />
             확정 예약 (읽기 전용)
@@ -901,8 +901,8 @@ export function AvailabilityCalendar({
             <span
               className="cmt-avail-cal__legend-swatch"
               style={{
-                background: "var(--tone-warning-bg)",
-                border: "1.5px solid #d97706",
+                background: "var(--warning-soft)",
+                border: "1.5px solid var(--warning)",
               }}
             />
             결제 대기 예약
@@ -912,7 +912,7 @@ export function AvailabilityCalendar({
 
       {/* Accessible Keyboard Quick-Add Row */}
       <div className="cmt-avail-cal__quickadd">
-        <span style={{ fontWeight: 800, color: "var(--charcoal-deep)" }}>빠른 추가</span>
+        <span style={{ fontWeight: 600, color: "var(--ink)" }}>빠른 추가</span>
         <select
           aria-label="추가할 요일"
           className="cmt-avail-cal__select"
@@ -996,7 +996,7 @@ export function AvailabilityCalendar({
                       width: "5px",
                       height: "5px",
                       borderRadius: "50%",
-                      background: isSelected ? "var(--electric-chartreuse)" : "var(--primary-olive)",
+                      background: isSelected ? "#FFFFFF" : "var(--brand)",
                     }}
                   />
                 )}
@@ -1030,14 +1030,13 @@ export function AvailabilityCalendar({
                   width: "10px",
                   height: "10px",
                   borderRadius: "50%",
-                  background: "var(--electric-chartreuse)",
-                  border: "1px solid var(--charcoal-deep)",
+                  background: "var(--brand)",
                 }}
               />
-              <strong style={{ fontSize: "0.92rem", color: "var(--charcoal-deep)" }}>
+              <strong style={{ fontSize: "0.9375rem", color: "var(--ink)" }}>
                 시간 블록 수정
               </strong>
-              <span style={{ fontSize: "0.8rem", color: "var(--primary-olive)", fontWeight: 700 }}>
+              <span style={{ fontSize: "0.8125rem", color: "var(--brand)", fontWeight: 600 }}>
                 ({formatDurationLabel(Math.max(0, editEndMin - editStartMin))})
               </span>
             </div>
@@ -1153,16 +1152,16 @@ export function AvailabilityCalendar({
                 style={{
                   padding: "2px 8px",
                   borderRadius: "var(--radius-full)",
-                  fontSize: "0.74rem",
-                  fontWeight: 800,
+                  fontSize: "0.75rem",
+                  fontWeight: 600,
                   background:
                     selectedBooking.booking.status === "confirmed"
-                      ? "var(--charcoal-deep)"
-                      : "var(--tone-warning-bg)",
+                      ? "var(--brand)"
+                      : "var(--warning-soft)",
                   color:
                     selectedBooking.booking.status === "confirmed"
-                      ? "var(--electric-chartreuse)"
-                      : "var(--tone-warning-text)",
+                      ? "#FFFFFF"
+                      : "var(--warning)",
                 }}
               >
                 {selectedBooking.booking.status === "confirmed" ? "확정 예약" : "결제 대기 예약"}
@@ -1215,14 +1214,14 @@ export function AvailabilityCalendar({
                 className="cmt-avail-cal__day-header"
                 data-mobile-active={isMobileActive ? "true" : "false"}
               >
-                <span style={{ fontSize: "0.86rem", fontWeight: 800, color: "var(--charcoal-deep)" }}>
+                <span style={{ fontSize: "0.875rem", fontWeight: 600, color: "var(--ink)" }}>
                   {d.short}
                 </span>
                 <span
                   style={{
-                    fontSize: "0.7rem",
-                    fontWeight: 700,
-                    color: dayTotalMins > 0 ? "var(--primary-olive)" : "var(--text-dim)",
+                    fontSize: "0.75rem",
+                    fontWeight: 500,
+                    color: dayTotalMins > 0 ? "var(--brand)" : "var(--ink-3)",
                   }}
                 >
                   {dayTotalMins > 0 ? formatDurationLabel(dayTotalMins) : "미등록"}
@@ -1340,9 +1339,9 @@ export function AvailabilityCalendar({
                       >
                         <div
                           style={{
-                            fontSize: isCompact ? "0.7rem" : "0.74rem",
-                            fontWeight: 800,
-                            lineHeight: 1.2,
+                            fontSize: "0.75rem",
+                            fontWeight: 600,
+                            lineHeight: 1.25,
                             paddingRight: "18px",
                             whiteSpace: "nowrap",
                             overflow: "hidden",
@@ -1352,7 +1351,7 @@ export function AvailabilityCalendar({
                           {formatMinutesToHHmm(block.startMinute)}~{formatMinutesToHHmm(block.endMinute)}
                         </div>
                         {!isCompact && (
-                          <div style={{ fontSize: "0.68rem", fontWeight: 700, color: "var(--primary-olive)", marginTop: "2px" }}>
+                          <div style={{ fontSize: "0.75rem", fontWeight: 500, color: "var(--brand)", marginTop: "2px" }}>
                             가능 · {formatDurationLabel(durationMins)}
                           </div>
                         )}
@@ -1418,8 +1417,8 @@ export function AvailabilityCalendar({
                       >
                         <div
                           style={{
-                            fontSize: "0.68rem",
-                            fontWeight: 800,
+                            fontSize: "0.75rem",
+                            fontWeight: 600,
                             display: "flex",
                             alignItems: "center",
                             gap: "4px",
@@ -1430,7 +1429,7 @@ export function AvailabilityCalendar({
                         >
                           <span
                             style={{
-                              color: isConfirmed ? "var(--electric-chartreuse)" : "inherit",
+                              color: isConfirmed ? "var(--brand-soft)" : "inherit",
                             }}
                           >
                             {isConfirmed ? "확정 예약" : "결제 대기"}
@@ -1440,8 +1439,8 @@ export function AvailabilityCalendar({
                         {!isCompact && (
                           <div
                             style={{
-                              fontSize: "0.68rem",
-                              opacity: 0.88,
+                              fontSize: "0.75rem",
+                              opacity: 0.9,
                               whiteSpace: "nowrap",
                               overflow: "hidden",
                               textOverflow: "ellipsis",

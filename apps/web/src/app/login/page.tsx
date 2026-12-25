@@ -94,23 +94,23 @@ function LoginFormContent() {
             gap: "6px",
             padding: "4px 12px",
             borderRadius: "var(--radius-full)",
-            background: "var(--soft-lime)",
-            color: "var(--charcoal-deep)",
-            fontSize: "0.78rem",
-            fontWeight: 800,
+            background: "var(--brand-soft)",
+            color: "var(--brand)",
+            fontSize: "0.8125rem",
+            fontWeight: 600,
             marginBottom: "10px",
           }}
         >
-          <span className="material-symbols-outlined" style={{ fontSize: "16px" }}>
+          <span className="material-symbols-outlined" style={{ fontSize: "16px" }} aria-hidden="true">
             verified_user
           </span>
           전공한시간 계정 로그인
         </div>
         <h1
           style={{
-            fontSize: "clamp(1.8rem, 4vw, 2.2rem)",
-            fontWeight: 800,
-            color: "var(--charcoal-deep)",
+            fontSize: "clamp(1.75rem, 4vw, 2.25rem)",
+            fontWeight: 700,
+            color: "var(--ink)",
             letterSpacing: "-0.02em",
             margin: "0 0 8px 0",
           }}
@@ -178,9 +178,9 @@ function LoginFormContent() {
           <Link
             href="/signup"
             style={{
-              fontSize: "0.88rem",
-              fontWeight: 700,
-              color: "var(--primary-olive)",
+              fontSize: "0.875rem",
+              fontWeight: 600,
+              color: "var(--brand)",
               textDecoration: "underline",
             }}
           >
@@ -194,8 +194,8 @@ function LoginFormContent() {
           className="cmt-card"
           style={{
             padding: "18px 22px",
-            background: "var(--bg-ivory)",
-            border: "1px dashed var(--border-strong)",
+            background: "var(--surface-subtle)",
+            border: "1px dashed var(--line-strong)",
             display: "flex",
             flexDirection: "column",
             gap: "12px",
@@ -212,40 +212,45 @@ function LoginFormContent() {
               alignItems: "center",
               justifyContent: "space-between",
               cursor: "pointer",
-              color: "var(--charcoal-deep)",
-              fontWeight: 700,
-              fontSize: "0.88rem",
+              color: "var(--ink)",
+              fontWeight: 600,
+              fontSize: "0.875rem",
             }}
           >
             <span style={{ display: "inline-flex", alignItems: "center", gap: "6px" }}>
-              <span className="material-symbols-outlined" style={{ fontSize: "18px" }}>
+              <span className="material-symbols-outlined" style={{ fontSize: "18px" }} aria-hidden="true">
                 developer_mode
               </span>
-              로컬 개발용 테스트 계정 원클릭 로그인
+              개발자 도구
             </span>
-            <span className="material-symbols-outlined" style={{ fontSize: "18px" }}>
+            <span className="material-symbols-outlined" style={{ fontSize: "18px" }} aria-hidden="true">
               {showDevPanel ? "expand_less" : "expand_more"}
             </span>
           </button>
 
           {showDevPanel && (
-            <div style={{ display: "flex", gap: "8px", flexWrap: "wrap", paddingTop: "6px" }}>
-              {DEMO_ACCOUNTS.map((account) => (
-                <Button
-                  key={account.email}
-                  size="sm"
-                  variant="secondary"
-                  type="button"
-                  disabled={isSubmitting}
-                  onClick={() => {
-                    setEmail(account.email);
-                    setPassword(account.password);
-                    void performLogin(account.email, account.password);
-                  }}
-                >
-                  {account.label}
-                </Button>
-              ))}
+            <div style={{ display: "flex", flexDirection: "column", gap: "10px", paddingTop: "4px" }}>
+              <span style={{ fontSize: "0.8125rem", color: "var(--ink-3)" }}>
+                로컬 개발 환경 전용 빠른 로그인
+              </span>
+              <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
+                {DEMO_ACCOUNTS.map((account) => (
+                  <Button
+                    key={account.email}
+                    size="sm"
+                    variant="secondary"
+                    type="button"
+                    disabled={isSubmitting}
+                    onClick={() => {
+                      setEmail(account.email);
+                      setPassword(account.password);
+                      void performLogin(account.email, account.password);
+                    }}
+                  >
+                    {account.label}
+                  </Button>
+                ))}
+              </div>
             </div>
           )}
         </div>
@@ -263,7 +268,7 @@ function LoginFormContent() {
           }}
         >
           <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
-            <h2 style={{ fontSize: "1rem", fontWeight: 800, color: "var(--charcoal-deep)", margin: 0 }}>
+            <h2 style={{ fontSize: "1.125rem", fontWeight: 600, color: "var(--ink)", margin: 0 }}>
               현재 로그인된 계정
             </h2>
             <StatusBadge label={currentUser.identityVerificationStatus} dot />

@@ -33,7 +33,7 @@ function ReviewsNewRedirectContent() {
       <div style={{ maxWidth: "560px", margin: "40px auto" }}>
         <Card>
           <CardBody>
-            <h1 style={{ margin: "0 0 8px 0", fontSize: "1.2rem", fontWeight: 800 }}>
+            <h1 style={{ margin: "0 0 8px 0", fontSize: "1.25rem", fontWeight: 700, color: "var(--ink)" }}>
               로그인이 필요합니다
             </h1>
             <p style={{ margin: "0 0 16px 0", fontSize: "0.9rem", color: "var(--text-muted)" }}>
@@ -53,7 +53,7 @@ function ReviewsNewRedirectContent() {
       <div style={{ maxWidth: "560px", margin: "40px auto" }}>
         <Card>
           <CardBody>
-            <h1 style={{ margin: "0 0 8px 0", fontSize: "1.25rem", fontWeight: 800, color: "var(--charcoal-deep)" }}>
+            <h1 style={{ margin: "0 0 8px 0", fontSize: "1.25rem", fontWeight: 700, color: "var(--ink)" }}>
               후기는 수강생(학생)만 작성할 수 있습니다
             </h1>
             <p style={{ margin: "0 0 16px 0", fontSize: "0.9rem", color: "var(--text-muted)", lineHeight: 1.6 }}>

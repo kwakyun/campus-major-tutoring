@@ -167,11 +167,11 @@ export default function StudentMyClassesPage() {
                             <StatusBadge label={b.status} dot />
                             <FreelancerNotice variant="badge" />
                           </div>
-                          <h3 style={{ fontSize: "1.125rem", fontWeight: 800 }}>
+                          <h3 style={{ fontSize: "1.125rem", fontWeight: 600, color: "var(--ink)" }}>
                             {b.learningGoal}
                           </h3>
                         </div>
-                        <strong style={{ fontSize: "1.0625rem" }}>
+                        <strong style={{ fontSize: "1.0625rem", fontWeight: 700, color: "var(--accent)" }}>
                           {b.agreedPriceAmount.toLocaleString("ko-KR")}원
                         </strong>
                       </div>

@@ -73,11 +73,11 @@ function TutorDashboardContent() {
 
       <div className="cmt-section-header">
         <div>
-          <span style={{ fontSize: "0.78rem", fontWeight: 800, color: "var(--primary-olive)", letterSpacing: "0.04em" }}>
+          <span style={{ fontSize: "0.8125rem", fontWeight: 600, color: "var(--brand)", letterSpacing: "0.04em" }}>
             TUTOR PORTAL
           </span>
           <div style={{ display: "flex", alignItems: "center", gap: "10px", flexWrap: "wrap", margin: "4px 0 6px 0" }}>
-            <h1 style={{ margin: 0, fontSize: "1.9rem", fontWeight: 800, color: "var(--charcoal-deep)" }}>
+            <h1 style={{ margin: 0, fontSize: "1.75rem", fontWeight: 700, color: "var(--ink)" }}>
               프리랜서 튜터 대시보드
             </h1>
             <StatusBadge label={`${tierLabel} 튜터`} tone={getTutorTierBadgeTone(currentTier)} />
@@ -115,10 +115,10 @@ function TutorDashboardContent() {
               </p>
             </div>
             <div style={{ display: "flex", alignItems: "center", gap: "12px" }}>
-              <span style={{ fontSize: "0.8rem", fontWeight: 700, color: "var(--primary-olive)" }}>
+              <span style={{ fontSize: "0.8125rem", fontWeight: 600, color: "var(--brand)" }}>
                 골드 진행률 {tierCompletedCount}/{GOLD_TARGET_COMPLETED}건 ({goldProgressPct}%)
               </span>
-              <Link href="/tutor/settlements" style={{ fontSize: "0.84rem", fontWeight: 700, color: "var(--charcoal-deep)" }}>
+              <Link href="/tutor/settlements" style={{ fontSize: "0.875rem", fontWeight: 600, color: "var(--brand)" }}>
                 수수료 로드맵 →
               </Link>
             </div>
@@ -129,11 +129,11 @@ function TutorDashboardContent() {
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))", gap: "16px" }}>
         <Card>
           <CardBody>
-            <div style={{ fontSize: "0.82rem", color: "var(--text-muted)", fontWeight: 700 }}>개설 수업</div>
-            <div style={{ fontSize: "1.8rem", fontWeight: 800, color: "var(--charcoal-deep)", margin: "6px 0" }}>
+            <div style={{ fontSize: "0.8125rem", color: "var(--ink-3)", fontWeight: 500 }}>개설 수업</div>
+            <div style={{ fontSize: "1.75rem", fontWeight: 700, color: "var(--ink)", margin: "6px 0" }}>
               {isLoading ? "-" : courses.length}건
             </div>
-            <div style={{ fontSize: "0.8rem", color: "var(--text-muted)" }}>
+            <div style={{ fontSize: "0.8125rem", color: "var(--ink-2)" }}>
               공개 {publishedCount}건 · 심사대기 {pendingReviewCount}건
             </div>
           </CardBody>
@@ -141,11 +141,11 @@ function TutorDashboardContent() {
 
         <Card>
           <CardBody>
-            <div style={{ fontSize: "0.82rem", color: "var(--text-muted)", fontWeight: 700 }}>전체 예약 / 완료</div>
-            <div style={{ fontSize: "1.8rem", fontWeight: 800, color: "var(--charcoal-deep)", margin: "6px 0" }}>
+            <div style={{ fontSize: "0.8125rem", color: "var(--ink-3)", fontWeight: 500 }}>전체 예약 / 완료</div>
+            <div style={{ fontSize: "1.75rem", fontWeight: 700, color: "var(--ink)", margin: "6px 0" }}>
               {isLoading ? "-" : bookings.length}건
             </div>
-            <div style={{ fontSize: "0.8rem", color: "var(--text-muted)" }}>
+            <div style={{ fontSize: "0.8125rem", color: "var(--ink-2)" }}>
               수업 완료 {completedBookings}건
             </div>
           </CardBody>
@@ -153,11 +153,11 @@ function TutorDashboardContent() {
 
         <Card>
           <CardBody>
-            <div style={{ fontSize: "0.82rem", color: "var(--text-muted)", fontWeight: 700 }}>받은 수강 후기</div>
-            <div style={{ fontSize: "1.8rem", fontWeight: 800, color: "var(--charcoal-deep)", margin: "6px 0" }}>
+            <div style={{ fontSize: "0.8125rem", color: "var(--ink-3)", fontWeight: 500 }}>받은 수강 후기</div>
+            <div style={{ fontSize: "1.75rem", fontWeight: 700, color: "var(--ink)", margin: "6px 0" }}>
               {isLoading ? "-" : `${reviews.length}건`}
             </div>
-            <div style={{ fontSize: "0.8rem", color: "var(--text-muted)" }}>
+            <div style={{ fontSize: "0.8125rem", color: "var(--ink-2)" }}>
               평균 평점 ★ {avgRating}
             </div>
           </CardBody>
@@ -167,10 +167,10 @@ function TutorDashboardContent() {
       <Card>
         <CardBody>
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "12px" }}>
-            <h2 style={{ margin: 0, fontSize: "1.05rem", fontWeight: 800, color: "var(--charcoal-deep)" }}>
+            <h2 style={{ margin: 0, fontSize: "1.125rem", fontWeight: 600, color: "var(--ink)" }}>
               최근 내 수업 현황
             </h2>
-            <Link href="/tutor/courses" style={{ fontSize: "0.84rem", fontWeight: 700, color: "var(--primary-olive)" }}>
+            <Link href="/tutor/courses" style={{ fontSize: "0.875rem", fontWeight: 600, color: "var(--brand)" }}>
               전체 관리 →
             </Link>
           </div>

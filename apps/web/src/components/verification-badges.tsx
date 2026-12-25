@@ -13,10 +13,16 @@ const BADGE_LABELS: Record<string, string> = {
   certification: "자격 인증",
 };
 
-export function VerificationBadges({ badges, size = "sm" }: { badges?: VerificationBadge[] | null; size?: "sm" | "md" }) {
+export function VerificationBadges({
+  badges,
+  size = "sm",
+}: {
+  badges?: VerificationBadge[] | null;
+  size?: "sm" | "md";
+}) {
   const verified = (badges ?? []).filter((b) => b.status === "verified" && BADGE_LABELS[b.type]);
   if (verified.length === 0) return null;
-  const fontSize = size === "sm" ? "0.74rem" : "0.82rem";
+  const fontSize = size === "sm" ? "0.75rem" : "0.8125rem";
   return (
     <span style={{ display: "inline-flex", flexWrap: "wrap", gap: "6px" }}>
       {verified.map((b) => (
@@ -26,13 +32,14 @@ export function VerificationBadges({ badges, size = "sm" }: { badges?: Verificat
           style={{
             display: "inline-flex",
             alignItems: "center",
-            gap: "3px",
-            padding: "2px 8px",
+            gap: "4px",
+            padding: "2px 9px",
             borderRadius: "var(--radius-full)",
-            background: "var(--soft-lime)",
-            color: "var(--charcoal-deep)",
+            background: "var(--positive-soft)",
+            color: "var(--positive)",
             fontSize,
-            fontWeight: 700,
+            fontWeight: 500,
+            lineHeight: 1.4,
           }}
         >
           <span className="material-symbols-outlined" style={{ fontSize: "14px" }} aria-hidden="true">
