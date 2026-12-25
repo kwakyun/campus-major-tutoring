@@ -1,9 +1,4 @@
 import { Injectable, OnModuleInit } from "@nestjs/common";
-import {
-  intervalsOverlap,
-  mergeOverlappingIntervals,
-  type TimeInterval,
-} from "@campus-major-tutoring/domain-time";
 import { DomainError } from "../../common/errors";
 import { isUuid, toIsoString, toPgUuid } from "../../common/persistence/pg-id.util";
 import { enqueuePgWrite, flushPgWrites } from "../../common/persistence/pg-write-queue";
@@ -11,6 +6,35 @@ import { PgPoolService } from "../../common/persistence/postgres";
 import type { ResettableForTest } from "../../common/resettable";
 import type { TimeWindow } from "../course/course.types";
 import type { TutorAvailabilityRepositoryPort } from "./tutor-availability.repository.port";
+
+interface TimeInterval {
+  startAt: Date;
+  endAt: Date;
+}
+
+/** 반열림 구간 [startAt, endAt) 겹침 판정 (packages/domain/time 동일 규칙). */
+function intervalsOverlap(a: TimeInterval, b: TimeInterval): boolean {
+  return a.startAt.getTime() < b.endAt.getTime() && b.startAt.getTime() < a.endAt.getTime();
+}
+
+/** 반열림 구간 [startAt, endAt) 병합 (packages/domain/time 동일 규칙). */
+function mergeOverlappingIntervals(intervals: TimeInterval[]): TimeInterval[] {
+  if (intervals.length === 0) return [];
+  const sorted = [...intervals].sort((x, y) => x.startAt.getTime() - y.startAt.getTime());
+  const merged: TimeInterval[] = [{ ...sorted[0] }];
+  for (let i = 1; i < sorted.length; i += 1) {
+    const last = merged[merged.length - 1];
+    const current = sorted[i];
+    if (current.startAt.getTime() <= last.endAt.getTime()) {
+      if (current.endAt.getTime() > last.endAt.getTime()) {
+        last.endAt = current.endAt;
+      }
+    } else {
+      merged.push({ ...current });
+    }
+  }
+  return merged;
+}
 
 type AvailabilityRow = {
   tutor_id: string;

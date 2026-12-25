@@ -1,6 +1,5 @@
 import { Injectable, OnModuleInit } from "@nestjs/common";
 import { randomUUID } from "node:crypto";
-import { intervalsOverlap } from "@campus-major-tutoring/domain-time";
 import { DomainError } from "../../common/errors";
 import { isPgErrorCode, toIsoOrNull, toIsoString, toPgUuid } from "../../common/persistence/pg-id.util";
 import { enqueuePgWrite, flushPgWrites } from "../../common/persistence/pg-write-queue";
@@ -410,12 +409,11 @@ export class PgBookingRepository
           }
         }
 
-        const hasOtherConflict = otherHolds.some((h) =>
-          intervalsOverlap(
-            { startAt: new Date(h.start_at), endAt: new Date(h.end_at) },
-            requestedInterval,
-          ),
-        );
+        const hasOtherConflict = otherHolds.some((h) => {
+          const hStartMs = new Date(h.start_at).getTime();
+          const hEndMs = new Date(h.end_at).getTime();
+          return hStartMs < requestedEndMs && requestedStartMs < hEndMs;
+        });
         if (hasOtherConflict) {
           throw new DomainError(
             "SCHEDULE_CONFLICT",
