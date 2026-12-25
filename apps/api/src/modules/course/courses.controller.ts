@@ -3,15 +3,32 @@ import { CurrentUser } from "../auth/current-user.decorator";
 import { SessionGuard } from "../auth/session.guard";
 import { SessionUser } from "../auth/session-user";
 import { CourseService } from "./course.service";
-import { CreateCourseInput, UpdateCourseInput } from "./courses.repository";
+import type { CourseCategory, CreateCourseInput, UpdateCourseInput } from "./courses.repository";
+import type { ClassFormat } from "./course.types";
 
 @Controller()
 export class CoursesController {
   constructor(private readonly courses: CourseService) {}
 
   @Get("courses")
-  listPublic(@Query("subject") subjectId?: string, @Query("lifeZoneId") lifeZoneId?: string, @Query("cursor") cursor?: string) {
-    return this.courses.listPublic({ subjectId, lifeZoneId, cursor });
+  listPublic(
+    @Query("subject") subjectId?: string,
+    @Query("lifeZoneId") lifeZoneId?: string,
+    @Query("cursor") cursor?: string,
+    @Query("q") q?: string,
+    @Query("category") category?: string,
+    @Query("classFormat") classFormat?: string,
+    @Query("campusId") campusId?: string,
+  ) {
+    return this.courses.listPublic({
+      subjectId,
+      lifeZoneId,
+      cursor,
+      q,
+      category: category as CourseCategory | undefined,
+      classFormat: classFormat as ClassFormat | undefined,
+      campusId,
+    });
   }
 
   @Get("courses/:id")
