@@ -2,19 +2,29 @@ import { Injectable } from "@nestjs/common";
 import { DomainError } from "../../common/errors";
 import { SessionUser } from "../auth/session-user";
 import { ReferenceService } from "../reference/reference.service";
-import {
+import { LearningRequestsRepository } from "./learning-requests.repository";
+import type {
   CreateLearningRequestInput,
   LearningRequestRecord,
-  LearningRequestsRepository,
   LearningRequestStatus,
   MatchingFailureReason,
-} from "./learning-requests.repository";
+} from "./learning-requests.repository.port";
 import { CreateWaitlistInput, WaitlistEntriesRepository, WaitlistEntryRecord } from "./waitlist-entries.repository";
 
 function requireLearner(user: SessionUser): void {
   if (!user.roles.includes("learner")) {
     throw new DomainError("FORBIDDEN", "learner 역할이 필요합니다.");
   }
+}
+
+function validateTotalBudgetAmount(value: unknown): number | null | undefined {
+  if (value === undefined || value === null) {
+    return value;
+  }
+  if (typeof value !== "number" || !Number.isInteger(value) || value < 1) {
+    throw new DomainError("VALIDATION_ERROR", "totalBudgetAmount는 1원 이상의 정수여야 합니다.");
+  }
+  return value;
 }
 
 /** 학습 요청·대기 신청. 수요 분석(RAG) 기능도 이 모듈에서 확장한다. */
@@ -31,9 +41,14 @@ export class MatchingService {
     if (!body?.goal || !body?.lifeZoneId) {
       throw new DomainError("VALIDATION_ERROR", "goal·lifeZoneId는 필수입니다.");
     }
+    const totalBudgetAmount = validateTotalBudgetAmount((body as { totalBudgetAmount?: unknown }).totalBudgetAmount);
     this.reference.requireLifeZone(body.lifeZoneId);
     // level은 자기신고이며 값이 없어도("수준 확인 필요") 부적격으로 처리하지 않는다(data-model.md §7).
-    return this.learningRequests.create(user.userId, body);
+    // 레거시 budgetRange는 전환기 동안 수용하되 임의로 totalBudgetAmount로 변환하지 않는다.
+    return this.learningRequests.create(user.userId, {
+      ...body,
+      totalBudgetAmount,
+    });
   }
 
   listMine(user: SessionUser): LearningRequestRecord[] {

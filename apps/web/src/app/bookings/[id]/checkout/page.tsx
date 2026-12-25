@@ -15,9 +15,21 @@ import {
 import { ApiError } from "../../../../lib/api/http";
 
 const PAYMENT_METHODS: { value: PaymentMethod; label: string; desc: string }[] = [
-  { value: "card", label: "신용 · 체크카드 (테스트)", desc: "모의 카드 승인 및 에스크로 예치" },
-  { value: "bank_transfer", label: "계좌이체 (테스트)", desc: "실시간 모의 계좌이체 예치" },
-  { value: "easy_pay", label: "간편결제 (테스트)", desc: "모의 간편결제 에스크로 예치" },
+  {
+    value: "card",
+    label: "신용 · 체크카드 · 모의 결제(테스트 환경)",
+    desc: "실제 카드 승인·계좌 출금이 일어나지 않는 모의 결제입니다",
+  },
+  {
+    value: "bank_transfer",
+    label: "계좌이체 · 모의 결제(테스트 환경)",
+    desc: "실제 카드 승인·계좌 출금이 일어나지 않는 모의 결제입니다",
+  },
+  {
+    value: "easy_pay",
+    label: "간편결제 · 모의 결제(테스트 환경)",
+    desc: "실제 카드 승인·계좌 출금이 일어나지 않는 모의 결제입니다",
+  },
 ];
 
 function formatDateTimeRange(startIso: string, endIso: string): string {
@@ -117,12 +129,12 @@ export default function BookingCheckoutPage() {
     <RoleGuard allowedRoles={["learner"]}>
       <div style={{ display: "flex", flexDirection: "column", gap: "24px", maxWidth: "780px", margin: "0 auto" }}>
         <div>
-          <span className="cmt-hero-badge">테스트 모의 결제 환경 안내</span>
+          <span className="cmt-hero-badge">모의 결제(테스트 환경)</span>
           <h1 style={{ fontSize: "1.75rem", fontWeight: 800, marginTop: "10px" }}>
             수업 에스크로 결제
           </h1>
           <p style={{ color: "var(--text-muted)", fontSize: "0.9375rem", marginTop: "4px" }}>
-            실제 카드 승인이나 계좌 출금이 발생하지 않는 테스트 에스크로 결제 화면입니다.
+            실제 카드 승인·계좌 출금이 일어나지 않는 모의 결제입니다.
           </p>
         </div>
 
@@ -177,10 +189,10 @@ export default function BookingCheckoutPage() {
         ) : (
           <>
             <div className="cmt-notice cmt-notice--info" role="status">
-              <span className="cmt-notice__title">테스트 모의 결제 환경 안내</span>
+              <span className="cmt-notice__title">모의 결제(테스트 환경)</span>
               <span>
-                현재 <strong>TestEscrowPaymentGateway</strong> 모드로 동작 중입니다. 결제 시 실제
-                금융 결제가 일어나지 않으며 에스크로 승인(`authorized`) 상태와 테스트 영수증이 발급됩니다.
+                실제 카드 승인·계좌 출금이 일어나지 않는 모의 결제입니다. 현재{" "}
+                <strong>TestEscrowPaymentGateway</strong> 모드로 동작 중이며 에스크로 승인(`authorized`) 상태와 모의 영수증이 발급됩니다.
               </span>
             </div>
 
@@ -243,7 +255,7 @@ export default function BookingCheckoutPage() {
             {/* 결제 수단 선택 */}
             <Card padding="md" bordered>
               <CardBody>
-                <h2 style={{ fontSize: "1.125rem", fontWeight: 800, marginBottom: "14px" }}>테스트 결제 수단 선택</h2>
+                <h2 style={{ fontSize: "1.125rem", fontWeight: 800, marginBottom: "14px" }}>모의 결제 수단 선택</h2>
                 <div style={{ display: "grid", gap: "10px" }}>
                   {PAYMENT_METHODS.map((item) => (
                     <label
@@ -321,7 +333,7 @@ export default function BookingCheckoutPage() {
                 disabled={submitting}
                 onClick={handlePay}
               >
-                {(detail.obligation?.totalAmount ?? detail.booking.agreedPriceAmount).toLocaleString("ko-KR")}원 테스트 결제하기
+                {(detail.obligation?.totalAmount ?? detail.booking.agreedPriceAmount).toLocaleString("ko-KR")}원 모의 결제 진행하기
               </Button>
             </div>
           </>
