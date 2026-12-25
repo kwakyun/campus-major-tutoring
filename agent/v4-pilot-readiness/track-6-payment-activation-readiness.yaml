@@ -1,0 +1,60 @@
+schema_version: "1.0"
+id: track-6-payment-activation-readiness
+name: "V4 Track 6: Payment Activation Readiness (Adapters & Guards Only — Not Live)"
+role: "Payment Activation Readiness Lead"
+wave: "2b"
+execution_mode: "parallel"
+depends_on: [wave2a-contract-freeze]
+blocks: []
+scope:
+  goal: >
+    사업자등록·PG 계약·정책 확정 뒤 사람이 바로 활성화할 수 있도록 실결제 어댑터 자리(live 부팅 거부 가드),
+    결제 웹훅 수신, outbox 배치 실행 엔드포인트를 코드와 테스트로 준비한다. 실제 PG 호출·키·승인은 없다.
+  non_goals:
+    - "실결제 활성화·PG 계약·키 발급"
+    - "실제 외부 HTTP 호출"
+ownership:
+  owned_paths:
+    - "apps/api/src/modules/billing/**"
+    - "apps/api/src/modules/payments/**"
+    - "apps/api/src/modules/jobs/**"
+    - "apps/api/test/v4-payment-gate.e2e-spec.ts"
+  read_only_paths:
+    - "docs/architecture/payment-activation-gate.md"
+    - "db/migrations/0009_v4_outbox_and_trust.sql"
+  forbidden_paths:
+    - "apps/web/**"
+    - "apps/api/src/modules/{booking,reviews,admin}/**"
+    - "db/migrations/0001_*.sql ~ 0008_*.sql"
+deliverables:
+  - id: V4-T6-01
+    title: "live 부팅 가드·결제 어댑터 인터페이스"
+    target_paths: ["apps/api/src/modules/billing/**"]
+    requirements:
+      - "PAYMENT_MODE=live는 승인 플래그+자격증명+사람 결정 전까지 부팅 거부, fake/test는 기존 TestEscrowPaymentGateway"
+  - id: V4-T6-02
+    title: "결제 웹훅·배치 실행(가짜 어댑터)"
+    target_paths: ["apps/api/src/modules/payments/**", "apps/api/src/modules/jobs/**"]
+    requirements:
+      - "POST /webhooks/payments 서명 검증 포트·중복·순서 역전 처리, POST /internal/jobs/run 스케줄러 인증·outbox lease(PENDING→PROCESSING→SUCCEEDED/FAILED)"
+      - "실제 HTTP 호출 0, 테스트는 가짜 어댑터"
+  - id: V4-T6-03
+    title: "결제 게이트 E2E"
+    target_paths: ["apps/api/test/v4-payment-gate.e2e-spec.ts"]
+acceptance_criteria:
+  - "실결제 호출 코드 0·키 0, live 가드 테스트 통과, 게이트 6종 그린"
+verification_commands:
+  - "pnpm contracts:check"
+  - "pnpm typecheck"
+  - "pnpm lint"
+  - "pnpm build"
+  - "pnpm --filter @campus-major-tutoring/api test"
+  - "pnpm test:unit"
+handoff_output_format: |
+  ## V4 Track 6 완료 보고
+  - live 가드 동작·웹훅·배치 구성
+  - 사람이 실결제 활성화 때 남은 일(체크리스트 링크)
+system_prompt: |
+  너는 `campus-major-tutoring` V4 Track 6(실결제 준비) 에이전트다.
+  실결제는 켜지 마라. live 가드, 웹훅 수신 포트, outbox 배치 실행, 가짜 어댑터 테스트만 구현하라.
+  외부 HTTP 호출·키·SDK 추가 금지.

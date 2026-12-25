@@ -1,0 +1,81 @@
+schema_version: "1.0"
+id: wave0-baseline-audit-and-ci
+name: "V4 Wave 0: Baseline Audit, CI Gate, Persistence Contract & Decision Register"
+role: "Baseline Auditor, CI Architect & Persistence Contract Owner"
+wave: 0
+execution_mode: "sequential"
+depends_on: []
+blocks:
+  - track-1-pg-persistence-core
+  - track-2-pg-persistence-transactions
+  - track-3-deploy-observability-demo-mode
+  - track-4-demo-scenario-evidence
+  - track-5-pilot-ops-safety
+scope:
+  goal: >
+    main @ 6e1f276의 실제 상태를 기록하고, PR마다 자동으로 검증되는 CI 게이트를 세우며,
+    Wave 1 두 영속화 트랙이 공유할 PostgreSQL 스켈레톤과 어댑터 계약을 동결하고,
+    사람 결정이 필요한 항목을 pilot-decision-register.md에 등록한다.
+  non_goals:
+    - "도메인 저장소·서비스·컨트롤러·웹 화면 수정"
+    - "실제 PostgreSQL 저장소 구현 (Wave 1 Track 1·2)"
+ownership:
+  owned_paths:
+    - ".github/workflows/ci.yml"
+    - ".github/PULL_REQUEST_TEMPLATE.md"
+    - "docs/qa/v4-baseline-audit.md"
+    - "docs/qa/v4-gate-definition.md"
+    - "docs/architecture/persistence-adapter-contract.md"
+    - "docs/policies/pilot-decision-register.md"
+    - "apps/api/src/common/persistence/postgres/**"
+    - "agent/v4-pilot-readiness/**"
+    - "package.json"
+  read_only_paths:
+    - "apps/api/src/modules/**"
+    - "apps/web/src/**"
+    - "packages/contracts/openapi.yaml"
+  forbidden_paths:
+    - "db/migrations/0001_*.sql ~ 0006_*.sql"
+    - "agent/v1-*/**, agent/v2-*/**, agent/v3-*/**"
+deliverables:
+  - id: V4-W0-01
+    title: "기준선 감사 보고서"
+    target_paths: ["docs/qa/v4-baseline-audit.md"]
+    requirements:
+      - "6개 게이트 실제 실행 결과(명령·종료코드·테스트 수·소요), 실행 불가 시 사유"
+      - "planned 15개 경로, 인메모리 저장소 목록, 문서-코드 불일치(auth-foundation.md·README 태그·docs/qa 부재) 기록"
+  - id: V4-W0-02
+    title: "CI·PR 템플릿·게이트 정의"
+    target_paths: [".github/workflows/ci.yml", ".github/PULL_REQUEST_TEMPLATE.md", "docs/qa/v4-gate-definition.md"]
+    requirements:
+      - "Node 22·pnpm 10 캐시, PR/push(main)/workflow_dispatch, 6개 게이트, postgres:16 서비스 db-schema job(migrate+seed)"
+      - "PR 템플릿에 '실행하지 않은 검증은 체크하지 않는다' 문구"
+  - id: V4-W0-03
+    title: "PG 공용 스켈레톤·어댑터 계약·결정 등록부·v4 YAML"
+    target_paths: ["apps/api/src/common/persistence/postgres/**", "docs/architecture/persistence-adapter-contract.md", "docs/policies/pilot-decision-register.md", "agent/v4-pilot-readiness/**"]
+    requirements:
+      - "PG_POOL 토큰·PgPoolService(lazy pool·query·withTransaction), PERSISTENCE_MODE=postgres 시에만 활성"
+      - "결정 D1~D9 표(결정/선택지/제안/차단 작업)"
+acceptance_criteria:
+  - "PR에서 CI 그린, 6개 명령 종료 코드 0, 도메인 코드 변경 0"
+  - "pilot-decision-register.md에 D1~D9 9개 항목 존재"
+verification_commands:
+  - "pnpm contracts:check"
+  - "pnpm typecheck"
+  - "pnpm lint"
+  - "pnpm build"
+  - "pnpm --filter @campus-major-tutoring/api test"
+  - "pnpm test:unit"
+handoff_output_format: |
+  ## V4 Wave 0 완료 보고
+  - 기준선 SHA와 게이트 6종 실제 결과(테스트 수)
+  - CI 워크플로 경로·트리거·job 목록
+  - 공용 스켈레톤 export 시그니처와 어댑터 계약 요약
+  - 결정 등록부 D1~D9 목록
+system_prompt: |
+  너는 `campus-major-tutoring` V4 Wave 0 기준선·CI·영속화 계약 에이전트다.
+  main @ 6e1f276을 기준으로: (1) 게이트 6종을 실제 실행해 docs/qa/v4-baseline-audit.md에 기록하고,
+  (2) .github/workflows/ci.yml과 PR 템플릿, 게이트 정의를 만들고,
+  (3) apps/api/src/common/persistence/postgres/ 공용 스켈레톤과 persistence-adapter-contract.md를 동결하고,
+  (4) docs/policies/pilot-decision-register.md(D1~D9)와 agent/v4-pilot-readiness/ YAML을 커밋하라.
+  도메인 모듈·웹·계약·기존 마이그레이션은 건드리지 마라. main 직접 푸시 금지, PR만.

@@ -1,0 +1,80 @@
+schema_version: "1.0"
+id: track-2-pg-persistence-transactions
+name: "V4 Track 2: PostgreSQL Persistence — Matching, Negotiation, Booking, Billing, Reviews, Subscription, Admin"
+role: "Transaction Domain Persistence & Concurrency Lead"
+wave: 1
+execution_mode: "parallel"
+depends_on: [wave0-baseline-audit-and-ci]
+blocks: [wave2a-contract-freeze]
+scope:
+  goal: >
+    거래 모듈(matching·negotiation·booking·billing·reviews·subscription·admin 감사·멱등 저장소)을 PostgreSQL에
+    영속화하고, 최종 동의→예약+납부 의무, 결제 승인→원장·점유, 취소·환불의 트랜잭션 경계와 동시성 규칙을
+    DB 제약·잠금으로 보장한다. memory 모드(기본)는 기존과 동일하다.
+  non_goals:
+    - "실결제 PG 어댑터·웹훅(Wave 2 Track 6)"
+    - "완료 확인·분쟁 등 미구현 신뢰 흐름(Wave 2 Track 7)"
+ownership:
+  owned_paths:
+    - "apps/api/src/modules/matching/**"
+    - "apps/api/src/modules/negotiation/**"
+    - "apps/api/src/modules/booking/**"
+    - "apps/api/src/modules/billing/**"
+    - "apps/api/src/modules/reviews/**"
+    - "apps/api/src/modules/subscription/**"
+    - "apps/api/src/modules/admin/**"
+    - "apps/api/src/common/persistence/**"
+    - "apps/api/src/common/idempotency.store.ts"
+    - "db/migrations/0008_v4_pg_tx.sql"
+    - "tests/integration/pg-tx-booking-billing.spec.ts"
+    - "tests/integration/pg-tx-negotiation.spec.ts"
+  read_only_paths:
+    - "apps/api/src/common/persistence/postgres/**"
+    - "packages/contracts/openapi.yaml"
+  forbidden_paths:
+    - "apps/api/src/modules/{auth,identity,verifications,course,availability,reference}/**"
+    - "apps/web/**"
+    - "db/migrations/0001_*.sql ~ 0006_*.sql"
+inputs:
+  contracts: ["docs/architecture/persistence-adapter-contract.md", "db/migrations/0005_*.sql", "db/migrations/0006_*.sql"]
+  domain_rules:
+    - "동일 수락·결제·웹훅 반복에도 유효 예약·금액 중복 0건"
+    - "1:N 정원·시간 충돌·STALE_PROPOSAL·멱등 규칙 유지"
+    - "TestEscrowPaymentGateway·APP_ENV/PAYMENT_MODE 가드 유지, 실결제 호출 금지"
+    - "등급 감면 effectiveFeeBps 스냅샷 유지"
+deliverables:
+  - id: V4-T2-01
+    title: "PG 어댑터 — matching·negotiation·booking"
+    target_paths: ["apps/api/src/modules/matching/**", "apps/api/src/modules/negotiation/**", "apps/api/src/modules/booking/**"]
+    requirements:
+      - "시간 점유·정원 제약을 DB 수준(제약·잠금)으로 보장, 동시 예약 테스트"
+  - id: V4-T2-02
+    title: "PG 어댑터 — billing·reviews·subscription·admin·idempotency"
+    target_paths: ["apps/api/src/modules/billing/**", "apps/api/src/modules/reviews/**", "apps/api/src/modules/subscription/**", "apps/api/src/modules/admin/**", "apps/api/src/common/persistence/**", "apps/api/src/common/idempotency.store.ts"]
+    requirements:
+      - "payment_obligations·payment_transactions·reviews·tutor_subscriptions·audit 로그 PG 저장"
+      - "unit-of-work를 PG 트랜잭션에 연결"
+  - id: V4-T2-03
+    title: "마이그레이션 0008·실 Postgres 동시성 테스트"
+    target_paths: ["db/migrations/0008_v4_pg_tx.sql", "tests/integration/pg-tx-booking-billing.spec.ts", "tests/integration/pg-tx-negotiation.spec.ts"]
+acceptance_criteria:
+  - "PERSISTENCE_MODE=postgres에서 예약·결제·후기·구독 데이터가 재시작 후 유지"
+  - "동시 더블클릭·정원 초과·시간 충돌·멱등 테스트 통과, 게이트 6종 그린"
+verification_commands:
+  - "pnpm contracts:check"
+  - "pnpm typecheck"
+  - "pnpm lint"
+  - "pnpm build"
+  - "pnpm --filter @campus-major-tutoring/api test"
+  - "pnpm test:unit"
+  - "PERSISTENCE_MODE=postgres DATABASE_URL=... pnpm test:pg"
+handoff_output_format: |
+  ## V4 Track 2 완료 보고
+  - PG 어댑터·트랜잭션 경계 요약
+  - 0008 마이그레이션 내용
+  - 동시성·멱등 테스트 결과
+system_prompt: |
+  너는 `campus-major-tutoring` V4 Track 2(거래 모듈 PostgreSQL 영속화) 에이전트다.
+  matching·negotiation·booking·billing·reviews·subscription·admin을 PG로 전환하고
+  동시성·멱등을 DB 수준에서 보장하라. common/persistence/postgres(Wave 0)는 read-only다.
+  실결제·웹훅 금지(TestEscrowPaymentGateway 유지). memory 모드 호환 100%, 새 0008 마이그레이션만.

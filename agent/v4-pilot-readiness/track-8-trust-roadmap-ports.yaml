@@ -1,0 +1,51 @@
+schema_version: "1.0"
+id: track-8-trust-roadmap-ports
+name: "V4 Track 8: Trust Roadmap & Ports (AI Quiz, RAG Demand, Blockchain Certificate, ZKP)"
+role: "Trust Roadmap & Port Design Lead"
+wave: "2b"
+execution_mode: "parallel"
+depends_on: [wave2a-contract-freeze]
+blocks: []
+scope:
+  goal: >
+    노션 초기 아이디어의 신뢰 기능(AI 당일 인증 시험, RAG 수요 분석, 블록체인 증명서·뱃지, ZKP 재학 인증,
+    소비 트렌드, 유료 요청 열람)을 설계 문서와 포트 인터페이스로만 정리한다. 외부 호출·실구현은 없다.
+  non_goals:
+    - "실제 LLM·블록체인·ZKP 라이브러리·네트워크 연동"
+    - "노션 PLAN의 비율제 NFT 등급을 코드로 확정"
+ownership:
+  owned_paths:
+    - "docs/architecture/trust-roadmap.md"
+    - "apps/api/src/modules/trust-ports/**"
+  read_only_paths:
+    - "docs/policies/v4-trust-roadmap.md"
+    - "packages/contracts/openapi.yaml"
+  forbidden_paths:
+    - "apps/web/**"
+    - "db/migrations/**"
+    - "apps/api/src/modules/{billing,booking,admin,payments,jobs}/**"
+deliverables:
+  - id: V4-T8-01
+    title: "신뢰 로드맵 문서·포트 인터페이스"
+    target_paths: ["docs/architecture/trust-roadmap.md", "apps/api/src/modules/trust-ports/**"]
+    requirements:
+      - "각 기능의 목적·필요 데이터·개인정보 원칙·선행 결정·마일스톤·실패 시 격리"
+      - "AI 인증 시험(당일 퀴즈, 사전 비공개), RAG 수요 분석(규칙 기반→임베딩), 블록체인 증명서·뱃지 발급 포트, ZKP 재학 인증 포트"
+      - "노션 PLAN 5등급 NFT·시즌 강등 vs V3 3등급 수수료 감면의 충돌 정리(결정 필요)"
+acceptance_criteria:
+  - "외부 호출·패키지 추가 0, 게이트 6종 그린"
+verification_commands:
+  - "pnpm contracts:check"
+  - "pnpm typecheck"
+  - "pnpm lint"
+  - "pnpm build"
+  - "pnpm --filter @campus-major-tutoring/api test"
+  - "pnpm test:unit"
+handoff_output_format: |
+  ## V4 Track 8 완료 보고
+  - 신뢰 기능별 마일스톤·의존성·결정 필요 표
+  - 포트 인터페이스 목록
+system_prompt: |
+  너는 `campus-major-tutoring` V4 Track 8(신뢰 로드맵·포트) 에이전트다.
+  AI 인증 시험·RAG 수요 분석·블록체인 증명서·뱃지·ZKP 재학 인증의 설계 문서와 포트 인터페이스만 작성하라.
+  외부 호출·라이브러리 추가 금지. 개인정보 최소화 원칙을 명시하라.

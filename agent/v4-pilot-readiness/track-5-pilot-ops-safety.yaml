@@ -1,0 +1,59 @@
+schema_version: "1.0"
+id: track-5-pilot-ops-safety
+name: "V4 Track 5: Pilot Operations Runbook, Privacy Checklist & Safety Guard Tests"
+role: "Pilot Operations & Safety Lead"
+wave: 1
+execution_mode: "parallel"
+depends_on: [wave0-baseline-audit-and-ci]
+blocks: [wave2a-contract-freeze]
+scope:
+  goal: >
+    운영자(사람)가 파일럿을 직접 운영할 수 있는 절차서, 개인정보 최소수집 체크리스트, 환경 가드 테스트를 추가하고
+    결정 등록부를 보강한다.
+  non_goals:
+    - "운영자 콘솔 기능 개편(Wave 2 Track 7)"
+    - "정책 미정값 확정"
+ownership:
+  owned_paths:
+    - "apps/api/test/v4-safety-guards.e2e-spec.ts"
+    - "docs/operations/pilot-ops-runbook.md"
+    - "docs/security/privacy-checklist.md"
+    - "docs/policies/pilot-decision-register.md"
+  read_only_paths:
+    - "apps/api/src/**"
+    - "docs/decisions/policies.md"
+  forbidden_paths:
+    - "db/migrations/**"
+    - "packages/contracts/**"
+deliverables:
+  - id: V4-T5-01
+    title: "파일럿 운영 런북·개인정보 체크리스트"
+    target_paths: ["docs/operations/pilot-ops-runbook.md", "docs/security/privacy-checklist.md"]
+    requirements:
+      - "운영자 일일 절차(인증 심사·수업 심사·매칭 보조·대기·예약/결제 대기열·후기 숨김), 파일럿 범위, 에스컬레이션"
+      - "학생증·신분증 원본 미수집, evidenceKey 처리, 시드 허구성, 로그 마스킹, 데모 라벨, 비밀정보 커밋 금지"
+  - id: V4-T5-02
+    title: "안전 가드 E2E 테스트·결정 등록부 보강"
+    target_paths: ["apps/api/test/v4-safety-guards.e2e-spec.ts", "docs/policies/pilot-decision-register.md"]
+    requirements:
+      - "production에서 dev-* 쿠키 거부, AUTH_TEST_BYPASS 부팅 차단, PAYMENT_MODE=live에서 TestEscrowPaymentGateway 차단, 수수료/보증금 회귀 0"
+      - "D1~D9에 추천안·차단 작업 보강"
+acceptance_criteria:
+  - "신규 가드 테스트 통과, 게이트 6종 그린"
+  - "정책 '제안(미정)' 상태를 확정으로 바꾸지 않음"
+verification_commands:
+  - "pnpm contracts:check"
+  - "pnpm typecheck"
+  - "pnpm lint"
+  - "pnpm build"
+  - "pnpm --filter @campus-major-tutoring/api test"
+  - "pnpm test:unit"
+handoff_output_format: |
+  ## V4 Track 5 완료 보고
+  - 가드 테스트 항목·결과
+  - 운영 런북·개인정보 체크리스트 요약
+  - 결정 등록부 보강 항목
+system_prompt: |
+  너는 `campus-major-tutoring` V4 Track 5(운영·안전) 에이전트다.
+  파일럿 운영 런북, 개인정보 체크리스트, 안전 가드 E2E 테스트, 결정 등록부 보강을 하라.
+  정책 미정값을 확정하지 말고, 도메인 코드는 건드리지 마라(테스트만).
