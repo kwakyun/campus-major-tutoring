@@ -25,7 +25,7 @@
 - `apps/api/test/web-client.e2e-spec.ts` — 4 passed
 - `apps/api/test/role-separation-and-business-flow.e2e-spec.ts` — 2 passed
 - `apps/api/test/transaction-access.e2e-spec.ts` — 13 passed
-- `apps/api/test/v3-tier-group-subscription.e2e-spec.ts` — 3 passed
+- `apps/api/test/v3-tier-group-subscription.e2e-spec.ts` — 3 passed (Windows 로컬 통과; 단, Linux CI Node 22 최초 실행에서 `await app.init()` 미바인딩 서버에 `Promise.all` 4건 동시 Supertest 요청 시 `read ECONNRESET` 레이스가 2/2 재현됨 → 테스트 어설션 변경 없이 `await app.listen(0, "127.0.0.1")` 바인딩으로 안정화, 도메인 코드 변경 0)
 
 ### 1-2. 단위·통합 테스트 파일별 상세 (84건)
 
