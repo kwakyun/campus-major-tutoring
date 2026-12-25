@@ -124,7 +124,7 @@ describe("V4 AI 스튜디오 E2E (프로바이더·쿼터 20/2·하드캡 30/3·
     app = moduleRef.createNestApplication();
     app.use(cookieParser());
     app.useGlobalFilters(new AllExceptionsFilter());
-    await app.init();
+    await app.listen(0, "127.0.0.1");
 
     quotaService = moduleRef.get(AiQuotaService);
     textbookService = moduleRef.get(TextbookPdfService);
@@ -447,7 +447,7 @@ describe("V4 AI 스튜디오 E2E (프로바이더·쿼터 20/2·하드캡 30/3·
     const mockApp = mockModule.createNestApplication();
     mockApp.use(cookieParser());
     mockApp.useGlobalFilters(new AllExceptionsFilter());
-    await mockApp.init();
+    await mockApp.listen(0, "127.0.0.1");
 
     try {
       process.env.AI_PROVIDER_MODE = "stub";
