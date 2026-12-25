@@ -1,320 +1,674 @@
 "use client";
 
-import { Suspense, useEffect, useState } from "react";
+import { FormEvent, Suspense, useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { useSearchParams } from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import {
   listCourses,
   listSubjects,
   listLifeZones,
   SUBJECT_CATEGORIES,
+  getTutorBadgeSummaries,
+  type ClassFormat,
   type CourseRecord,
   type SubjectRecord,
   type LifeZoneRecord,
-  getTutorBadgeSummaries,
   type TutorBadgeSummary,
 } from "../../lib/api-client";
-import { VerificationBadges } from "../../components/verification-badges";
-import { FreelancerNotice } from "../../components/freelancer-notice";
-import { Button } from "@campus-major-tutoring/ui";
+import {
+  buildCourseSearchQueryString,
+  CAMPUS_FILTER_OPTIONS,
+  CLASS_FORMAT_OPTIONS,
+  COURSE_SEARCH_MAX_LENGTH,
+  DEFAULT_COURSE_SEARCH_STATE,
+  hasActiveCourseFilters,
+  parseCourseSearchParams,
+  PNU_CAMPUS_OPTION,
+  SEARCH_SUGGESTION_KEYWORDS,
+  toListCoursesParams,
+  type CourseSearchState,
+  type SearchCategoryId,
+} from "../../lib/search/course-search";
+import { CourseSearchCard } from "./_components/course-search-card";
 
 function CoursesPageContent() {
+  const router = useRouter();
+  const pathname = usePathname();
   const searchParams = useSearchParams();
-  const initialQuery = searchParams.get("q") ?? "";
-  const initialCategoryParam = searchParams.get("category");
-  const initialCategory = SUBJECT_CATEGORIES.some((cat) => cat.id === initialCategoryParam)
-    ? (initialCategoryParam as string)
-    : "all";
+  const searchParamsKey = searchParams.toString();
+
+  const [appliedState, setAppliedState] = useState<CourseSearchState>(() =>
+    parseCourseSearchParams(searchParams),
+  );
+  const [searchInput, setSearchInput] = useState<string>(
+    () => parseCourseSearchParams(searchParams).q,
+  );
 
   const [courses, setCourses] = useState<CourseRecord[]>([]);
+  const [nextCursor, setNextCursor] = useState<string | null>(null);
   const [subjects, setSubjects] = useState<SubjectRecord[]>([]);
   const [lifeZones, setLifeZones] = useState<LifeZoneRecord[]>([]);
   const [tutorSummaries, setTutorSummaries] = useState<Record<string, TutorBadgeSummary>>({});
 
-  const [searchKeyword, setSearchKeyword] = useState<string>(initialQuery);
-  const [selectedCategoryTab, setSelectedCategoryTab] = useState<string>(initialCategory);
-  const [selectedSubject, setSelectedSubject] = useState<string>("");
-  const [selectedLifeZone, setSelectedLifeZone] = useState<string>("");
   const [isLoading, setIsLoading] = useState<boolean>(true);
+  const [isLoadingMore, setIsLoadingMore] = useState<boolean>(false);
   const [errorText, setErrorText] = useState<string | null>(null);
 
-  async function loadData() {
+  const requestSeqRef = useRef(0);
+  const lastSyncedQueryRef = useRef<string>(searchParamsKey);
+
+  // 브라우저 뒤로가기/앞으로가기 또는 외부 링크 쿼리 변경 동기화
+  useEffect(() => {
+    if (searchParamsKey === lastSyncedQueryRef.current) return;
+    lastSyncedQueryRef.current = searchParamsKey;
+    const parsed = parseCourseSearchParams(new URLSearchParams(searchParamsKey));
+    setAppliedState(parsed);
+    setSearchInput(parsed.q);
+  }, [searchParamsKey]);
+
+  const syncUrlAndApply = useCallback(
+    (nextState: CourseSearchState) => {
+      setAppliedState(nextState);
+      const nextQuery = buildCourseSearchQueryString(nextState);
+      lastSyncedQueryRef.current = nextQuery;
+      const targetUrl = nextQuery ? `${pathname}?${nextQuery}` : pathname;
+      router.replace(targetUrl, { scroll: false });
+    },
+    [pathname, router],
+  );
+
+  // 검색창 입력 시 짧은 디바운스 후 URL ?q= 동기화 및 서버 검색
+  useEffect(() => {
+    const trimmedInput = searchInput.trim().slice(0, COURSE_SEARCH_MAX_LENGTH);
+    if (trimmedInput === appliedState.q.trim()) return;
+
+    const timer = window.setTimeout(() => {
+      syncUrlAndApply({
+        ...appliedState,
+        q: trimmedInput,
+      });
+    }, 280);
+
+    return () => window.clearTimeout(timer);
+  }, [searchInput, appliedState, syncUrlAndApply]);
+
+  // 참조 데이터(과목·생활권)는 마운트 시 1회 로드
+  useEffect(() => {
+    let active = true;
+    void Promise.all([listSubjects(), listLifeZones()])
+      .then(([subs, zones]) => {
+        if (!active) return;
+        setSubjects(subs);
+        setLifeZones(zones);
+      })
+      .catch(() => {
+        // 참조 데이터 로드 실패 시에도 수업 검색 결과는 정상 표시한다.
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  // 서버 검색·필터 호출 (클라이언트 부분문자열 필터링 없음)
+  useEffect(() => {
+    const reqId = ++requestSeqRef.current;
     setIsLoading(true);
     setErrorText(null);
+
+    void listCourses(toListCoursesParams(appliedState))
+      .then(async (res) => {
+        if (reqId !== requestSeqRef.current) return;
+        setCourses(res.items);
+        setNextCursor(res.nextCursor);
+
+        try {
+          const summaries = await getTutorBadgeSummaries(res.items.map((c) => c.tutorId));
+          if (reqId !== requestSeqRef.current) return;
+          setTutorSummaries(Object.fromEntries(summaries.map((s) => [s.id, s])));
+        } catch {
+          if (reqId !== requestSeqRef.current) return;
+          setTutorSummaries({});
+        }
+      })
+      .catch((err) => {
+        if (reqId !== requestSeqRef.current) return;
+        setErrorText(err instanceof Error ? err.message : "수업 목록을 불러오지 못했습니다.");
+      })
+      .finally(() => {
+        if (reqId === requestSeqRef.current) {
+          setIsLoading(false);
+        }
+      });
+  }, [appliedState]);
+
+  async function handleLoadMore() {
+    if (!nextCursor || isLoadingMore) return;
+    setIsLoadingMore(true);
     try {
-      const [coursesRes, subs, zones] = await Promise.all([
-        listCourses({
-          subject: selectedSubject || undefined,
-          lifeZoneId: selectedLifeZone || undefined,
-        }),
-        listSubjects(),
-        listLifeZones(),
-      ]);
+      const res = await listCourses(toListCoursesParams(appliedState, nextCursor));
+      setCourses((prev) => [...prev, ...res.items]);
+      setNextCursor(res.nextCursor);
 
-      const items = coursesRes.items;
-      setCourses(items);
-      setSubjects(subs);
-      setLifeZones(zones);
-
-      // IMP-01-R12: 인증 배지는 화면을 불러올 때 배치 조회 1회로 가져온다. 실패하면 배지를 그리지 않는다(R4).
-      try {
-        const summaries = await getTutorBadgeSummaries(items.map((c) => c.tutorId));
-        setTutorSummaries(Object.fromEntries(summaries.map((s) => [s.id, s])));
-      } catch {
-        setTutorSummaries({});
+      const missingTutorIds = res.items
+        .map((c) => c.tutorId)
+        .filter((id) => !tutorSummaries[id]);
+      if (missingTutorIds.length > 0) {
+        try {
+          const summaries = await getTutorBadgeSummaries(missingTutorIds);
+          setTutorSummaries((prev) => ({
+            ...prev,
+            ...Object.fromEntries(summaries.map((s) => [s.id, s])),
+          }));
+        } catch {
+          // 배지 추가 조회 실패는 무시하고 기존 표시를 유지한다.
+        }
       }
     } catch (err) {
-      setErrorText(err instanceof Error ? err.message : "수업 목록을 불러오지 못했습니다.");
+      setErrorText(err instanceof Error ? err.message : "추가 수업을 불러오지 못했습니다.");
     } finally {
-      setIsLoading(false);
+      setIsLoadingMore(false);
     }
   }
 
-  useEffect(() => {
-    void loadData();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [selectedSubject, selectedLifeZone]);
+  function handleSearchSubmit(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const trimmed = searchInput.trim().slice(0, COURSE_SEARCH_MAX_LENGTH);
+    setSearchInput(trimmed);
+    syncUrlAndApply({
+      ...appliedState,
+      q: trimmed,
+    });
+  }
+
+  function handleClearKeyword() {
+    setSearchInput("");
+    syncUrlAndApply({
+      ...appliedState,
+      q: "",
+    });
+  }
+
+  function handleSuggestionClick(keyword: string) {
+    setSearchInput(keyword);
+    syncUrlAndApply({
+      ...appliedState,
+      q: keyword,
+    });
+  }
+
+  function handleCategoryClick(categoryId: string) {
+    const nextCategory = (categoryId === "all" ? "all" : categoryId) as SearchCategoryId;
+    let nextSubject = appliedState.subject;
+    if (nextCategory !== "all" && nextSubject) {
+      const currentSub = subjects.find((s) => s.id === nextSubject);
+      if (currentSub && currentSub.category !== nextCategory) {
+        nextSubject = "";
+      }
+    }
+    syncUrlAndApply({
+      ...appliedState,
+      category: nextCategory,
+      subject: nextSubject,
+    });
+  }
+
+  function handleClassFormatClick(formatId: "" | ClassFormat) {
+    syncUrlAndApply({
+      ...appliedState,
+      classFormat: formatId,
+    });
+  }
+
+  function handleCampusClick(campusId: string) {
+    syncUrlAndApply({
+      ...appliedState,
+      campusId: appliedState.campusId === campusId ? "" : campusId,
+    });
+  }
+
+  function handleLifeZoneClick(lifeZoneId: string) {
+    syncUrlAndApply({
+      ...appliedState,
+      lifeZoneId: appliedState.lifeZoneId === lifeZoneId ? "" : lifeZoneId,
+    });
+  }
+
+  function handleSubjectChange(subjectId: string) {
+    syncUrlAndApply({
+      ...appliedState,
+      subject: subjectId,
+    });
+  }
+
+  function handleResetFilters() {
+    setSearchInput("");
+    syncUrlAndApply(DEFAULT_COURSE_SEARCH_STATE);
+  }
 
   function getSubject(id: string): SubjectRecord | undefined {
     return subjects.find((s) => s.id === id);
   }
 
-  function getSubjectName(id: string) {
-    return getSubject(id)?.name ?? id;
-  }
-
-  function getLifeZoneName(id: string) {
-    return lifeZones.find((z) => z.id === id)?.name ?? id;
-  }
-
-  function handleCategoryTabClick(categoryId: string) {
-    setSelectedCategoryTab(categoryId);
-    if (categoryId !== "all" && selectedSubject) {
-      const currentSub = getSubject(selectedSubject);
-      if (currentSub && currentSub.category !== categoryId) {
-        setSelectedSubject("");
-      }
-    }
+  function getLifeZoneName(id: string): string | undefined {
+    return lifeZones.find((z) => z.id === id)?.name;
   }
 
   const visibleSubjects =
-    selectedCategoryTab === "all"
+    appliedState.category === "all"
       ? subjects
-      : subjects.filter((sub) => sub.category === selectedCategoryTab);
+      : subjects.filter((sub) => sub.category === appliedState.category);
 
-  // Filter courses by category tab (course.category || subject.category) and search keyword (including customTopic)
-  const filteredCourses = courses.filter((c) => {
-    const subject = getSubject(c.subjectId);
-    const effectiveCategory = c.category || subject?.category;
-    if (selectedCategoryTab !== "all" && effectiveCategory !== selectedCategoryTab) {
-      return false;
-    }
-    if (!searchKeyword.trim()) return true;
-    const q = searchKeyword.toLowerCase();
-    const categoryMetaLabel =
-      SUBJECT_CATEGORIES.find((cat) => cat.id === effectiveCategory)?.label ?? "";
-    const titleMatch = c.learningGoal.toLowerCase().includes(q);
-    const descMatch = (c.sampleDescription ?? "").toLowerCase().includes(q);
-    const customTopicMatch = (c.customTopic ?? "").toLowerCase().includes(q);
-    const subjectMatch = (subject?.name ?? c.subjectId).toLowerCase().includes(q);
-    const categoryMatch = (subject?.categoryLabel ?? categoryMetaLabel).toLowerCase().includes(q);
-    return titleMatch || descMatch || customTopicMatch || subjectMatch || categoryMatch;
+  const selectedSubjectName = appliedState.subject
+    ? getSubject(appliedState.subject)?.name
+    : undefined;
+
+  const activeFiltersExist = hasActiveCourseFilters(appliedState);
+  const primaryLifeZoneLabel =
+    lifeZones[0]?.name ?? PNU_CAMPUS_OPTION.defaultLifeZoneName;
+
+  const chipStyle = (active: boolean) => ({
+    flexShrink: 0,
+    display: "inline-flex",
+    alignItems: "center",
+    gap: "6px",
+    padding: "8px 14px",
+    borderRadius: "9999px",
+    fontSize: "0.875rem",
+    fontWeight: active ? 600 : 500,
+    background: active ? "var(--brand, #1E5B45)" : "var(--surface, #FFFFFF)",
+    color: active ? "#FFFFFF" : "var(--ink-2, #4B5058)",
+    border: active
+      ? "1px solid var(--brand, #1E5B45)"
+      : "1px solid var(--line, #E5E3DB)",
+    cursor: "pointer",
+    transition: "background-color 180ms ease-out, color 180ms ease-out, border-color 180ms ease-out",
+    whiteSpace: "nowrap" as const,
   });
 
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: "32px" }}>
-      {/* Stitch 2._class_discovery Header Section */}
+    <div
+      style={{
+        display: "flex",
+        flexDirection: "column",
+        gap: "24px",
+        maxWidth: "1120px",
+        margin: "0 auto",
+        wordBreak: "keep-all",
+      }}
+    >
+      {/* 헤더 영역 */}
       <section style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
-        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: "10px" }}>
+        <div
+          style={{
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "space-between",
+            flexWrap: "wrap",
+            gap: "8px",
+          }}
+        >
           <div
             style={{
               display: "inline-flex",
               alignItems: "center",
               gap: "6px",
-              padding: "4px 14px",
-              borderRadius: "var(--radius-full)",
-              background: "var(--soft-lime)",
-              color: "var(--charcoal-deep)",
-              fontSize: "0.82rem",
-              fontWeight: 700,
+              padding: "4px 12px",
+              borderRadius: "9999px",
+              background: "var(--brand-soft, #E6F0EA)",
+              color: "var(--brand, #1E5B45)",
+              fontSize: "0.8125rem",
+              fontWeight: 600,
             }}
           >
-            <span className="material-symbols-outlined" style={{ fontSize: "16px" }}>
-              bolt
+            <span className="material-symbols-outlined" style={{ fontSize: "16px" }} aria-hidden="true">
+              menu_book
             </span>
-            <span>오늘 열린 대학생 전공 수업 {courses.length}개</span>
+            <span>등록된 전공 수업 {courses.length}개</span>
           </div>
-          <span style={{ fontSize: "0.82rem", color: "var(--text-muted)", fontWeight: 600 }}>
-            신촌 · 홍대 · 대학로 캠퍼스타운
+
+          <span
+            style={{
+              display: "inline-flex",
+              alignItems: "center",
+              gap: "4px",
+              fontSize: "0.8125rem",
+              color: "var(--ink-3, #6B7280)",
+              fontWeight: 500,
+            }}
+          >
+            <span className="material-symbols-outlined" style={{ fontSize: "16px" }} aria-hidden="true">
+              location_on
+            </span>
+            <span>{primaryLifeZoneLabel}</span>
           </span>
         </div>
 
         <h1
           style={{
-            fontSize: "clamp(1.8rem, 4vw, 2.4rem)",
-            fontWeight: 800,
-            letterSpacing: "-0.03em",
-            color: "var(--charcoal-deep)",
+            fontSize: "clamp(1.75rem, 3.5vw, 2.5rem)",
+            fontWeight: 700,
+            lineHeight: 1.2,
+            letterSpacing: "-0.02em",
+            color: "var(--ink, #14161A)",
             margin: 0,
           }}
         >
-          뭐 배워볼까?
+          전공 수업 검색
         </h1>
+        <p
+          style={{
+            fontSize: "0.9375rem",
+            color: "var(--ink-2, #4B5058)",
+            margin: 0,
+            lineHeight: 1.6,
+          }}
+        >
+          배우고 싶은 과목, 세부 주제, 툴 이름으로 바로 찾아보세요. 동의어와 영문 약어도 함께 검색됩니다.
+        </p>
       </section>
 
-      {/* Modern Search Bar */}
-      <section>
-        <div className="cmt-search-bar" style={{ padding: "8px 12px 8px 20px" }}>
+      {/* 1순위: 키워드 검색창 */}
+      <section aria-label="전공 수업 키워드 검색" style={{ display: "flex", flexDirection: "column", gap: "10px" }}>
+        <form
+          onSubmit={handleSearchSubmit}
+          role="search"
+          style={{
+            display: "flex",
+            alignItems: "center",
+            gap: "8px",
+            width: "100%",
+            padding: "8px 8px 8px 16px",
+            background: "var(--surface, #FFFFFF)",
+            border: "1px solid var(--line-strong, #C9C6BC)",
+            borderRadius: "12px",
+            boxShadow:
+              "0 1px 2px rgba(20, 22, 26, 0.04), 0 8px 24px -16px rgba(20, 22, 26, 0.12)",
+          }}
+        >
           <span
             className="material-symbols-outlined"
-            style={{ color: "var(--charcoal-muted)", marginRight: "12px", fontSize: "22px" }}
+            style={{ color: "var(--ink-3, #6B7280)", fontSize: "22px", flexShrink: 0 }}
+            aria-hidden="true"
           >
             search
           </span>
           <input
-            type="text"
-            value={searchKeyword}
-            onChange={(e) => setSearchKeyword(e.target.value)}
-            placeholder="수업을 검색해보세요 (예: 파이썬, 피그마, 알고리즘)"
-            className="cmt-search-bar__input"
-            aria-label="수업 검색"
+            type="search"
+            name="q"
+            value={searchInput}
+            maxLength={COURSE_SEARCH_MAX_LENGTH}
+            onChange={(e) => setSearchInput(e.target.value)}
+            placeholder="과목·주제·툴 검색 (예: 자구, 피그마, 파이썬, 미시경제학)"
+            aria-label="수업 키워드 검색"
+            style={{
+              flex: 1,
+              minWidth: 0,
+              border: "none",
+              background: "transparent",
+              fontSize: "1rem",
+              lineHeight: 1.5,
+              color: "var(--ink, #14161A)",
+              outline: "none",
+              padding: "6px 0",
+            }}
           />
-          {searchKeyword && (
+          {searchInput && (
             <button
               type="button"
-              onClick={() => setSearchKeyword("")}
+              onClick={handleClearKeyword}
+              aria-label="검색어 지우기"
               style={{
                 border: "none",
-                background: "var(--bg-ivory)",
-                color: "var(--text-muted)",
-                borderRadius: "50%",
-                width: "28px",
-                height: "28px",
-                display: "flex",
+                background: "var(--surface-subtle, #F3F2EC)",
+                color: "var(--ink-2, #4B5058)",
+                borderRadius: "9999px",
+                width: "32px",
+                height: "32px",
+                display: "inline-flex",
                 alignItems: "center",
                 justifyContent: "center",
                 cursor: "pointer",
-                marginRight: "8px",
+                flexShrink: 0,
               }}
             >
-              <span className="material-symbols-outlined" style={{ fontSize: "16px" }}>close</span>
+              <span className="material-symbols-outlined" style={{ fontSize: "18px" }}>
+                close
+              </span>
             </button>
           )}
-        </div>
-      </section>
+          <button
+            type="submit"
+            style={{
+              border: "none",
+              background: "var(--brand, #1E5B45)",
+              color: "#FFFFFF",
+              borderRadius: "10px",
+              padding: "10px 18px",
+              fontSize: "0.9375rem",
+              fontWeight: 600,
+              cursor: "pointer",
+              flexShrink: 0,
+              whiteSpace: "nowrap",
+            }}
+          >
+            검색
+          </button>
+        </form>
 
-      {/* Horizontal Category Chips */}
-      <section style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
-        <div style={{ display: "flex", gap: "8px", overflowX: "auto", paddingBottom: "4px" }}>
-          {SUBJECT_CATEGORIES.map((cat) => (
-            <button
-              key={cat.id}
-              type="button"
-              onClick={() => handleCategoryTabClick(cat.id)}
-              className={`category-chip ${
-                selectedCategoryTab === cat.id ? "category-chip--active" : ""
-              }`}
-            >
-              {cat.label}
-            </button>
-          ))}
-        </div>
-
-        {/* Secondary Compact Filter Pills Row */}
+        {/* 추천 검색어 예시 칩 */}
         <div
           style={{
             display: "flex",
-            gap: "10px",
             alignItems: "center",
+            gap: "8px",
             flexWrap: "wrap",
-            padding: "12px 18px",
-            background: "var(--bg-surface)",
-            borderRadius: "var(--radius-full)",
-            boxShadow: "var(--shadow-xs)",
-            border: "1px solid var(--border-subtle)",
+            fontSize: "0.8125rem",
+            color: "var(--ink-3, #6B7280)",
           }}
         >
-          <div style={{ display: "flex", alignItems: "center", gap: "6px" }}>
-            <span className="material-symbols-outlined" style={{ fontSize: "18px", color: "var(--primary-olive)" }}>
-              filter_list
-            </span>
-            <span style={{ fontSize: "0.82rem", fontWeight: 700, color: "var(--charcoal-deep)" }}>
-              세부 필터:
-            </span>
-          </div>
-
-          <div style={{ display: "flex", alignItems: "center", gap: "6px" }}>
-            <select
-              id="filter-subject"
-              value={selectedSubject}
-              onChange={(e) => setSelectedSubject(e.target.value)}
-              className="cmt-form-field__select"
+          <span style={{ fontWeight: 500 }}>예시 키워드:</span>
+          {SEARCH_SUGGESTION_KEYWORDS.map((keyword) => (
+            <button
+              key={keyword}
+              type="button"
+              onClick={() => handleSuggestionClick(keyword)}
               style={{
-                fontSize: "0.82rem",
-                padding: "6px 12px",
-                borderRadius: "var(--radius-full)",
-                background: "var(--bg-ivory)",
-                border: "none",
-                fontWeight: 600,
+                border: "1px solid var(--line, #E5E3DB)",
+                background: "var(--surface-subtle, #F3F2EC)",
+                color: "var(--ink-2, #4B5058)",
+                borderRadius: "9999px",
+                padding: "4px 12px",
+                fontSize: "0.8125rem",
+                fontWeight: 500,
+                cursor: "pointer",
               }}
             >
-              <option value="">
-                {selectedCategoryTab === "all"
-                  ? "전공·분야 전체"
-                  : `${SUBJECT_CATEGORIES.find((c) => c.id === selectedCategoryTab)?.label ?? "선택 분야"} 전체`}
-              </option>
-              {visibleSubjects.map((sub) => (
-                <option key={sub.id} value={sub.id}>
-                  {selectedCategoryTab === "all" && sub.categoryLabel
-                    ? `[${sub.categoryLabel}] ${sub.name}`
-                    : sub.name}
-                </option>
-              ))}
-            </select>
+              {keyword}
+            </button>
+          ))}
+        </div>
+      </section>
+
+      {/* 필터 칩 영역: 7대 계열 · 수업 형식 · 캠퍼스/생활권 · 접힌 과목 선택 */}
+      <section
+        aria-label="수업 필터"
+        style={{
+          display: "flex",
+          flexDirection: "column",
+          gap: "12px",
+          padding: "16px",
+          background: "var(--surface, #FFFFFF)",
+          borderRadius: "16px",
+          border: "1px solid var(--line, #E5E3DB)",
+        }}
+      >
+        {/* 7대 계열 필터 칩 */}
+        <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
+          <span style={{ fontSize: "0.8125rem", fontWeight: 600, color: "var(--ink-3, #6B7280)" }}>
+            계열
+          </span>
+          <div
+            style={{
+              display: "flex",
+              gap: "8px",
+              overflowX: "auto",
+              paddingBottom: "4px",
+              WebkitOverflowScrolling: "touch",
+            }}
+          >
+            {SUBJECT_CATEGORIES.map((cat) => (
+              <button
+                key={cat.id}
+                type="button"
+                aria-pressed={appliedState.category === cat.id}
+                onClick={() => handleCategoryClick(cat.id)}
+                style={chipStyle(appliedState.category === cat.id)}
+              >
+                {cat.label}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {/* 수업 형식 + 캠퍼스 / 생활권 칩 */}
+        <div
+          style={{
+            display: "flex",
+            flexWrap: "wrap",
+            alignItems: "center",
+            gap: "12px 20px",
+            paddingTop: "12px",
+            borderTop: "1px solid var(--line, #E5E3DB)",
+          }}
+        >
+          <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
+            <span style={{ fontSize: "0.8125rem", fontWeight: 600, color: "var(--ink-3, #6B7280)" }}>
+              수업 형식
+            </span>
+            {CLASS_FORMAT_OPTIONS.map((option) => (
+              <button
+                key={option.id || "all-format"}
+                type="button"
+                aria-pressed={appliedState.classFormat === option.id}
+                onClick={() => handleClassFormatClick(option.id)}
+                style={chipStyle(appliedState.classFormat === option.id)}
+              >
+                {option.label}
+              </button>
+            ))}
           </div>
 
-          <div style={{ display: "flex", alignItems: "center", gap: "6px" }}>
-            <select
-              id="filter-lifezone"
-              value={selectedLifeZone}
-              onChange={(e) => setSelectedLifeZone(e.target.value)}
-              className="cmt-form-field__select"
+          <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
+            <span style={{ fontSize: "0.8125rem", fontWeight: 600, color: "var(--ink-3, #6B7280)" }}>
+              캠퍼스 · 생활권
+            </span>
+            {CAMPUS_FILTER_OPTIONS.map((campus) => (
+              <button
+                key={campus.id}
+                type="button"
+                aria-pressed={appliedState.campusId === campus.id}
+                onClick={() => handleCampusClick(campus.id)}
+                style={chipStyle(appliedState.campusId === campus.id)}
+              >
+                <span className="material-symbols-outlined" style={{ fontSize: "16px" }} aria-hidden="true">
+                  apartment
+                </span>
+                <span>{campus.name}</span>
+              </button>
+            ))}
+            {lifeZones.map((zone) => (
+              <button
+                key={zone.id}
+                type="button"
+                aria-pressed={appliedState.lifeZoneId === zone.id}
+                onClick={() => handleLifeZoneClick(zone.id)}
+                style={chipStyle(appliedState.lifeZoneId === zone.id)}
+              >
+                <span className="material-symbols-outlined" style={{ fontSize: "16px" }} aria-hidden="true">
+                  location_on
+                </span>
+                <span>{zone.name}</span>
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {/* 과목 드롭다운 격하 (기본 접힘) + 필터 초기화 */}
+        <div
+          style={{
+            display: "flex",
+            alignItems: "flex-start",
+            justifyContent: "space-between",
+            flexWrap: "wrap",
+            gap: "12px",
+            paddingTop: "12px",
+            borderTop: "1px solid var(--line, #E5E3DB)",
+          }}
+        >
+          <details style={{ flex: "1 1 280px" }}>
+            <summary
               style={{
-                fontSize: "0.82rem",
-                padding: "6px 12px",
-                borderRadius: "var(--radius-full)",
-                background: "var(--bg-ivory)",
-                border: "none",
-                fontWeight: 600,
+                cursor: "pointer",
+                fontSize: "0.875rem",
+                fontWeight: 500,
+                color: "var(--ink-2, #4B5058)",
+                listStylePosition: "outside",
               }}
             >
-              <option value="">생활권 전체</option>
-              {lifeZones.map((z) => (
-                <option key={z.id} value={z.id}>
-                  {z.name}
+              과목 선택(선택사항, 접힘)
+              {selectedSubjectName ? ` — 선택됨: ${selectedSubjectName}` : ""}
+            </summary>
+            <div style={{ marginTop: "10px", display: "flex", flexDirection: "column", gap: "6px" }}>
+              <label
+                htmlFor="filter-subject"
+                style={{ fontSize: "0.8125rem", fontWeight: 500, color: "var(--ink-3, #6B7280)" }}
+              >
+                세부 과목으로 좁히기
+              </label>
+              <select
+                id="filter-subject"
+                value={appliedState.subject}
+                onChange={(e) => handleSubjectChange(e.target.value)}
+                style={{
+                  width: "100%",
+                  maxWidth: "360px",
+                  padding: "10px 12px",
+                  fontSize: "1rem",
+                  borderRadius: "12px",
+                  border: "1px solid var(--line-strong, #C9C6BC)",
+                  background: "var(--surface, #FFFFFF)",
+                  color: "var(--ink, #14161A)",
+                }}
+              >
+                <option value="">
+                  {appliedState.category === "all"
+                    ? "과목 전체"
+                    : `${SUBJECT_CATEGORIES.find((c) => c.id === appliedState.category)?.label ?? "선택 계열"} 전체`}
                 </option>
-              ))}
-            </select>
-          </div>
+                {visibleSubjects.map((sub) => (
+                  <option key={sub.id} value={sub.id}>
+                    {appliedState.category === "all" && sub.categoryLabel
+                      ? `[${sub.categoryLabel}] ${sub.name}`
+                      : sub.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+          </details>
 
-          {(selectedCategoryTab !== "all" || selectedSubject || selectedLifeZone || searchKeyword) && (
+          {activeFiltersExist && (
             <button
               type="button"
-              onClick={() => {
-                setSelectedCategoryTab("all");
-                setSelectedSubject("");
-                setSelectedLifeZone("");
-                setSearchKeyword("");
-              }}
+              onClick={handleResetFilters}
               style={{
-                marginLeft: "auto",
-                border: "none",
-                background: "transparent",
-                color: "var(--text-muted)",
-                fontSize: "0.8rem",
-                fontWeight: 600,
+                border: "1px solid var(--line-strong, #C9C6BC)",
+                background: "var(--surface, #FFFFFF)",
+                color: "var(--ink-2, #4B5058)",
+                borderRadius: "12px",
+                padding: "8px 14px",
+                fontSize: "0.875rem",
+                fontWeight: 500,
                 cursor: "pointer",
-                textDecoration: "underline",
               }}
             >
               필터 초기화
@@ -323,328 +677,156 @@ function CoursesPageContent() {
         </div>
       </section>
 
-      {/* Error Banner */}
+      {/* 오류 안내 */}
       {errorText && (
         <div
+          role="alert"
           style={{
             padding: "16px",
-            borderRadius: "var(--radius-md)",
-            background: "var(--tone-critical-bg)",
-            color: "var(--tone-critical-text)",
-            fontSize: "0.88rem",
+            borderRadius: "12px",
+            background: "var(--danger-soft, #FEE2E2)",
+            color: "var(--danger, #B91C1C)",
+            border: "1px solid var(--danger, #B91C1C)",
+            fontSize: "0.9375rem",
           }}
         >
           {errorText}
         </div>
       )}
 
-      {/* Loading Skeleton / Classes Grid */}
+      {/* 로딩 / 빈 결과 / 수업 목록 */}
       {isLoading ? (
-        <div style={{ padding: "60px 0", textAlign: "center" }}>
-          <div className="cmt-button__spinner" style={{ width: "32px", height: "32px", margin: "0 auto 16px auto" }} />
-          <p style={{ color: "var(--text-muted)", fontSize: "0.92rem" }}>
-            캠퍼스 전공 수업을 불러오는 중입니다...
+        <div style={{ padding: "64px 0", textAlign: "center" }}>
+          <div
+            className="cmt-button__spinner"
+            style={{ width: "32px", height: "32px", margin: "0 auto 16px auto", color: "var(--brand, #1E5B45)" }}
+          />
+          <p style={{ color: "var(--ink-2, #4B5058)", fontSize: "0.9375rem" }}>
+            전공 수업을 불러오는 중입니다...
           </p>
         </div>
-      ) : errorText ? null : filteredCourses.length === 0 ? (
-        <div
+      ) : errorText ? null : courses.length === 0 ? (
+        <section
           style={{
             padding: "64px 24px",
             textAlign: "center",
-            background: "var(--bg-surface)",
-            borderRadius: "var(--radius-xl)",
-            border: "1px solid var(--border-subtle)",
+            background: "var(--surface, #FFFFFF)",
+            borderRadius: "16px",
+            border: "1px solid var(--line, #E5E3DB)",
+            boxShadow:
+              "0 1px 2px rgba(20, 22, 26, 0.04), 0 8px 24px -16px rgba(20, 22, 26, 0.12)",
           }}
         >
           <div
+            aria-hidden="true"
             style={{
               width: "56px",
               height: "56px",
               borderRadius: "50%",
-              background: "var(--bg-ivory)",
+              background: "var(--surface-subtle, #F3F2EC)",
               display: "flex",
               alignItems: "center",
               justifyContent: "center",
               margin: "0 auto 16px auto",
-              color: "var(--charcoal-deep)",
+              color: "var(--brand, #1E5B45)",
             }}
           >
             <span className="material-symbols-outlined" style={{ fontSize: "28px" }}>
               search_off
             </span>
           </div>
-          <h3 style={{ fontSize: "1.2rem", fontWeight: 800, marginBottom: "8px", color: "var(--charcoal-deep)" }}>
-            조건에 맞는 수업이 아직 없습니다
-          </h3>
-          <p style={{ color: "var(--text-muted)", fontSize: "0.9rem", marginBottom: "24px" }}>
-            필터를 조정해보시거나, 원하는 전공 수업을 직접 요청해보세요.
+          <h2
+            style={{
+              fontSize: "1.25rem",
+              fontWeight: 700,
+              margin: "0 0 8px 0",
+              color: "var(--ink, #14161A)",
+            }}
+          >
+            조건에 맞는 수업이 없어요
+          </h2>
+          <p
+            style={{
+              color: "var(--ink-2, #4B5058)",
+              fontSize: "0.9375rem",
+              margin: "0 auto 24px auto",
+              maxWidth: "460px",
+              lineHeight: 1.6,
+            }}
+          >
+            원하는 전공이나 주제가 아직 열리지 않았다면 학습 요청서를 남겨주세요. 조건에 맞는 튜터와 연결해 드립니다.
           </p>
-          <div style={{ display: "flex", gap: "10px", justifyContent: "center" }}>
-            <Link href="/learning-requests/new">
-              <Button variant="primary">맞춤 수업 요청 등록하기</Button>
+          <div style={{ display: "flex", gap: "12px", justifyContent: "center", flexWrap: "wrap" }}>
+            <Link
+              href="/learning-requests/new"
+              style={{
+                display: "inline-flex",
+                alignItems: "center",
+                justifyContent: "center",
+                padding: "12px 22px",
+                borderRadius: "12px",
+                background: "var(--brand, #1E5B45)",
+                color: "#FFFFFF",
+                fontSize: "0.9375rem",
+                fontWeight: 600,
+                textDecoration: "none",
+              }}
+            >
+              학습 요청서 남기기
             </Link>
-            <Link href="/recommendations">
-              <Button variant="secondary">AI 맞춤 추천 둘러보기</Button>
-            </Link>
-          </div>
-        </div>
-      ) : (
-        <div style={{ display: "flex", flexDirection: "column", gap: "18px" }}>
-          {filteredCourses.map((c) => {
-            const subject = getSubject(c.subjectId);
-            const subjectName = subject?.name ?? c.subjectId;
-            const effectiveCategory = c.category || subject?.category;
-            const categoryLabel =
-              subject?.categoryLabel ??
-              SUBJECT_CATEGORIES.find((cat) => cat.id === effectiveCategory)?.label;
-            const customTopic = c.customTopic?.trim() || null;
-            const effectiveCapacity = typeof c.capacity === "number" && c.capacity > 0 ? c.capacity : 1;
-            const isGroupClass = c.classFormat === "group" || effectiveCapacity > 1;
-            const formatBadgeLabel = isGroupClass
-              ? `1:N 그룹 (최대 ${effectiveCapacity}명)`
-              : "1:1 개인 과외";
-            const lifeZoneName = getLifeZoneName(c.lifeZoneId);
-
-            return (
-              <article
-                key={c.id}
-                className="cmt-card cmt-card--interactive"
+            {activeFiltersExist && (
+              <button
+                type="button"
+                onClick={handleResetFilters}
                 style={{
-                  padding: "24px",
-                  background: "var(--bg-surface)",
-                  display: "flex",
-                  flexDirection: "column",
-                  gap: "16px",
+                  padding: "12px 20px",
+                  borderRadius: "12px",
+                  background: "var(--surface, #FFFFFF)",
+                  color: "var(--ink, #14161A)",
+                  border: "1px solid var(--line-strong, #C9C6BC)",
+                  fontSize: "0.9375rem",
+                  fontWeight: 600,
+                  cursor: "pointer",
                 }}
               >
-                {/* Card Top: Badges and Price */}
-                <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: "8px" }}>
-                  <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
-                    {categoryLabel && (
-                      <span
-                        style={{
-                          padding: "3px 10px",
-                          borderRadius: "var(--radius-full)",
-                          background: "var(--bg-ivory)",
-                          color: "var(--text-muted)",
-                          fontSize: "0.74rem",
-                          fontWeight: 700,
-                          border: "1px solid var(--border-subtle)",
-                        }}
-                      >
-                        {categoryLabel}
-                      </span>
-                    )}
-                    <span
-                      style={{
-                        padding: "3px 10px",
-                        borderRadius: "var(--radius-full)",
-                        background: "var(--soft-lime)",
-                        color: "var(--charcoal-deep)",
-                        fontSize: "0.76rem",
-                        fontWeight: 700,
-                      }}
-                    >
-                      {customTopic ?? subjectName}
-                    </span>
-                    <span
-                      style={{
-                        padding: "3px 10px",
-                        borderRadius: "var(--radius-full)",
-                        background: isGroupClass ? "var(--charcoal-deep)" : "var(--bg-ivory)",
-                        color: isGroupClass ? "var(--electric-chartreuse)" : "var(--charcoal-deep)",
-                        fontSize: "0.74rem",
-                        fontWeight: 700,
-                        border: "1px solid var(--border-subtle)",
-                      }}
-                    >
-                      {formatBadgeLabel}
-                    </span>
-                    <FreelancerNotice variant="badge" />
-                    <VerificationBadges badges={tutorSummaries[c.tutorId]?.verificationBadges} />
-                    {(c.id.includes("python") || c.learningGoal.includes("파이썬")) && (
-                      <span
-                        style={{
-                          display: "inline-flex",
-                          alignItems: "center",
-                          gap: "3px",
-                          padding: "3px 8px",
-                          borderRadius: "var(--radius-full)",
-                          background: "var(--electric-chartreuse, #D4FF00)",
-                          color: "var(--charcoal-deep, #1E201E)",
-                          fontSize: "0.72rem",
-                          fontWeight: 800,
-                          border: "1.5px solid var(--charcoal-deep, #1E201E)",
-                          boxShadow: "1px 1px 0px rgba(0,0,0,0.8)",
-                        }}
-                      >
-                        <span className="material-symbols-outlined" style={{ fontSize: "13px", fontWeight: "bold" }}>
-                          bolt
-                        </span>
-                        추천
-                      </span>
-                    )}
-                  </div>
-                  <div style={{ textAlign: "right" }}>
-                    <span style={{ fontSize: "1.25rem", fontWeight: 800, color: "var(--charcoal-deep)" }}>
-                      {c.askingPrice.toLocaleString()}원
-                    </span>
-                    <span style={{ fontSize: "0.78rem", color: "var(--text-muted)", marginLeft: "3px" }}>
-                      /시간
-                    </span>
-                  </div>
-                </div>
+                필터 초기화
+              </button>
+            )}
+          </div>
+        </section>
+      ) : (
+        <div style={{ display: "flex", flexDirection: "column", gap: "16px" }}>
+          {courses.map((course) => (
+            <CourseSearchCard
+              key={course.id}
+              course={course}
+              subject={getSubject(course.subjectId)}
+              lifeZoneName={getLifeZoneName(course.lifeZoneId)}
+              tutorSummary={tutorSummaries[course.tutorId]}
+            />
+          ))}
 
-                {/* Tutor Info & Title */}
-                <div style={{ display: "flex", alignItems: "center", gap: "16px" }}>
-                  <div
-                    style={{
-                      width: "52px",
-                      height: "52px",
-                      borderRadius: "50%",
-                      background: "var(--bg-ivory)",
-                      display: "flex",
-                      alignItems: "center",
-                      justifyContent: "center",
-                      flexShrink: 0,
-                      position: "relative",
-                      border: "1px solid var(--border-subtle)",
-                    }}
-                  >
-                    <span className="material-symbols-outlined" style={{ fontSize: "28px", color: "var(--charcoal-deep)" }}>
-                      person
-                    </span>
-                    <div
-                      style={{
-                        position: "absolute",
-                        bottom: "-2px",
-                        right: "-2px",
-                        width: "20px",
-                        height: "20px",
-                        borderRadius: "50%",
-                        background: "var(--electric-chartreuse)",
-                        display: "flex",
-                        alignItems: "center",
-                        justifyContent: "center",
-                        color: "var(--charcoal-deep)",
-                      }}
-                    >
-                      <span className="material-symbols-outlined" style={{ fontSize: "12px", fontWeight: "bold" }}>
-                        school
-                      </span>
-                    </div>
-                  </div>
-                  <div style={{ flex: 1, minWidth: 0 }}>
-                    {customTopic && (
-                      <div
-                        style={{
-                          fontSize: "0.78rem",
-                          fontWeight: 700,
-                          color: "var(--primary-olive)",
-                          marginBottom: "4px",
-                        }}
-                      >
-                        세부 분야: {customTopic}
-                      </div>
-                    )}
-                    <h2
-                      style={{
-                        fontSize: "1.15rem",
-                        fontWeight: 800,
-                        color: "var(--charcoal-deep)",
-                        lineHeight: 1.35,
-                        margin: 0,
-                      }}
-                    >
-                      {c.learningGoal}
-                    </h2>
-                    <p style={{ fontSize: "0.82rem", color: "var(--text-muted)", margin: "4px 0 0 0" }}>
-                      {tutorSummaries[c.tutorId]?.displayName ?? `교육자-${c.tutorId.slice(-4)}`}
-                    </p>
-                  </div>
-                </div>
-
-                {/* Description Snippet */}
-                {c.sampleDescription && (
-                  <p
-                    style={{
-                      fontSize: "0.88rem",
-                      color: "var(--text-muted)",
-                      lineHeight: 1.6,
-                      margin: 0,
-                      display: "-webkit-box",
-                      WebkitLineClamp: 2,
-                      WebkitBoxOrient: "vertical",
-                      overflow: "hidden",
-                    }}
-                  >
-                    {c.sampleDescription}
-                  </p>
-                )}
-
-                {/* Stitch Information Chips Grid: WHAT, WHEN, WHERE, HOW MUCH */}
-                <div
-                  style={{
-                    display: "grid",
-                    gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))",
-                    gap: "10px",
-                    padding: "12px 16px",
-                    borderRadius: "var(--radius-md)",
-                    background: "var(--bg-ivory)",
-                    fontSize: "0.82rem",
-                  }}
-                >
-                  <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
-                    <span className="material-symbols-outlined" style={{ fontSize: "18px", color: "var(--primary-olive)" }}>
-                      schedule
-                    </span>
-                    <div>
-                      <div style={{ fontSize: "0.72rem", color: "var(--text-dim)" }}>수업 시간</div>
-                      <div style={{ fontWeight: 700, color: "var(--charcoal-deep)" }}>
-                        {c.totalMinutes ?? 60}분 집중 ({isGroupClass ? "그룹 협의" : "1:1 협의"})
-                      </div>
-                    </div>
-                  </div>
-
-                  <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
-                    <span className="material-symbols-outlined" style={{ fontSize: "18px", color: "var(--primary-olive)" }}>
-                      location_on
-                    </span>
-                    <div>
-                      <div style={{ fontSize: "0.72rem", color: "var(--text-dim)" }}>진행 생활권</div>
-                      <div style={{ fontWeight: 700, color: "var(--charcoal-deep)" }}>
-                        {lifeZoneName || "신촌/홍대"}
-                      </div>
-                    </div>
-                  </div>
-
-                  <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
-                    <span className="material-symbols-outlined" style={{ fontSize: "18px", color: "var(--primary-olive)" }}>
-                      groups
-                    </span>
-                    <div>
-                      <div style={{ fontSize: "0.72rem", color: "var(--text-dim)" }}>수업 형태 · 정원</div>
-                      <div style={{ fontWeight: 700, color: "var(--charcoal-deep)" }}>
-                        {formatBadgeLabel}
-                      </div>
-                    </div>
-                  </div>
-                </div>
-
-                {/* Actions */}
-                <div style={{ display: "flex", justifyContent: "flex-end", gap: "10px", paddingTop: "4px" }}>
-                  <Link href={`/courses/${c.id}`}>
-                    <Button variant="primary" size="sm">
-                      <span>{isGroupClass ? "수업 상세 및 그룹 참여" : "수업 상세 및 1:1 협의"}</span>
-                      <span className="material-symbols-outlined" style={{ fontSize: "16px" }}>
-                        arrow_forward
-                      </span>
-                    </Button>
-                  </Link>
-                </div>
-              </article>
-            );
-          })}
+          {nextCursor && (
+            <div style={{ display: "flex", justifyContent: "center", paddingTop: "8px" }}>
+              <button
+                type="button"
+                onClick={() => void handleLoadMore()}
+                disabled={isLoadingMore}
+                style={{
+                  padding: "12px 24px",
+                  borderRadius: "12px",
+                  background: "var(--surface, #FFFFFF)",
+                  color: "var(--ink, #14161A)",
+                  border: "1px solid var(--line-strong, #C9C6BC)",
+                  fontSize: "0.9375rem",
+                  fontWeight: 600,
+                  cursor: isLoadingMore ? "progress" : "pointer",
+                }}
+              >
+                {isLoadingMore ? "불러오는 중..." : "수업 더 보기"}
+              </button>
+            </div>
+          )}
         </div>
       )}
     </div>
@@ -655,8 +837,8 @@ export default function CoursesPage() {
   return (
     <Suspense
       fallback={
-        <div style={{ padding: "48px 0", textAlign: "center", color: "var(--text-muted)" }}>
-          수업 목록을 불러오는 중입니다...
+        <div style={{ padding: "48px 0", textAlign: "center", color: "var(--ink-2, #4B5058)" }}>
+          전공 수업 목록을 불러오는 중입니다...
         </div>
       }
     >

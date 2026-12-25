@@ -12,7 +12,13 @@ import {
   isPubliclyVisible,
   TimeWindow,
 } from "./course.types";
-import { CoursesRepository, CreateCourseInput, ListPublicCoursesFilter, UpdateCourseInput } from "./courses.repository";
+import {
+  CoursesRepository,
+  CreateCourseInput,
+  ListPublicCoursesFilter,
+  UpdateCourseInput,
+  validateListPublicFilter,
+} from "./courses.repository";
 
 export interface CandidateQuery {
   subjectId?: string;
@@ -70,7 +76,21 @@ export class CourseService {
   ) {}
 
   listPublic(filter: ListPublicCoursesFilter) {
-    return this.courses.listPublic(filter);
+    const sanitized: ListPublicCoursesFilter = {
+      ...filter,
+      subjectId: filter.subjectId || undefined,
+      lifeZoneId: filter.lifeZoneId || undefined,
+      cursor: filter.cursor || undefined,
+      campusId: filter.campusId?.trim() || undefined,
+      category: ((filter.category as string | undefined) === "" ? undefined : filter.category) as
+        | ListPublicCoursesFilter["category"]
+        | undefined,
+      classFormat: ((filter.classFormat as string | undefined) === "" ? undefined : filter.classFormat) as
+        | ListPublicCoursesFilter["classFormat"]
+        | undefined,
+    };
+    validateListPublicFilter(sanitized);
+    return this.courses.listPublic(sanitized);
   }
 
   /** 공개(published) 수업만 돌려준다. 없거나 비공개면 404. */

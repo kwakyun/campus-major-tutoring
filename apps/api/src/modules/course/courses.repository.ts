@@ -1,6 +1,8 @@
-import { Injectable } from "@nestjs/common";
+import { Injectable, Optional } from "@nestjs/common";
 import { DomainError } from "../../common/errors";
 import { ResettableForTest } from "../../common/resettable";
+import { normalizeSearchQuery, SEARCH_WEIGHTS } from "../../common/search/query-normalizer";
+import { ReferenceService } from "../reference/reference.service";
 import {
   COURSE_STATUS_TRANSITIONS,
   ClassFormat,
@@ -10,6 +12,7 @@ import {
 } from "./course.types";
 import type {
   CourseCategory,
+  CoursesRepositoryPort,
   CreateCourseInput,
   ListPublicCoursesFilter,
   PublicCoursePage,
@@ -316,7 +319,7 @@ const SEED_COURSES: SeedCourseInput[] = [
   },
 ];
 
-const SEED_CATEGORY_BY_SUBJECT: Record<string, string> = {
+const SEED_CATEGORY_BY_SUBJECT: Record<string, CourseCategory> = {
   [SEED_SUBJECT_PYTHON]: "it",
   [SEED_SUBJECT_CS]: "it",
   [SEED_SUBJECT_FULLSTACK]: "it",
@@ -329,20 +332,99 @@ const SEED_CATEGORY_BY_SUBJECT: Record<string, string> = {
   [SEED_SUBJECT_CAREER]: "career",
 };
 
+const FALLBACK_CATEGORY_LABELS: Readonly<Record<CourseCategory, string>> = {
+  it: "IT · 소프트웨어",
+  eng: "공학 · 자연과학",
+  biz: "경영 · 경제 · 상경",
+  hum: "인문 · 사회 · 법학",
+  design: "디자인 · 미디어",
+  lang: "어학 · 글로벌",
+  career: "취업 · 직무 실무",
+};
+
+const FALLBACK_CAMPUS_LIFE_ZONES: Readonly<Record<string, readonly string[]>> = {
+  "00000000-0000-0000-0000-000000000001": [SEED_LIFE_ZONE_MAIN],
+};
+
+export const VALID_COURSE_CATEGORIES: ReadonlySet<CourseCategory> = new Set<CourseCategory>([
+  "it",
+  "eng",
+  "biz",
+  "hum",
+  "design",
+  "lang",
+  "career",
+]);
+
+export const VALID_CLASS_FORMATS: ReadonlySet<ClassFormat> = new Set<ClassFormat>([
+  "one_on_one",
+  "group",
+]);
+
+export const MAX_SEARCH_QUERY_LENGTH = 100;
+
+export function validateListPublicFilter(filter: ListPublicCoursesFilter): void {
+  if (filter.q !== undefined && filter.q.length > MAX_SEARCH_QUERY_LENGTH) {
+    throw new DomainError(
+      "VALIDATION_ERROR",
+      `검색어(q)는 최대 ${MAX_SEARCH_QUERY_LENGTH}자까지 입력할 수 있습니다.`,
+    );
+  }
+  if (
+    filter.category !== undefined &&
+    (filter.category as string) !== "" &&
+    !VALID_COURSE_CATEGORIES.has(filter.category)
+  ) {
+    throw new DomainError(
+      "VALIDATION_ERROR",
+      "category는 it, eng, biz, hum, design, lang, career 중 하나여야 합니다.",
+    );
+  }
+  if (
+    filter.classFormat !== undefined &&
+    (filter.classFormat as string) !== "" &&
+    !VALID_CLASS_FORMATS.has(filter.classFormat)
+  ) {
+    throw new DomainError(
+      "VALIDATION_ERROR",
+      "classFormat은 one_on_one 또는 group이어야 합니다.",
+    );
+  }
+}
+
+function normalizeSearchableField(text: string | null | undefined): string {
+  if (!text) return "";
+  return text.normalize("NFKC").toLowerCase().replace(/\s+/g, " ").trim();
+}
+
+function escapeRegExp(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+function matchesSearchTerm(normalizedField: string, term: string): boolean {
+  if (!normalizedField || !term) return false;
+  // 1~2글자 영문/숫자 약어(예: r, os, ui, ux, db)는 다른 영단어 내부 오탐을 막기 위해 영숫자 경계로 매칭한다.
+  if (/^[a-z0-9]{1,2}$/.test(term)) {
+    const boundaryRe = new RegExp(`(?<![a-z0-9])${escapeRegExp(term)}(?![a-z0-9])`);
+    return boundaryRe.test(normalizedField);
+  }
+  return normalizedField.includes(term);
+}
+
 function resolveClassFormat(capacity: number, requested?: ClassFormat): ClassFormat {
   if (capacity > 1) return "group";
   return requested === "group" ? "group" : "one_on_one";
 }
 
 @Injectable()
-export class CoursesRepository implements ResettableForTest {
+export class CoursesRepository implements CoursesRepositoryPort, ResettableForTest {
   private courses = new Map<string, CourseRecord>();
   private curriculumVersions: CurriculumVersionRecord[] = [];
   // course-seed-*는 별도 문자열 접두어를 쓰지만, 향후 실제 생성 ID(course-N)와 절대
   // 겹치지 않도록 seq를 넉넉히 띄워서 시작한다.
   private seq = 1000;
 
-  constructor() {
+  constructor(@Optional() private readonly reference?: ReferenceService) {
     this.resetForTest();
   }
 
@@ -458,14 +540,102 @@ export class CoursesRepository implements ResettableForTest {
     return record;
   }
 
-  listPublic(filter: ListPublicCoursesFilter): { items: CourseRecord[]; nextCursor: string | null } {
+  private resolveEffectiveCategory(course: CourseRecord): string | null {
+    if (course.category) return course.category;
+    const subject = this.reference?.findSubjectById(course.subjectId);
+    if (subject?.category) return subject.category;
+    return SEED_CATEGORY_BY_SUBJECT[course.subjectId] ?? null;
+  }
+
+  private resolveSubjectName(subjectId: string): string {
+    return this.reference?.findSubjectById(subjectId)?.name ?? "";
+  }
+
+  private resolveCategoryLabel(category: string | null): string {
+    if (!category) return "";
+    const fromRef = this.reference?.findCategoryLabel(category);
+    if (fromRef) return fromRef;
+    return FALLBACK_CATEGORY_LABELS[category as CourseCategory] ?? "";
+  }
+
+  private resolveCampusLifeZoneIds(campusId: string): readonly string[] {
+    if (this.reference) {
+      return this.reference.findLifeZoneIdsByCampusId(campusId);
+    }
+    return FALLBACK_CAMPUS_LIFE_ZONES[campusId] ?? [];
+  }
+
+  private scoreCourse(course: CourseRecord, expandedTerms: readonly string[]): number {
+    const titleText = normalizeSearchableField(course.learningGoal);
+    const customTopicText = normalizeSearchableField(course.customTopic);
+    const subjectNameText = normalizeSearchableField(this.resolveSubjectName(course.subjectId));
+    const descriptionText = normalizeSearchableField(
+      [course.sampleDescription, course.targetAudience, course.expectedOutcome]
+        .filter((part): part is string => Boolean(part))
+        .join(" "),
+    );
+    const effectiveCategory = this.resolveEffectiveCategory(course);
+    const categoryText = normalizeSearchableField(
+      [effectiveCategory, this.resolveCategoryLabel(effectiveCategory)]
+        .filter((part): part is string => Boolean(part))
+        .join(" "),
+    );
+
+    let score = 0;
+    for (const term of expandedTerms) {
+      if (matchesSearchTerm(titleText, term)) score += SEARCH_WEIGHTS.title;
+      if (matchesSearchTerm(customTopicText, term)) score += SEARCH_WEIGHTS.customTopic;
+      if (matchesSearchTerm(subjectNameText, term)) score += SEARCH_WEIGHTS.subjectName;
+      if (matchesSearchTerm(descriptionText, term)) score += SEARCH_WEIGHTS.description;
+      if (matchesSearchTerm(categoryText, term)) score += SEARCH_WEIGHTS.category;
+    }
+    return score;
+  }
+
+  listPublic(filter: ListPublicCoursesFilter): PublicCoursePage {
+    validateListPublicFilter(filter);
+
     const limit = filter.limit && filter.limit > 0 ? Math.min(filter.limit, 50) : 20;
     let items = [...this.courses.values()].filter((c) => c.status === "published");
 
     if (filter.subjectId) items = items.filter((c) => c.subjectId === filter.subjectId);
     if (filter.lifeZoneId) items = items.filter((c) => c.lifeZoneId === filter.lifeZoneId);
 
-    items.sort((a, b) => a.id.localeCompare(b.id));
+    const trimmedCampusId = filter.campusId?.trim();
+    if (trimmedCampusId) {
+      const campusLifeZoneIds = this.resolveCampusLifeZoneIds(trimmedCampusId);
+      items = items.filter((c) => campusLifeZoneIds.includes(c.lifeZoneId));
+    }
+
+    if (filter.category) {
+      items = items.filter((c) => this.resolveEffectiveCategory(c) === filter.category);
+    }
+
+    if (filter.classFormat) {
+      items = items.filter((c) => {
+        const effectiveFormat = c.classFormat ?? ((c.capacity ?? 1) > 1 ? "group" : "one_on_one");
+        return effectiveFormat === filter.classFormat;
+      });
+    }
+
+    const parsedQuery = normalizeSearchQuery(filter.q);
+    if (parsedQuery.expandedTerms.length > 0) {
+      const scored = items
+        .map((course) => ({
+          course,
+          score: this.scoreCourse(course, parsedQuery.expandedTerms),
+        }))
+        .filter((entry) => entry.score > 0);
+
+      scored.sort((a, b) => {
+        if (b.score !== a.score) return b.score - a.score;
+        return a.course.id.localeCompare(b.course.id);
+      });
+
+      items = scored.map((entry) => entry.course);
+    } else {
+      items.sort((a, b) => a.id.localeCompare(b.id));
+    }
 
     const startIndex = filter.cursor ? items.findIndex((c) => c.id === filter.cursor) + 1 : 0;
     const page = items.slice(startIndex, startIndex + limit);

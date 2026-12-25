@@ -25,6 +25,9 @@ import { Injectable } from "@nestjs/common";
  * 다른 인메모리 저장소의 더미 시드가 이 과목을 실제로 사용한다
  * (docs/backend/course-discovery.md §10 참고).
  */
+export const PNU_CAMPUS_ID = "00000000-0000-0000-0000-000000000001";
+export const PNU_MAIN_LIFE_ZONE_ID = "00000000-0000-0000-0000-000000000101";
+
 export interface Subject {
   id: string;
   name: string;
@@ -32,9 +35,20 @@ export interface Subject {
   categoryLabel: string;
 }
 
+export interface Campus {
+  id: string;
+  code: string;
+  name: string;
+  region: string;
+  lifeZoneIds: string[];
+}
+
 export interface LifeZone {
   id: string;
+  code: string;
   name: string;
+  campusId: string;
+  campusAffiliations: string[];
 }
 
 @Injectable()
@@ -75,16 +89,53 @@ export class ReferenceDataRepository {
     { id: "00000000-0000-0000-0000-000000000220", name: "포트폴리오·프로젝트 멘토링", category: "career", categoryLabel: "취업 · 직무 실무" },
   ];
 
+  private readonly campuses: Campus[] = [
+    {
+      id: PNU_CAMPUS_ID,
+      code: "pnu",
+      name: "부산대학교",
+      region: "부산",
+      lifeZoneIds: [PNU_MAIN_LIFE_ZONE_ID],
+    },
+  ];
+
   private readonly lifeZones: LifeZone[] = [
-    { id: "00000000-0000-0000-0000-000000000101", name: "부산대학교 정문~부산대역 생활권" },
+    {
+      id: PNU_MAIN_LIFE_ZONE_ID,
+      code: "pnu-main",
+      name: "부산대학교 정문~부산대역 생활권",
+      campusId: PNU_CAMPUS_ID,
+      campusAffiliations: [PNU_CAMPUS_ID],
+    },
   ];
 
   listSubjects(): Subject[] {
     return [...this.subjects];
   }
 
+  listCampuses(): Campus[] {
+    return this.campuses.map((c) => ({ ...c, lifeZoneIds: [...c.lifeZoneIds] }));
+  }
+
+  findCampusById(id: string): Campus | undefined {
+    const campus = this.campuses.find((c) => c.id === id);
+    return campus ? { ...campus, lifeZoneIds: [...campus.lifeZoneIds] } : undefined;
+  }
+
+  campusExists(id: string): boolean {
+    return this.campuses.some((c) => c.id === id);
+  }
+
+  findLifeZoneIdsByCampusId(campusId: string): string[] {
+    const campus = this.campuses.find((c) => c.id === campusId);
+    return campus ? [...campus.lifeZoneIds] : [];
+  }
+
   listLifeZones(): LifeZone[] {
-    return [...this.lifeZones];
+    return this.lifeZones.map((z) => ({
+      ...z,
+      campusAffiliations: [...z.campusAffiliations],
+    }));
   }
 
   subjectExists(id: string): boolean {
@@ -97,6 +148,10 @@ export class ReferenceDataRepository {
 
   isValidCategory(category: string): boolean {
     return this.subjects.some((s) => s.category === category);
+  }
+
+  findCategoryLabel(category: string): string | undefined {
+    return this.subjects.find((s) => s.category === category)?.categoryLabel;
   }
 
   findCategoryDefaultSubject(category: string): Subject | undefined {
