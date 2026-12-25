@@ -53,6 +53,9 @@ jobs:
       - name: Gate 6 — Unit & Integration Tests
         run: pnpm test:unit
 
+      - name: Gate 7 — Module Boundaries Check
+        run: pnpm check:boundaries
+
   db-schema:
     name: PostgreSQL 16 Migration, Seed & PG Tests
     runs-on: ubuntu-latest

@@ -1,0 +1,135 @@
+schema_version: "1.0"
+id: w2-f-port-badge-ledger
+name: "V4 최종 W2-F: 시즌 배지 원장 — 오프체인 집계·어뷰징 가드·policyHash·머클루트·Base Sepolia 앵커(Foundry)·역할 분리"
+role: "Season Badge Ledger & On-chain Anchor Lead"
+wave: 2
+parallel_group: "W2"
+execution_mode: "parallel"
+depends_on: [w1-contract-freeze]
+blocks: [w3-integration-verification]
+scope:
+  goal: >-
+    시즌 활동 배지의 오프체인 원장(집계·스냅샷·머클 트리·정책 해시)과 Base Sepolia 머클루트 앵커(Foundry)를 구현한다.
+    배지 등급은 SEASON_TOP_1/5/15/40/ACTIVE(백분위 라벨)이며 활동 튜터 30명 이상부터 공개 활성, 그 전에는
+    shadow 리허설만. 온체인·앵커·리프에 PII 0건. 관리자 조작은 ops.badge_admin 역할과 감사 로그로 분리한다.
+  non_goals:
+    - "ERC-5192 SBT 민팅·임베디드 지갑·Paymaster(W4-B)"
+    - "메인넷 배포·실제 트랜잭션 전송(사람이 실행)"
+    - "수수료 감면과 시즌 배지 연동"
+ownership:
+  owned_paths:
+    - "apps/api/src/modules/badge-ledger/**"
+    - "contracts/season-anchor/**"
+    - "db/migrations/0010_v4_badge_ledger.sql"
+    - "tests/integration/v4-badge-ledger.spec.ts"
+    - "apps/api/test/v4-badge-ledger.e2e-spec.ts"
+    - "docs/policies/season-badge-policy-v1.md"
+    - "docs/operations/season-anchor-runbook.md"
+    - "docs/security/onchain-data-classification.md"
+  read_only_paths:
+    - "apps/api/src/common/ports/**"
+    - "apps/api/src/modules/admin/admin.service.ts"
+    - "apps/api/src/modules/reviews/reviews.service.ts"
+    - "apps/api/src/modules/booking/booking.service.ts"
+    - "apps/api/src/common/errors.ts"
+  forbidden_paths:
+    - "package.json"
+    - "db/migrations/0001_*.sql ~ 0009_*.sql"
+    - "apps/web/**"
+inputs:
+  contracts:
+    - "packages/contracts/openapi.yaml (C-03~C-07 — W1 동결)"
+    - "apps/api/src/common/ports/merkle-anchor.port.ts"
+    - "apps/api/src/common/ports/sbt-issuer.port.ts"
+    - "apps/api/src/common/ports/season-badge.types.ts"
+  domain_rules:
+    - "비율: TOP_1 1% / TOP_5 5% / TOP_15 15% / TOP_40 40% / ACTIVE 나머지 — 활동 튜터(시즌 완료 1건+·미해결 분쟁 0)만 순위, 신규·비활동은 등급 없음"
+    - "활성 임계 SEASON_BADGE_ACTIVATION_MIN_TUTORS=30 (미만이면 shadow: 공개 배지 0, 리허설 스냅샷만)"
+    - "온체인 허용: seasonIdOnChain(uint16), merkleRoot, policyHash, totalEligible(uint32), tierCode(uint8 1..5), tutorPseudoId(해시), 타임스탬프. 금지: 이름·학번·학과·연락처·금액·후기/수업 원문·지갑↔신원 매핑"
+    - "금속 등급명 금지(브론즈·실버·골드·다이아·플래티넘). '시즌 상위 N%' 라벨만"
+    - "관리자 권한 ops.badge_admin — OperatorPermissionGuard + 감사 로그(누가·언제·무엇·사유)"
+    - "법률 메모(자문 아님): 양도 불가·무상·비결제·거래 기능 0, 금전 가치 없음"
+deliverables:
+  - id: V4F-W2F-01
+    title: "시즌 정책 문서 v1 + policyHash"
+    target_paths:
+      - "docs/policies/season-badge-policy-v1.md"
+      - "apps/api/src/modules/badge-ledger/policy/**"
+    requirements:
+      - "정책 문서에 비율(1/5/15/40)·활동 조건·가중치(수업 분/60 상한 1 × 새 학습자 쌍 1.0·반복 쌍 0.5)·제외(취소·환불·미해결 분쟁)·유예·학기 시즌(2027-S1 예시)·활성 임계 30명·'교육 품질 점수 아님' 문구"
+      - "policyHash = keccak256(utf8(canonicalJson(policy))) — 키 정렬·버전 포함, 결정론적(같은 정책 → 같은 해시), 정책 변경 → 해시 변경"
+  - id: V4F-W2F-02
+    title: "오프체인 시즌 집계·스냅샷·어뷰징 가드"
+    target_paths:
+      - "apps/api/src/modules/badge-ledger/ledger/**"
+      - "db/migrations/0010_v4_badge_ledger.sql"
+    requirements:
+      - "export된 서비스(AdminService.listBookings·ReviewsService.listAllForAdmin 등)만 사용해 시즌 완료 예약·후기 집계(타 모듈 repository import 금지)"
+      - "어뷰징 가드: 동일 학습자-튜터 쌍 1시즌 2회 초과 가중치 0.5, 취소·환불·미해결 분쟁 제외, 활동 급증·다수 계정 신호 → held(보류) 목록, 상위 후보 수동 검토 표시"
+      - "스냅샷(SeasonSnapshot): activityTutorCount, totalEligible, distribution, merkleRoot, policyVersion, policyHash, heldCount, rehearsal"
+      - "shadow 모드: activityTutorCount < 30 → 공개 API items [] (리허설 스냅샷은 운영자만)"
+      - "마이그레이션 0010: season_policy_versions·season_snapshots·season_badge_awards·season_anchor_receipts(또는 동등) — 멱등"
+  - id: V4F-W2F-03
+    title: "머클 트리·리프(PII 0) + 앵커 페이로드/어댑터"
+    target_paths:
+      - "apps/api/src/modules/badge-ledger/merkle/**"
+      - "apps/api/src/modules/badge-ledger/anchor/**"
+    requirements:
+      - "leaf = keccak256(abi.encode(seasonIdOnChain(uint16), tutorPseudoId(bytes32), tierCode(uint8)))"
+      - "tutorPseudoId = keccak256(utf8('cmt-season-v1|' + SEASON_PSEUDO_PEPPER + '|' + seasonId + '|' + tutorId)); pepper는 환경변수(테스트 전용 상수 허용, 실값 커밋 금지)"
+      - "sorted-pair keccak, Merkle proof 생성·검증(viem). 리프·proof·payload 직렬화에 PII 0건 테스트"
+      - "MerkleAnchorPort 구현 3모드: off(기본, anchor()는 DomainError)·dry-run(calldata만 계산, 네트워크 0)·base-sepolia(사람이 env·명시 호출로만; 에이전트 실행 금지)"
+      - "commitSeason(seasonId, merkleRoot, policyHash, totalEligible) calldata가 Foundry ABI와 일치"
+  - id: V4F-W2F-04
+    title: "Foundry 앵커 컨트랙트 (contracts/season-anchor)"
+    target_paths:
+      - "contracts/season-anchor/**"
+    requirements:
+      - "foundry.toml, src/SeasonAnchor.sol: commitSeason(uint16,bytes32,bytes32,uint32), verifyProof, anchored(seasonId) 조회, SeasonAnchored 이벤트, AccessControl(SEASON_ADMIN), Pausable. 업그레이드·토큰 보관·ETH 수령 없음"
+      - "test/SeasonAnchor.t.sol: 커밋 성공/권한 없는 커밋 revert/중복 커밋 정책/증명 검증 통과·실패/fuzz"
+      - "script/Deploy.s.sol: Base Sepolia(84532) 배포 스크립트(키는 env·커밋 금지), 메인넷 chainId 거부"
+      - "forge 있으면 forge test 실행, 없으면 미실행 사유 기록(통과로 쓰지 않음)"
+  - id: V4F-W2F-05
+    title: "공개/관리자 API (자기 op만 active) + 문서"
+    target_paths:
+      - "apps/api/src/modules/badge-ledger/**"
+      - "docs/security/onchain-data-classification.md"
+      - "docs/operations/season-anchor-runbook.md"
+    requirements:
+      - "GET /seasons/current·GET /tutors/{id}/season-badges(공개, 지갑·토큰 ID 없음·shadow면 빈 목록), POST/GET /admin/seasons/{seasonId}/snapshot, POST /admin/seasons/{seasonId}/anchor — ops.badge_admin 아닌 사용자 403, 감사 로그 기록"
+      - "onchain-data-classification.md: 온체인 허용/금지 표·3개 질문(공개돼도 해 없나·삭제 요구 시 지울 수 있나·재식별 가능한가)·메타데이터 PII 0"
+      - "season-anchor-runbook.md: 사람용 단계(forge 설치·faucet·forge script 배포·cast send·txHash를 anchor API에 기록·explorer 링크) — 비밀키는 사람이 env로"
+  - id: V4F-W2F-06
+    title: "배지 원장 테스트 (통합·E2E)"
+    target_paths:
+      - "tests/integration/v4-badge-ledger.spec.ts"
+      - "apps/api/test/v4-badge-ledger.e2e-spec.ts"
+    requirements:
+      - "스냅샷 계산(비율·가중치·제외·held)·shadow 30명 미만 공개 0건·정책 해시 결정론·머클 proof 검증·앵커 dry-run calldata 성공·verifyProof 실패"
+      - "PII 0: 직렬화된 payload·leaf·calldata에 '이메일·이름·학번·연락처·금액·후기' 문자열·실데이터 없음"
+      - "권한: ops.badge_admin 없는 운영자 403, 공개 GET에서 지갑 주소·토큰 ID 필드 부재"
+acceptance_criteria:
+  - "게이트 7종 종료 코드 0, v4-badge-ledger 테스트 통과"
+  - "자기 담당 operation(5개)만 active 전환. x-status 외 openapi 변경 0"
+  - "메인넷·실제 트랜잭션 전송·비밀키 0. forge 미실행 시 사유 기록"
+verification_commands:
+  - "pnpm contracts:check"
+  - "pnpm typecheck"
+  - "pnpm lint"
+  - "pnpm build"
+  - "pnpm --filter @campus-major-tutoring/api test"
+  - "pnpm test:unit"
+  - "pnpm check:boundaries"
+  - "cd contracts/season-anchor && forge test (forge 존재 시)"
+handoff_output_format: |
+  ## V4 최종 W2-F 완료 보고
+  - 정책 v1 요약·policyHash 예시·스냅샷 계산식
+  - 어뷰징 가드 규칙과 held 처리
+  - 머클 리프 구조·PII 0 검증 결과
+  - Foundry: forge test 실행 결과 또는 미실행 사유, 배포는 사람이 할 명령
+  - active 전환 operation 목록·테스트 결과·게이트 7종 결과
+system_prompt: |
+  너는 `campus-major-tutoring` V4 최종 W2-F(시즌 배지 원장) 에이전트다. 기준선 main @ f766f90.
+  시즌 정책 v1과 policyHash, 오프체인 집계·어뷰징 가드·shadow 모드, 머클 트리(PII 0 리프), Foundry SeasonAnchor
+  컨트랙트(BASE Sepolia 설정·메인넷 거부), MerkleAnchorPort(off/dry-run/base-sepolia), 공개·관리자 API(ops.badge_admin)를
+  구현하라. 금속 등급명 금지·30명 미만 공개 0·실제 전송 금지. 자기 op만 active 전환, 게이트 7종 실제 실행, PR만.

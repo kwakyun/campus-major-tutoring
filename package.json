@@ -21,6 +21,7 @@
     "db:seed": "node scripts/run-seed.mjs",
     "contracts:generate": "node scripts/generate-contracts-client.mjs",
     "contracts:check": "node scripts/check-contract.mjs",
+    "check:boundaries": "node scripts/check-module-boundaries.mjs",
     "test:blackbox": "pnpm --filter @campus-major-tutoring/api build && node tests/blackbox/run.mjs"
   },
   "devDependencies": {
@@ -28,5 +29,8 @@
     "typescript": "5.6.3",
     "vitest": "2.1.4",
     "yaml": "2.6.1"
+  },
+  "dependencies": {
+    "viem": "^2.58.15"
   }
 }

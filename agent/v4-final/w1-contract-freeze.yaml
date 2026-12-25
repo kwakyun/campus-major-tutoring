@@ -1,0 +1,173 @@
+schema_version: "1.0"
+id: w1-contract-freeze
+name: "V4 최종 W1: 계약 동결 — OpenAPI(q·totalBudgetAmount·배지·AI) · 포트(AiProvider·PdfRenderer·MerkleAnchorPort·SbtIssuerPort) · 검색 계약 · DESIGN.md 토큰 · 모듈 경계 G7"
+role: "Contract Freeze, Port & Design Token Owner"
+wave: 1
+execution_mode: "sequential"
+depends_on: []
+blocks:
+  - w2-a-ui-design-system
+  - w2-b-domain-booking
+  - w2-c-domain-search
+  - w2-d-core-persistence
+  - w2-e-port-ai-studio
+  - w2-f-port-badge-ledger
+scope:
+  goal: >-
+    W2 6트랙이 계약 불일치·공용 파일 충돌 없이 동시에 실행되도록 OpenAPI 델타, 공용 포트·타입, 검색 정규화 계약,
+    디자인 토큰(DESIGN.md), 모듈 경계 규칙·검사 스크립트(CI G7), 새 모듈 빈 스켈레톤, 웹 API 타입을 기준선
+    f766f90 위에서 한 번에 동결한다. 도메인 로직은 바꾸지 않는다.
+  non_goals:
+    - "도메인 로직·화면 구현(각 W2 트랙)"
+    - "새 operation의 active 전환(구현 트랙이 자기 op만)"
+    - "실결제·실 LLM·체인 전송"
+ownership:
+  owned_paths:
+    - "packages/contracts/openapi.yaml"
+    - "packages/contracts/events.yaml"
+    - "apps/web/src/lib/generated/api-operations.ts"
+    - "apps/web/src/lib/api-client.ts"
+    - "apps/api/src/common/errors.ts"
+    - "apps/api/src/common/ports/**"
+    - "apps/api/src/common/search/**"
+    - "apps/api/src/modules/course/courses.repository.port.ts"
+    - "apps/api/src/modules/course/courses.repository.ts (ListPublicCoursesFilter 타입 re-export만)"
+    - "apps/api/src/modules/matching/learning-requests.repository.port.ts"
+    - "apps/api/src/modules/matching/learning-requests.repository.ts (레코드·입력 타입 re-export만)"
+    - "apps/api/src/modules/ai-studio/ai-studio.module.ts"
+    - "apps/api/src/modules/badge-ledger/badge-ledger.module.ts"
+    - "apps/api/src/app.module.ts"
+    - "docs/design/**"
+    - "docs/architecture/module-boundaries.md"
+    - "docs/architecture/v4-contract-freeze.md"
+    - "docs/policies/pilot-decision-register.md"
+    - "scripts/check-module-boundaries.mjs"
+    - "package.json"
+    - "pnpm-lock.yaml"
+    - ".github/workflows/ci.yml"
+    - "agent/v4-final/**"
+  read_only_paths:
+    - "apps/api/src/modules/** (위 4개 파일 제외)"
+    - "apps/web/src/app/**"
+    - "apps/api/src/common/persistence/postgres/**"
+    - "db/migrations/**"
+    - "agent/v1-*/**, agent/v2-*/**, agent/v3-*/**, agent/v4-pilot-readiness/**"
+  forbidden_paths:
+    - "db/migrations/0001_*.sql ~ 0006_*.sql"
+    - ".env"
+inputs:
+  contracts:
+    - "packages/contracts/openapi.yaml"
+    - "scripts/check-contract.mjs"
+    - "scripts/contract-lib.mjs"
+  design_reference:
+    - "v4-summary.md §5.5-B 토큰표 · §5.5-C 히어로 구성안 · §5.5-D Stitch 프롬프트"
+deliverables:
+  - id: V4F-W1-01
+    title: "OpenAPI 계약 동결"
+    target_paths:
+      - "packages/contracts/openapi.yaml"
+      - "apps/api/src/common/errors.ts"
+      - "apps/web/src/lib/generated/api-operations.ts"
+    requirements:
+      - "C-01 GET /courses에 q(maxLength 100)·category·classFormat·campusId query 추가"
+      - "C-02 LearningRequest에 totalBudgetAmount(Money) 추가, budgetRange deprecated: true"
+      - "C-03~C-07 시즌 배지 5개 operation 신규(planned): GET /seasons/current, GET /tutors/{id}/season-badges, POST·GET /admin/seasons/{seasonId}/snapshot, POST /admin/seasons/{seasonId}/anchor"
+      - "C-08·C-10~C-13 AI 5개 operation: GET /tutor/demand-insights(planned), POST /tutor/courses/{id}/textbook-pdf(기존 planned 스키마 완성), GET /tutor/courses/{id}/textbook-pdf/{exportId}(planned), GET /tutor/courses/{id}/textbook-pdf/{exportId}/download(planned), GET /tutor/ai-usage(planned)"
+      - "C-09 POST /tutor/courses/curriculum/draft 응답에 quota 추가, generatorVersion 설명에 llm-agent-v3·rule-based-template-v2, 429 AI_QUOTA_EXCEEDED 응답"
+      - "C-14 Error.code enum에 AI_QUOTA_EXCEEDED 추가 + errors.ts HTTP_STATUS_BY_CODE.AI_QUOTA_EXCEEDED = 429"
+      - "C-15 컴포넌트 스키마(SeasonSummary·SeasonBadge·SeasonBadgeList·SeasonSnapshot·DemandInsightCluster·DemandInsightList·TextbookExport·AiUsageSummary)를 Part 3 §3.1-A 필드 그대로 추가"
+      - "pnpm contracts:generate 후 pnpm contracts:check 종료 코드 0 (신규 op는 모두 planned)"
+  - id: V4F-W1-02
+    title: "공용 포트·정책·검색 계약 동결"
+    target_paths:
+      - "apps/api/src/common/ports/**"
+      - "apps/api/src/common/search/**"
+      - "apps/api/src/modules/course/courses.repository.port.ts"
+      - "apps/api/src/modules/matching/learning-requests.repository.port.ts"
+    requirements:
+      - "ai-provider.port.ts(AI_MODEL_ROUTING: gemini-3.1-flash-lite 초안·gemini-3.8-flash 교재, AI_LLM_GENERATOR_VERSION=llm-agent-v3, AI_FALLBACK_GENERATOR_VERSION=rule-based-template-v2)"
+      - "ai-quota.policy.ts(curriculumDraft 20/30, textbook 2/3, 시간당 5, 동시 1, 교재 2~8단원, sourceMaterial 20000자)"
+      - "pdf-renderer.port.ts(PdfRenderRequest·PdfRenderResult·PdfQcReport·PDF_RENDERER)"
+      - "merkle-anchor.port.ts(AnchorMode off|dry-run|base-sepolia, BASE_SEPOLIA_CHAIN_ID=84532, commitSeason,pause 등) · sbt-issuer.port.ts · season-badge.types.ts(SEASON_TOP_1/5/15/40/ACTIVE, onChainTierCode 5..1, SEASON_BADGE_ACTIVATION_MIN_TUTORS=30, toOnChainSeasonId)"
+      - "common/search/query-normalizer.ts(정규화·SEARCH_SYNONYMS·SEARCH_WEIGHTS)"
+      - "course 필터 타입에 q·category·classFormat·campusId 추가, learning-requests 레코드·입력 타입에 totalBudgetAmount 추가(레거시 budgetRange 유지)"
+      - "포트 파일에 @nestjs/*·pg·어댑터 구현 import 0"
+  - id: V4F-W1-03
+    title: "새 모듈 스켈레톤 + AppModule 등록"
+    target_paths:
+      - "apps/api/src/modules/ai-studio/ai-studio.module.ts"
+      - "apps/api/src/modules/badge-ledger/badge-ledger.module.ts"
+      - "apps/api/src/app.module.ts"
+    requirements:
+      - "빈 @Module({}) 스켈레톤 2개(컨트롤러·프로바이더 없음), AppModule imports에 등록"
+      - "이후 소유권: ai-studio/** = W2-E, badge-ledger/** = W2-F, app.module.ts 는 W1·W3 외 수정 금지"
+  - id: V4F-W1-04
+    title: "웹 API 타입 동결"
+    target_paths:
+      - "apps/web/src/lib/api-client.ts"
+      - "apps/web/src/lib/generated/api-operations.ts"
+    requirements:
+      - "ListCoursesParams에 q·category·classFormat·campusId, listCourses가 쿼리스트링에 전달"
+      - "LearningRequestRecord·CreateLearningRequestInput에 totalBudgetAmount(optional/null 허용), budgetRange @deprecated 주석"
+      - "api-client.ts의 'MVP 기록(git 태그 mvp-final)' 주석 정리"
+  - id: V4F-W1-05
+    title: "디자인 계약 (Stitch DESIGN.md + 프롬프트)"
+    target_paths:
+      - "docs/design/DESIGN.md"
+      - "docs/design/stitch-prompts.md"
+    requirements:
+      - "DESIGN.md: Part 3 §3.4 토큰표 그대로(색·타이포·간격·반경·그림자·컴포넌트 규칙·금지 목록)"
+      - "stitch-prompts.md: 홈 히어로 / 검색 결과 / 수업 상세·왜 이 등급인지 모달 / 학습 요청서 4개 복붙 프롬프트. 홈 프롬프트의 숫자는 '실데이터 있을 때만' 조건 명시"
+  - id: V4F-W1-06
+    title: "모듈 경계 문서 + 경계 검사(G7)"
+    target_paths:
+      - "docs/architecture/module-boundaries.md"
+      - "docs/architecture/v4-contract-freeze.md"
+      - "scripts/check-module-boundaries.mjs"
+      - "package.json"
+      - ".github/workflows/ci.yml"
+    requirements:
+      - "B1~B7(Part 3 §3.3) 구현, 기준선 f766f90에서 위반 0"
+      - "package.json에 check:boundaries 스크립트 추가, ci.yml verify job에 G7 스텝 추가"
+      - "v4-contract-freeze.md에 operation ID별 소유 트랙(active 전환 담당) 표와 포트 목록"
+  - id: V4F-W1-07
+    title: "확정 결정 반영 + 의존성"
+    target_paths:
+      - "docs/policies/pilot-decision-register.md"
+      - "package.json"
+      - "pnpm-lock.yaml"
+    requirements:
+      - "D-C1~D-C5 확정 내용을 등록부에 추가(D4=시즌 배지 별도 이름·트랙, D7=9,900원 유지·쿼터 20/2, D1=예비창업자 유지)"
+      - "루트 package.json에 viem 추가(무료 OSS), lockfile 갱신"
+  - id: V4F-W1-08
+    title: "agent/v4-final YAML 커밋"
+    target_paths:
+      - "agent/v4-final/**"
+    requirements:
+      - "이 문서 Part 4의 YAML 12개를 내용 변경 없이 커밋"
+acceptance_criteria:
+  - "pnpm contracts:check 그린(구현 69 + 기존 active 그대로, 신규 op는 planned), pnpm contracts:generate 성공"
+  - "pnpm check:boundaries 기준선 위반 0"
+  - "게이트 7종 종료 코드 0, 도메인 로직 변경 0"
+verification_commands:
+  - "pnpm contracts:generate"
+  - "pnpm contracts:check"
+  - "pnpm typecheck"
+  - "pnpm lint"
+  - "pnpm build"
+  - "pnpm --filter @campus-major-tutoring/api test"
+  - "pnpm test:unit"
+  - "pnpm check:boundaries"
+handoff_output_format: |
+  ## V4 최종 W1 계약 동결 완료 보고
+  - 동결한 operation 목록(C-01~C-15)과 W1 시점 active/planned 상태
+  - 포트 파일 목록과 export 시그니처 요약
+  - DESIGN.md 토큰·프롬프트 파일 경로
+  - check:boundaries 결과(검사 파일 수·위반 0)
+  - 게이트 7종 실제 결과(명령·종료코드·테스트 수)
+system_prompt: |
+  너는 `campus-major-tutoring` V4 최종 W1(계약 동결) 에이전트다. 기준선 main @ f766f90.
+  Part 3의 OpenAPI 델타·포트·검색 계약·DESIGN.md 토큰·경계 규칙 G7을 구현하고, 새 모듈 빈 스켈레톤과
+  AppModule 등록, 웹 api-client 타입 동결, pilot-decision-register에 D-C1~D-C5 반영, viem 추가까지 하라.
+  도메인 로직·화면은 구현하지 마라. 신규 operation은 모두 x-status: planned로 둔다. main 직접 푸시 금지, PR만.

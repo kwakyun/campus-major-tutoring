@@ -1,0 +1,55 @@
+schema_version: "1.0"
+id: w4-c-ratio-policy-activation
+name: "V4 최종 W4-C(선택): 비율제 활성화 절차 — 활동 튜터 30명+ 확인 · 공지 7일 · 이의신청 72시간 · 정책 v2·해시 갱신"
+role: "Season Ratio Policy Activation Owner"
+wave: 4
+parallel_group: "W4 (optional)"
+execution_mode: "parallel"
+depends_on: [w3-integration-verification]
+blocks: []
+scope:
+  goal: >-
+    활동 튜터 30명 이상일 때 시즌 배지 비율제를 공개 활성화하기 위한 절차 문서와 정책 v2 초안을 준비한다.
+    코드 플래그 활성은 사람이 한다.
+  non_goals:
+    - "코드 플래그 자동 변경·실제 공지 발송"
+ownership:
+  owned_paths:
+    - "docs/operations/ratio-policy-activation-checklist.md"
+    - "docs/policies/season-badge-policy-v2-ratio.md"
+  read_only_paths:
+    - "docs/policies/season-badge-policy-v1.md"
+  forbidden_paths:
+    - "apps/**"
+    - "db/**"
+inputs:
+  contracts:
+    - "docs/policies/season-badge-policy-v1.md"
+  domain_rules:
+    - "활성 임계: 활동 튜터 30명 이상(D-C2). 시즌 도중 기준 변경 금지 — 시즌 경계에서만"
+    - "변경 절차: 제안 → 사전 공지 7일 → 이의신청 72시간 → effectiveFrom 적용 → 새 policyHash 커밋 → 변경 이력 공개"
+deliverables:
+  - id: V4F-W4C-01
+    title: "활성 체크리스트 · 정책 v2 초안"
+    target_paths:
+      - "docs/operations/ratio-policy-activation-checklist.md"
+      - "docs/policies/season-badge-policy-v2-ratio.md"
+    requirements:
+      - "체크리스트: 활동 튜터 수 확인 SQL/API, 30명 충족 확인, 공지 7일, 이의신청 72시간, shadow 스냅샷 리허설, v2 policyHash 커밋, 플래그 켜는 사람·명령"
+      - "정책 v2: v1과의 차이(비율·최소 활동·유예), effectiveFrom·버전 표기, '정책 변경 시 해시 갱신' 명시"
+acceptance_criteria:
+  - "문서만으로 사람이 활성 절차를 실행할 수 있음, 게이트 7종 종료 코드 0"
+verification_commands:
+  - "pnpm contracts:check"
+  - "pnpm typecheck"
+  - "pnpm lint"
+  - "pnpm build"
+  - "pnpm --filter @campus-major-tutoring/api test"
+  - "pnpm test:unit"
+  - "pnpm check:boundaries"
+handoff_output_format: |
+  ## V4 최종 W4-C 완료 보고
+  - 체크리스트 요약·정책 v2 차이점
+system_prompt: |
+  너는 `campus-major-tutoring` V4 최종 W4-C(비율제 활성 절차) 에이전트다. 활동 튜터 30명 이상일 때의
+  비율제 공개 활성 체크리스트와 정책 v2 초안을 문서로 작성하라. 코드·플래그는 변경하지 마라.

@@ -1,0 +1,143 @@
+schema_version: "1.0"
+id: w2-e-port-ai-studio
+name: "V4 최종 W2-E: AI 스튜디오 — AiProvider·PdfRenderer 포트, 쿼터(20/2·30/3)·라우팅·폴백, 커리큘럼 에이전트, 교재 PDF(Typst·QC), 수요 인사이트"
+role: "AI Studio Port & Agent Lead"
+wave: 2
+parallel_group: "W2"
+execution_mode: "parallel"
+depends_on: [w1-contract-freeze]
+blocks: [w3-integration-verification]
+scope:
+  goal: >-
+    AI① 수요 기반 개설 추천(Pro)과 AI② 커리큘럼·교재 에이전트(Pro)를 포트·쿼터·라우팅·폴백 구조로 구현한다.
+    AiProviderPort는 disabled(기본)·stub·gemini(코드만) 모드, PdfRendererPort는 Typst 템플릿+QC 게이트.
+    실제 유료 LLM 호출은 하지 않는다. 쿼터: 초안 20(하드캡 30)·교재 2(하드캡 3)/월.
+  non_goals:
+    - "실제 LLM API 키 발급·유료 호출"
+    - "pgvector 임베딩 클러스터링(v2)"
+    - "수수료·구독 가격 변경(9,900원 유지)"
+ownership:
+  owned_paths:
+    - "apps/api/src/modules/curriculum-ai/**"
+    - "apps/api/src/modules/ai-studio/**"
+    - "templates/textbook/**"
+    - "apps/web/src/app/tutor/courses/new/page.tsx"
+    - "apps/web/src/lib/api/ai-studio.ts"
+    - "db/migrations/0009_v4_ai_studio.sql"
+    - "tests/integration/v4-ai-studio.spec.ts"
+    - "apps/api/test/v4-ai-studio.e2e-spec.ts"
+    - "docs/ai/ai-studio-v4.md"
+  read_only_paths:
+    - "apps/api/src/common/ports/**"
+    - "apps/api/src/modules/subscription/**"
+    - "apps/api/src/modules/matching/**"
+    - "apps/api/src/modules/course/course.service.ts"
+    - "apps/web/src/lib/api-client.ts"
+  forbidden_paths:
+    - "package.json"
+    - "pnpm-lock.yaml"
+    - "db/migrations/0001_*.sql ~ 0008_*.sql"
+    - "apps/web/src/app/courses/**"
+inputs:
+  contracts:
+    - "packages/contracts/openapi.yaml (C-08·C-09·C-10~C-13 — W1 동결)"
+    - "apps/api/src/common/ports/ai-provider.port.ts"
+    - "apps/api/src/common/ports/ai-quota.policy.ts"
+    - "apps/api/src/common/ports/pdf-renderer.port.ts"
+    - "apps/api/src/modules/curriculum-ai/textbook-pdf.port.ts (기존 TextbookPdfGeneratorPort)"
+  domain_rules:
+    - "Pro 게이트 requireProPlan 유지 — 무료 튜터 403 FORBIDDEN"
+    - "D-C4 값: 초안 20/30, 교재 2/3, 초안 시간당 5, 교재 동시 1, 교재 2~8단원, sourceMaterial 20,000자"
+    - "라우팅: 초안=gemini-3.1-flash-lite, 교재=gemini-3.8-flash, QC 리뷰=gemini-3.1-flash-lite"
+    - "폴백: provider 비활성·타임아웃·오류 → rule-based-template-v2 + 라벨 '기본 초안(무료)', 쿼터 미차감"
+    - "생성물은 튜터 승인 전 비공개·'AI 초안' 라벨 고정, sourceMaterial 근거 없는 사실·수치·인용 생성 금지"
+    - "학습자 개인정보(이름·학번·상담 내용)를 프롬프트에 넣지 않는다. 무료 티어 모델 사용 금지"
+deliverables:
+  - id: V4F-W2E-01
+    title: "AI 프로바이더 어댑터 (disabled·stub·gemini 코드만) + 모델 라우팅"
+    target_paths:
+      - "apps/api/src/modules/ai-studio/providers/**"
+      - "apps/api/src/modules/ai-studio/ai-studio.module.ts"
+    requirements:
+      - "AI_PROVIDER_MODE 환경변수(기본 disabled). stub는 결정론적 고정 JSON 응답. gemini 어댑터는 코드만 두고 키·모드 없으면 disabled와 동일, 테스트에서 실호출 0"
+      - "AI_MODEL_ROUTING(W1)만 사용, 타임아웃 AI_DEFAULT_TIMEOUT_MS, 실패 시 throw(호출부가 폴백)"
+      - "estimatedCostKrw·토큰 수 계측(가짜 provider는 0원·가짜 토큰)"
+  - id: V4F-W2E-02
+    title: "쿼터·사용량 계측 + GET /tutor/ai-usage + 429"
+    target_paths:
+      - "apps/api/src/modules/ai-studio/quota/**"
+      - "apps/api/src/modules/ai-studio/ai-usage.controller.ts"
+      - "db/migrations/0009_v4_ai_studio.sql"
+    requirements:
+      - "ai_usage_events 테이블(마이그레이션 0009): tutor_id, task, model_id, input_tokens, output_tokens, estimated_cost_krw, cached, succeeded, created_at (멱등)"
+      - "월 한도 20/2 초과 시 DomainError AI_QUOTA_EXCEEDED(429). 하드캡 30/3 절대 초과 불가. 초안 시간당 5회·교재 동시 잡 1개 제한"
+      - "실패·타임아웃·폴백은 차감 0, 성공한 LLM 생성만 차감"
+      - "GET /tutor/ai-usage → AiUsageSummary"
+  - id: V4F-W2E-03
+    title: "커리큘럼 초안 에이전트 (인테이크→설계→단원→QC) + 폴백"
+    target_paths:
+      - "apps/api/src/modules/curriculum-ai/**"
+    requirements:
+      - "CurriculumDraftService를 오케스트레이션으로 확장. 응답 스키마 유지(learningGoal·unitBreakdown·expectedOutcome·totalMinutes·curriculumSource=ai_generated·generatorVersion·topic) + quota"
+      - "provider 활성·성공 시 generatorVersion=llm-agent-v3, 비활성·실패 시 rule-based-template-v2 폴백+label='기본 초안(무료)'"
+      - "QC(스키마·차시 2~8·빈 단원 없음) 통과분만 반환. 환각 방지: sourceMaterial에 없는 근거는 '확인 필요' 표시"
+  - id: V4F-W2E-04
+    title: "교재 PDF 파이프라인 — QC 게이트 · Typst 렌더 · 비동기 상태 · 다운로드"
+    target_paths:
+      - "apps/api/src/modules/ai-studio/textbook/**"
+      - "templates/textbook/**"
+    requirements:
+      - "POST /tutor/courses/{id}/textbook-pdf(202 TextbookExport) → queued→rendering→qc_passed→ready 또는 qc_failed/failed. GET .../{exportId}, GET .../{exportId}/download(ready 아니면 409 CONDITION_NOT_MET, ready면 application/pdf)"
+      - "QC 게이트: 스키마·단원 2~8·근거 인용 누락·금칙(허위 의심 문장)·한글 고아 글자·오버플로. 실패 시 qcReport에 오류 기록"
+      - "Typst 템플릿(Pretendard, 한 페이지 한 주제, 색 의미 일관, 어절 개행)을 templates/textbook/에. typst 바이너리 있으면 compile → ready, 없으면 failed(TYPST_NOT_INSTALLED) 또는 qc_passed로 소스만 보관하고 사유 기록"
+      - "저장: 로컬 var/textbook-exports/ (gitignore). downloadUrl은 API 상대 경로. 외부 저장소·클라우드 금지"
+      - "교재 쿼터 차감(성공 시 1권), 교재당 8단원·sourceMaterial 20,000자·동시 잡 1개"
+  - id: V4F-W2E-05
+    title: "AI① 수요 인사이트 (Pro) — 규칙 기반 클러스터링"
+    target_paths:
+      - "apps/api/src/modules/ai-studio/demand/**"
+    requirements:
+      - "GET /tutor/demand-insights(Pro): export된 서비스(MatchingService.listRequestsForAdmin·CourseService.listPublic 등)로 최근 30일 학습 요청·대기·개설 수업 집계"
+      - "W1 query-normalizer로 키워드 정규화·클러스터링. 요청 ≥3건 & 개설 수업 0~1만 수요 갭으로 노출. 원문 요청 미노출(라벨·집계만, 표본 ≥3)"
+      - "응답 DemandInsightList: requestCount·waitlistCount·medianBudget(totalBudgetAmount 기준)·openCourseCount·matchScore·reasonCodes"
+  - id: V4F-W2E-06
+    title: "웹 AI UI · API 클라이언트 · 문서"
+    target_paths:
+      - "apps/web/src/app/tutor/courses/new/page.tsx"
+      - "apps/web/src/lib/api/ai-studio.ts"
+      - "docs/ai/ai-studio-v4.md"
+    requirements:
+      - "tutor/courses/new: 'AI 초안(llm-agent-v3)' / '기본 초안(rule-based-template-v2·무료)' 문구, '테스트 월구독' → '모의 결제(테스트 환경)', Pro 9,900원 유지, 초안 잔여 쿼터·교재 생성 상태 표시"
+      - "lib/api/ai-studio.ts: demand-insights·ai-usage·textbook-pdf 호출 함수(타입은 openapi 기준)"
+  - id: V4F-W2E-07
+    title: "AI 테스트 (E2E·통합)"
+    target_paths:
+      - "apps/api/test/v4-ai-studio.e2e-spec.ts"
+      - "tests/integration/v4-ai-studio.spec.ts"
+    requirements:
+      - "무료 403 / stub 모드 성공·generatorVersion=llm-agent-v3 / disabled 폴백=rule-based-template-v2·쿼터 미차감 / 21번째 초안 429 AI_QUOTA_EXCEEDED / 하드캡 30·3 / 교재 파이프라인 상태 전이·다운로드 409·200 / demand-insights 표본<3 미노출"
+      - "네트워크 호출 0 (fetch mock·실호출 탐지)"
+acceptance_criteria:
+  - "게이트 7종 종료 코드 0, 신규 E2E·통합 테스트 통과"
+  - "W2-E 담당 operation만 active 전환(openapi x-status 제거), 나머지 planned 유지"
+  - "실 LLM 호출·API 키 0, 외부 네트워크 호출 0"
+verification_commands:
+  - "pnpm contracts:check"
+  - "pnpm typecheck"
+  - "pnpm lint"
+  - "pnpm build"
+  - "pnpm --filter @campus-major-tutoring/api test"
+  - "pnpm test:unit"
+  - "pnpm check:boundaries"
+handoff_output_format: |
+  ## V4 최종 W2-E 완료 보고
+  - AI provider 모드·라우팅·쿼터 구현 요약과 429 조건
+  - 커리큘럼·교재 파이프라인 상태 다이어그램, Typst 실행 결과(실행/미실행 사유)
+  - 수요 인사이트 규칙 요약
+  - active 전환한 operation 목록
+  - 테스트 결과·게이트 7종 결과
+system_prompt: |
+  너는 `campus-major-tutoring` V4 최종 W2-E(AI 스튜디오) 에이전트다. 기준선 main @ f766f90.
+  W1 포트(AiProviderPort·PdfRendererPort·쿼터·라우팅·문의 타입)를 구현하고, 커리큘럼 초안 에이전트·교재 PDF(Typst+QC)·
+  수요 인사이트·쿼터 API를 만들라. 실제 유료 LLM 호출 금지(AI_PROVIDER_MODE=disabled 기본, stub로 테스트).
+  자기 담당 operation만 planned→active 전환. openapi 스키마 변경 필요 시 W3로 이관 보고. 게이트 7종 실제 실행, PR만.

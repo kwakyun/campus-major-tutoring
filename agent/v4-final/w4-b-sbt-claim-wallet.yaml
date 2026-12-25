@@ -1,0 +1,87 @@
+schema_version: "1.0"
+id: w4-b-sbt-claim-wallet
+name: "V4 최종 W4-B(선택): 2단계 — ERC-5192 SBT · 지갑 없는 클레임(임베디드 지갑 지연 생성·가스 대납 설계) · 배지 UI"
+role: "Soulbound Badge Claim & Wallet UX Lead"
+wave: 4
+parallel_group: "W4 (optional)"
+execution_mode: "parallel"
+depends_on: [w3-integration-verification]
+blocks: []
+scope:
+  goal: >-
+    시즌 배지 2단계인 ERC-5192 SBT 컨트랙트와 SbtIssuerPort 구현, 임베디드 지갑 지연 생성·가스 대납 설계,
+    배지 칩·'왜 이 등급인지' 모달 UI를 준비한다. D-C3(지갑 없이 가입·기본 화면 용어 숨김)를 지킨다.
+    클레임은 Base Sepolia·로컬 Anvil 테스트만.
+  non_goals:
+    - "메인넷 배포·민팅·실제 지갑 키·유료 Paymaster 가입"
+    - "배지 거래·양도·수수료 감면 연동"
+ownership:
+  owned_paths:
+    - "contracts/season-sbt/**"
+    - "apps/api/src/modules/badge-ledger/sbt/**"
+    - "apps/web/src/app/tutors/[id]/page.tsx"
+    - "apps/web/src/components/season-badge-chip.tsx"
+    - "apps/web/src/lib/api/badge-claim.ts"
+    - "docs/architecture/embedded-wallet-claim.md"
+  read_only_paths:
+    - "apps/api/src/common/ports/sbt-issuer.port.ts"
+    - "apps/api/src/common/ports/season-badge.types.ts"
+  forbidden_paths:
+    - "db/migrations/0001_*.sql ~ 0010_*.sql"
+    - "packages/contracts/**"
+inputs:
+  contracts:
+    - "apps/api/src/common/ports/sbt-issuer.port.ts"
+    - "apps/api/src/common/ports/season-badge.types.ts"
+    - "contracts/season-anchor"
+  domain_rules:
+    - "ERC-5192: locked(tokenId) bool, Locked·Unlocked 이벤트, ERC-165 interfaceId 0xb45a3c0e, 양도 함수 revert"
+    - "1인 1시즌 1토큰, tokenId = uint256(keccak256(seasonId, tutorPseudoId)), 메타데이터에 tierCode·seasonId·policyHash만(PII 0)"
+    - "기본 화면에 지갑 주소·가스·NFT·SBT·머클·정책 해시 단어 금지 — '활동 기록 확인'·'온체인 검증됨'·'외부 원장에서 기록 확인 ↗'만"
+    - "'이번 시즌 활동량 기준 상대 순위이며, 교육 품질 점수가 아닙니다.' 문구 고정, '왜 이 등급인지' 모달 3줄 요약"
+    - "강등은 다음 시즌 미발급·낮은 등급, revoke는 분쟁·어뷰징 확인 시 관리자 멀티시그 전용"
+deliverables:
+  - id: V4F-W4B-01
+    title: "ERC-5192 SeasonSbt 컨트랙트 + Foundry 테스트"
+    target_paths: ["contracts/season-sbt/**"]
+    requirements:
+      - "SeasonSbt.sol + claim(seasonId, tierCode, proof)/verifyProof/locked/isRevoked/revoke(관리자) + AccessControl + Pausable"
+      - "테스트: claim 성공·이미 받은 시즌 재claim revert·증명 실패 revert·transfer/approve revert·locked true·revoke 권한"
+  - id: V4F-W4B-02
+    title: "SbtIssuerPort 구현 + 지갑 없는 클레임 설계"
+    target_paths:
+      - "apps/api/src/modules/badge-ledger/sbt/**"
+      - "docs/architecture/embedded-wallet-claim.md"
+    requirements:
+      - "DisabledSbtIssuer를 Erc5192SbtIssuer(available=true, 테스트·Anvil·Base Sepolia 설정 시)로 교체 가능. 임베디드 지갑은 클레임 시점 지연 생성, Paymaster 가스 대납(ERC-4337 또는 Base Account SDK) 설계 문서"
+      - "기본 모드 off — 사람이 키·RPC를 넣을 때만"
+  - id: V4F-W4B-03
+    title: "배지 칩 · '왜 이 등급인지' 모달 UI"
+    target_paths:
+      - "apps/web/src/app/tutors/[id]/page.tsx"
+      - "apps/web/src/components/season-badge-chip.tsx"
+      - "apps/web/src/lib/api/badge-claim.ts"
+    requirements:
+      - "튜터 프로필: 배지 아이콘+등급명+시즌·상위 %·'왜 이 등급인지' 버튼 → 모달(3줄 요약: 이번 시즌 완료 수업 N건 / 같은 생활권 활동 튜터 중 상위 N% / 정책 버전·기준일 + 고정 고지문 + 접힌 고급 정보·'외부 원장에서 기록 확인' 링크)"
+      - "비활동·신규는 배지 미표시(또는 '이번 시즌 활동 대기'), 빨간색·경고 아이콘 금지, 색만으로 구분하지 않음"
+      - "shadow 모드(30명 미만)에선 배지 미표시"
+acceptance_criteria:
+  - "forge 있으면 forge test 통과(없으면 사유 기록), 게이트 7종 종료 코드 0"
+  - "메인넷·실제 키·실거래 0, 기본 화면 금지 용어 0"
+verification_commands:
+  - "pnpm contracts:check"
+  - "pnpm typecheck"
+  - "pnpm lint"
+  - "pnpm build"
+  - "pnpm --filter @campus-major-tutoring/api test"
+  - "pnpm test:unit"
+  - "pnpm check:boundaries"
+handoff_output_format: |
+  ## V4 최종 W4-B 완료 보고
+  - 컨트랙트·테스트 결과(forge 실행/미실행 사유)
+  - SbtIssuer 구현·클레임 설계 요약
+  - 배지 UI·모달 문구
+system_prompt: |
+  너는 `campus-major-tutoring` V4 최종 W4-B(ERC-5192 SBT·배지 UI) 에이전트다. ERC-5192 SBT 컨트랙트와 테스트,
+  SbtIssuerPort 구현, 임베디드 지갑 지연 생성·가스 대납 설계 문서, 배지 칩·모달 UI를 작성하라.
+  기본 화면에서 지갑·가스·NFT·SBT·머클 단어 금지, 메인넷·실제 키·실거래 금지.

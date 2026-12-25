@@ -1,43 +1,21 @@
 import { Injectable } from "@nestjs/common";
 import { ResettableForTest } from "../../common/resettable";
 import { DomainError } from "../../common/errors";
-import { TimeWindow } from "../course/course.types";
+import type {
+  AcquisitionChannel,
+  CreateLearningRequestInput,
+  LearningRequestRecord,
+  LearningRequestStatus,
+  MatchingFailureReason,
+} from "./learning-requests.repository.port";
 
-export type LearningRequestStatus = "open" | "matched" | "waitlisted" | "expired" | "withdrawn";
-export type AcquisitionChannel = "organic" | "community_post" | "referral_manual" | "paid_ad" | "direct";
-/** events.yaml acquisition_and_matching.matching_failure_reason */
-export type MatchingFailureReason =
-  | "time_mismatch"
-  | "price_gap"
-  | "subject_or_level_mismatch"
-  | "quality_concern"
-  | "no_candidate";
-
-export interface LearningRequestRecord {
-  id: string;
-  learnerId: string;
-  goal: string;
-  level: string | null; // 값 없음 = "수준 확인 필요", 부적격 처리 아님(data-model.md §7)
-  deadline: string | null;
-  budgetRange: { min?: number; max?: number } | null;
-  desiredWindows: TimeWindow[];
-  lifeZoneId: string;
-  acquisitionChannel: AcquisitionChannel | null;
-  status: LearningRequestStatus;
-  matchingFailureReason: MatchingFailureReason | null;
-  operatorNote: string | null;
-  createdAt: string;
-}
-
-export interface CreateLearningRequestInput {
-  goal: string;
-  level?: string | null;
-  deadline?: string | null;
-  budgetRange?: { min?: number; max?: number } | null;
-  desiredWindows?: TimeWindow[];
-  lifeZoneId: string;
-  acquisitionChannel?: AcquisitionChannel | null;
-}
+export type {
+  AcquisitionChannel,
+  CreateLearningRequestInput,
+  LearningRequestRecord,
+  LearningRequestStatus,
+  MatchingFailureReason,
+};
 
 /**
  * 학습 요청(learning_requests) 인메모리 저장소 (SRC-03).
@@ -60,6 +38,7 @@ const SEED_REQUESTS: LearningRequestRecord[] = [
     level: null,
     deadline: null,
     budgetRange: null,
+    totalBudgetAmount: null,
     desiredWindows: [],
     lifeZoneId: SEED_LIFE_ZONE_MAIN,
     acquisitionChannel: "community_post",
@@ -75,6 +54,7 @@ const SEED_REQUESTS: LearningRequestRecord[] = [
     level: "중급",
     deadline: null,
     budgetRange: { max: 300000 },
+    totalBudgetAmount: null,
     desiredWindows: [],
     lifeZoneId: SEED_LIFE_ZONE_MAIN,
     acquisitionChannel: "organic",
@@ -107,6 +87,7 @@ export class LearningRequestsRepository implements ResettableForTest {
       level: input.level ?? null,
       deadline: input.deadline ?? null,
       budgetRange: input.budgetRange ?? null,
+      totalBudgetAmount: input.totalBudgetAmount ?? null,
       desiredWindows: input.desiredWindows ?? [],
       lifeZoneId: input.lifeZoneId,
       acquisitionChannel: input.acquisitionChannel ?? null,

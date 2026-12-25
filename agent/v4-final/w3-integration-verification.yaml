@@ -1,0 +1,124 @@
+schema_version: "1.0"
+id: w3-integration-verification
+name: "V4 최종 W3: 통합·E2E·보안 가드 검증 — 계약 최종 정합, PII 온체인 0, PAYMENT_MODE=live 차단, Typst 연동, 검증 보고서"
+role: "Release Integration & Verification Lead"
+wave: 3
+execution_mode: "sequential"
+depends_on:
+  - w2-a-ui-design-system
+  - w2-b-domain-booking
+  - w2-c-domain-search
+  - w2-d-core-persistence
+  - w2-e-port-ai-studio
+  - w2-f-port-badge-ledger
+blocks:
+  - w4-a-pilot-demo-capture
+  - w4-b-sbt-claim-wallet
+  - w4-c-ratio-policy-activation
+scope:
+  goal: >-
+    W2 6트랙이 머지된 뒤 계약을 최종 정합(contracts:generate·contracts:check)하고, 전 구간 통합 E2E·
+    보안 가드·온체인 PII 0·AI② Typst PDF 연동을 실제로 검증해 검증 보고서와 릴리스 체크리스트를 남긴다.
+  non_goals:
+    - "새 기능 추가"
+    - "다른 트랙 소유 파일의 임의 수정(W3는 통합 테스트·문서만 소유 — 원인 있는 소유 파일은 해당 트랙에 반환)"
+ownership:
+  owned_paths:
+    - "packages/contracts/openapi.yaml"
+    - "apps/web/src/lib/generated/api-operations.ts"
+    - "apps/api/test/v4-final-integration.e2e-spec.ts"
+    - "apps/api/test/v4-security-guards.e2e-spec.ts"
+    - "tests/integration/v4-pii-onchain.spec.ts"
+    - "docs/qa/v4-final-verification-report.md"
+    - "docs/qa/v4-release-checklist.md"
+  read_only_paths:
+    - "apps/api/src/**"
+    - "apps/web/src/**"
+    - "db/migrations/**"
+  forbidden_paths:
+    - "db/migrations/0001_*.sql ~ 0006_*.sql"
+    - "package.json"
+inputs:
+  contracts:
+    - "packages/contracts/openapi.yaml"
+    - "docs/qa/v4-gate-definition.md"
+    - "docs/policies/season-badge-policy-v1.md"
+    - "docs/architecture/v4-contract-freeze.md"
+  domain_rules:
+    - "스킵 0·assertion 약화 0(기존 테스트를 느슨하게 바꾸지 않는다)"
+    - "미실행 검증은 PASS로 쓰지 않는다 — 사유와 사람이 할 명령을 기록"
+deliverables:
+  - id: V4F-W3-01
+    title: "계약 최종 정합"
+    target_paths:
+      - "packages/contracts/openapi.yaml"
+      - "apps/web/src/lib/generated/api-operations.ts"
+    requirements:
+      - "W2-E·W2-F가 active로 바꾼 operation과 아직 planned인 operation을 점검, 구현 완료된 op는 모두 active"
+      - "pnpm contracts:generate 실행 후 생성 파일 커밋(직접 수정 금지). contracts:check 그린"
+  - id: V4F-W3-02
+    title: "전 구간 통합 E2E"
+    target_paths: ["apps/api/test/v4-final-integration.e2e-spec.ts"]
+    requirements:
+      - "흐름1: 검색 GET /courses?q=자구 → 수업 상세 → 학습 요청서(totalBudgetAmount) → 채팅·제안·동의 → 예약 → 모의결제(pay) → 완료 → 후기"
+      - "흐름2: 튜터 Pro 구독(모의결제) → 커리큘럼 초안(stub·generatorVersion=llm-agent-v3) → 21번째 초안 429 AI_QUOTA_EXCEEDED → 교재 생성 파이프라인(ready 또는 상태) → 다운로드(ready 200, 비-ready 409)"
+      - "흐름3: 시즌 스냅샷(운영자·shadow) → policyHash → 머클·앵커 dry-run payload → 공개 배지 조회(shadow면 빈 목록, 30명 이상 시 노출)"
+      - "기존 E2E·단위 테스트 회귀 0"
+  - id: V4F-W3-03
+    title: "보안 가드 E2E"
+    target_paths: ["apps/api/test/v4-security-guards.e2e-spec.ts"]
+    requirements:
+      - "PAYMENT_MODE=live: 부팅 거부 또는 결제 경로 차단(실제 승인 경로 0)"
+      - "APP_ENV=production에서 dev-* 세션 쿠키 거부·AUTH_TEST_BYPASS=true 부팅 차단·TestEscrowPaymentGateway 차단 유지"
+      - "AI_PROVIDER_MODE=disabled에서 외부 호출 0(모니터링/스파이), ANCHOR_MODE=off에서 anchor()는 오류"
+      - "ops.badge_admin 없는 사용자/운영자가 스냅샷·앵커 API 호출 시 403"
+      - "시즌 배지가 수수료 감면에 영향 없음(effectiveFeeBps는 V3 1500/1300/1000/500 그대로)"
+      - "SEASON_BADGE_ACTIVATION_MIN_TUTORS 미만에서 공개 배지 0건"
+  - id: V4F-W3-04
+    title: "온체인 PII 0 검증"
+    target_paths: ["tests/integration/v4-pii-onchain.spec.ts"]
+    requirements:
+      - "허수 시드로 스냅샷·머클 리프·AnchorPayload·commitSeason calldata를 만들어 직렬화 문자열에 이름·이메일·전화·학번·학과·금액·후기·수업 원문·지갑 주소가 0건임을 검증"
+      - "tutorPseudoId가 tutorId에서 pepper 없이 역산 불가 형태(keccak)이고, pepper 미설정 시 테스트 전용 값으로만 동작함을 확인"
+  - id: V4F-W3-05
+    title: "AI② Typst PDF 연동 검증"
+    target_paths: ["docs/qa/v4-final-verification-report.md"]
+    requirements:
+      - "typst 바이너리가 있으면: 테스트 교재 생성 → bytes가 %PDF-로 시작, pageCount>0, 한글 고아 글자 0(대표 표본)"
+      - "없으면: 미실행 사유와 사람이 할 명령(typst 설치·버전 0.14.2)을 보고서에 기록. 통과로 쓰지 않는다"
+  - id: V4F-W3-06
+    title: "검증 보고서 · 릴리스 체크리스트"
+    target_paths:
+      - "docs/qa/v4-final-verification-report.md"
+      - "docs/qa/v4-release-checklist.md"
+    requirements:
+      - "보고서: 게이트 7종·db-schema·신규 테스트의 실제 명령·종료코드·테스트 수·소요, 시나리오별 PASS/사유, 미실행 목록"
+      - "체크리스트(사람): Foundry 설치·forge test·Base Sepolia 배포·faucet·앵커 tx, typst 설치, GEMINI_API_KEY 등 env, PR 머지, W4 선택, 실결제 재개 조건(D1~D3)"
+acceptance_criteria:
+  - "게이트 7종과 CI db-schema job(G-PG1~3) 종료 코드 0"
+  - "v4-final-integration·v4-security-guards·v4-pii-onchain 테스트 통과"
+  - "contracts:generate 후 generated 최신·contracts:check 그린"
+  - "검증 보고서에 미실행 항목과 사유가 명시됨"
+verification_commands:
+  - "pnpm contracts:generate"
+  - "pnpm contracts:check"
+  - "pnpm typecheck"
+  - "pnpm lint"
+  - "pnpm build"
+  - "pnpm --filter @campus-major-tutoring/api test"
+  - "pnpm test:unit"
+  - "pnpm check:boundaries"
+  - "PERSISTENCE_MODE=postgres DATABASE_URL=... pnpm db:migrate && pnpm db:migrate && pnpm db:seed && pnpm test:pg"
+handoff_output_format: |
+  ## V4 최종 W3 통합·검증 완료 보고
+  - 계약 최종 상태(active/planned 건수, generated 갱신 여부)
+  - 통합 시나리오 3개 결과
+  - 보안 가드·PII 0 테스트 결과
+  - Typst PDF 검증 결과(성공/미실행 사유)
+  - 게이트 7종·db-schema 결과표
+  - 미실행·미검증·사람이 할 일
+system_prompt: |
+  너는 `campus-major-tutoring` V4 최종 W3(통합·검증) 에이전트다. W2 6트랙 머지 후에만 실행한다.
+  contracts:generate/check 최종 정합, 통합 E2E·보안 가드·PII 온체인 0 테스트, Typst PDF 연동 검증, 검증 보고서·
+  릴리스 체크리스트를 작성하라. 소유 파일은 통합 테스트·문서·openapi 최종 정합뿐이다. 실패 원인이 다른 트랙
+  소유 파일에 있으면 임의 수정하지 말고 보고하라. 실행하지 않은 검증을 통과로 쓰지 마라.
