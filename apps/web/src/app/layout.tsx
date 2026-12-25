@@ -8,7 +8,7 @@ import { AuthProvider } from "../components/auth-provider";
 
 export const metadata = {
   title: "전공한시간 — 캠퍼스 1:1 전공 튜터링",
-  description: "같은 전공·같은 생활권 선배에게 직접 배우는 1:1 전공 맞춤 튜터링",
+  description: "부산대학교 정문~부산대역 생활권 중심, 같은 전공 선배에게 배우는 1:1·소규모 전공 튜터링",
 };
 
 export default function RootLayout({ children }: { children: ReactNode }) {
@@ -44,18 +44,18 @@ export default function RootLayout({ children }: { children: ReactNode }) {
                 <div className="cmt-footer__brand">
                   <span
                     style={{
-                      width: "22px",
-                      height: "22px",
-                      borderRadius: "50%",
-                      background: "var(--electric-chartreuse)",
+                      width: "24px",
+                      height: "24px",
+                      borderRadius: "8px",
+                      background: "var(--brand)",
                       display: "inline-flex",
                       alignItems: "center",
                       justifyContent: "center",
-                      color: "#111827",
+                      color: "#FFFFFF",
                       flexShrink: 0,
                     }}
                   >
-                    <span className="material-symbols-outlined" style={{ fontSize: "13px" }} aria-hidden="true">
+                    <span className="material-symbols-outlined" style={{ fontSize: "14px" }} aria-hidden="true">
                       school
                     </span>
                   </span>
@@ -70,7 +70,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
                 </nav>
 
                 <span className="cmt-footer__fee">
-                  학생 0원 · 프리랜서 튜터 15% · 에스크로 보호
+                  학습자 수수료 0원 · 프리랜서 튜터 15% · 에스크로 보호
                 </span>
               </div>
 

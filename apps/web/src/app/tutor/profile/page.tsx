@@ -158,10 +158,10 @@ function TutorProfileContent() {
 
       <div className="cmt-section-header">
         <div>
-          <span style={{ fontSize: "0.78rem", fontWeight: 800, color: "var(--primary-olive)", letterSpacing: "0.04em" }}>
+          <span style={{ fontSize: "0.8125rem", fontWeight: 600, color: "var(--brand)", letterSpacing: "0.04em" }}>
             TUTOR PROFILE &amp; VERIFICATION
           </span>
-          <h1 style={{ margin: "4px 0 6px 0", fontSize: "1.9rem", fontWeight: 800, color: "var(--charcoal-deep)" }}>
+          <h1 style={{ margin: "4px 0 6px 0", fontSize: "1.75rem", fontWeight: 700, color: "var(--ink)" }}>
             튜터 프로필 및 공식 인증
           </h1>
           <p style={{ margin: 0, fontSize: "0.9rem", color: "var(--text-muted)" }}>
@@ -210,7 +210,7 @@ function TutorProfileContent() {
                     : "기본 수수료 15% → 브론즈 13% → 실버 10% → 골드 5% 누적 감면이 적용됩니다."}
               </p>
             </div>
-            <span style={{ fontSize: "0.8rem", fontWeight: 700, color: "var(--primary-olive)" }}>
+            <span style={{ fontSize: "0.8125rem", fontWeight: 600, color: "var(--brand)" }}>
               골드(5%) 진행 {tierInfo?.completedCount ?? 0}/25건
             </span>
           </div>
@@ -235,7 +235,7 @@ function TutorProfileContent() {
       {/* 1. 자기기재 프로필 */}
       <Card padding="lg">
         <CardBody>
-          <h2 style={{ margin: "0 0 14px 0", fontSize: "1.1rem", fontWeight: 800, color: "var(--charcoal-deep)" }}>
+          <h2 style={{ margin: "0 0 14px 0", fontSize: "1.25rem", fontWeight: 600, color: "var(--ink)" }}>
             자기기재 프로필 (Self-Reported)
           </h2>
           {isLoading ? (
@@ -312,8 +312,8 @@ function TutorProfileContent() {
       {/* 2. 공식 신원/재학 인증 서류 제출 */}
       <Card padding="lg">
         <CardBody>
-          <h2 style={{ margin: "0 0 6px 0", fontSize: "1.1rem", fontWeight: 800, color: "var(--charcoal-deep)" }}>
-            공식 신원·학력 인증 서류 제출 (POST /verifications)
+          <h2 style={{ margin: "0 0 6px 0", fontSize: "1.25rem", fontWeight: 600, color: "var(--ink)" }}>
+            공식 신원·학력 인증 서류 제출
           </h2>
           <p style={{ margin: "0 0 16px 0", fontSize: "0.84rem", color: "var(--text-muted)" }}>
             제출된 서류는 운영자 심사 후 공개 프로필에 인증 배지로 표시됩니다.
@@ -367,7 +367,7 @@ function TutorProfileContent() {
             </div>
           </form>
 
-          <h3 style={{ margin: "0 0 10px 0", fontSize: "0.95rem", fontWeight: 800, color: "var(--charcoal-deep)" }}>
+          <h3 style={{ margin: "0 0 10px 0", fontSize: "1rem", fontWeight: 600, color: "var(--ink)" }}>
             제출한 인증 신청 내역 ({verifications.length})
           </h3>
           {verifications.length === 0 ? (

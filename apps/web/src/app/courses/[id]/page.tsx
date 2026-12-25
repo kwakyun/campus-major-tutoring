@@ -29,7 +29,6 @@ import { Button, StatusBadge } from "@campus-major-tutoring/ui";
 
 const DAY_LABELS = ["일", "월", "화", "수", "목", "금", "토"];
 
-// Fallback mock course data when viewing sample courses or backend is empty
 export default function CourseDetailPage() {
   const params = useParams();
   const router = useRouter();
@@ -50,8 +49,9 @@ export default function CourseDetailPage() {
 
   // Price Suggestion Modal
   const [isPriceModalOpen, setIsPriceModalOpen] = useState(false);
-  const [suggestedPrice, setSuggestedPrice] = useState(23000);
+  const [suggestedPriceInput, setSuggestedPriceInput] = useState<string>("");
   const [isSubmittingProposal, setIsSubmittingProposal] = useState(false);
+  const [shareCopied, setShareCopied] = useState(false);
 
   useEffect(() => {
     if (!courseId) return;
@@ -69,7 +69,9 @@ export default function CourseDetailPage() {
         setCourse(c);
         setSubjects(subs);
         setLifeZones(zones);
-        setSuggestedPrice(Math.round((c.askingPrice * 0.9) / 1000) * 1000);
+        setSuggestedPriceInput(
+          typeof c.askingPrice === "number" && c.askingPrice > 0 ? String(c.askingPrice) : "",
+        );
 
         eventTracker.track("course_detail_view", {
           courseId: c.id,
@@ -157,8 +159,9 @@ export default function CourseDetailPage() {
       setActionError("학생(학습자) 계정으로 로그인한 경우에만 가격을 제안할 수 있습니다.");
       return;
     }
-    if (!Number.isFinite(suggestedPrice) || suggestedPrice < 0) {
-      setActionError("올바른 희망 수업료를 입력해주세요.");
+    const parsedPrice = Number(suggestedPriceInput);
+    if (!suggestedPriceInput.trim() || !Number.isFinite(parsedPrice) || parsedPrice <= 0) {
+      setActionError("1원 이상의 희망 수업료를 입력해주세요.");
       return;
     }
 
@@ -177,7 +180,7 @@ export default function CourseDetailPage() {
         scheduledEnd: end.toISOString(),
         totalMinutes: durationMinutes,
         location: zoneName,
-        agreedPriceAmount: Math.round(suggestedPrice),
+        agreedPriceAmount: Math.round(parsedPrice),
         learningGoal: course.learningGoal,
       });
       setIsPriceModalOpen(false);
@@ -217,8 +220,13 @@ export default function CourseDetailPage() {
     );
   }
 
-  const tutorName = tutorProfile?.displayName || "교육자";
+  const tutorName = tutorProfile?.displayName?.trim() || "프로필 준비 중 튜터";
   const tutorSchool = tutorProfile?.school || "";
+  const parsedSuggestedPrice = Number(suggestedPriceInput);
+  const formattedSuggestedPrice =
+    suggestedPriceInput.trim() && Number.isFinite(parsedSuggestedPrice) && parsedSuggestedPrice > 0
+      ? `${Math.round(parsedSuggestedPrice).toLocaleString()}원`
+      : "제안가 미정";
   const subject = subjects.find((s) => s.id === course.subjectId);
   const effectiveCategory = course.category || subject?.category || null;
   const subjectCategoryLabel =
@@ -242,12 +250,12 @@ export default function CourseDetailPage() {
           type="button"
           onClick={() => router.back()}
           style={{
-            border: "none",
-            background: "var(--bg-ivory)",
-            color: "var(--charcoal-deep)",
+            border: "1px solid var(--line)",
+            background: "var(--surface)",
+            color: "var(--ink)",
             width: "40px",
             height: "40px",
-            borderRadius: "50%",
+            borderRadius: "var(--radius-control)",
             display: "flex",
             alignItems: "center",
             justifyContent: "center",
@@ -255,33 +263,43 @@ export default function CourseDetailPage() {
           }}
           aria-label="뒤로 가기"
         >
-          <span className="material-symbols-outlined" style={{ fontSize: "20px" }}>
+          <span className="material-symbols-outlined" style={{ fontSize: "20px" }} aria-hidden="true">
             arrow_back
           </span>
         </button>
-        <span style={{ fontSize: "0.9rem", fontWeight: 700, color: "var(--charcoal-deep)" }}>
+        <span style={{ fontSize: "0.9375rem", fontWeight: 600, color: "var(--ink)" }}>
           수업 상세
         </span>
         <button
           type="button"
-          onClick={() => alert("수업 링크가 복사되었습니다.")}
+          onClick={() => {
+            if (typeof navigator !== "undefined" && navigator.clipboard) {
+              void navigator.clipboard.writeText(window.location.href).catch(() => {});
+            }
+            setShareCopied(true);
+            window.setTimeout(() => setShareCopied(false), 2000);
+          }}
           style={{
-            border: "none",
-            background: "var(--bg-ivory)",
-            color: "var(--charcoal-deep)",
-            width: "40px",
+            border: "1px solid var(--line)",
+            background: "var(--surface)",
+            color: "var(--ink)",
             height: "40px",
-            borderRadius: "50%",
+            padding: shareCopied ? "0 12px" : "0 10px",
+            borderRadius: "var(--radius-control)",
             display: "flex",
             alignItems: "center",
             justifyContent: "center",
+            gap: "4px",
             cursor: "pointer",
+            fontSize: "0.8125rem",
+            fontWeight: 500,
           }}
-          aria-label="공유하기"
+          aria-label="수업 링크 복사"
         >
-          <span className="material-symbols-outlined" style={{ fontSize: "20px" }}>
-            share
+          <span className="material-symbols-outlined" style={{ fontSize: "18px" }} aria-hidden="true">
+            {shareCopied ? "check" : "share"}
           </span>
+          {shareCopied && <span>복사됨</span>}
         </button>
       </div>
 
@@ -290,12 +308,12 @@ export default function CourseDetailPage() {
         {subjectCategoryLabel && (
           <span
             style={{
-              fontSize: "0.78rem",
-              fontWeight: 700,
+              fontSize: "0.8125rem",
+              fontWeight: 500,
               padding: "4px 12px",
               borderRadius: "var(--radius-full)",
-              background: "var(--bg-ivory)",
-              color: "var(--charcoal-deep)",
+              background: "var(--surface-subtle)",
+              color: "var(--ink-2)",
             }}
           >
             {subjectCategoryLabel}
@@ -303,39 +321,51 @@ export default function CourseDetailPage() {
         )}
         <span
           style={{
-            fontSize: "0.78rem",
-            fontWeight: 800,
+            fontSize: "0.8125rem",
+            fontWeight: 600,
             padding: "4px 12px",
             borderRadius: "var(--radius-full)",
-            background: "var(--electric-chartreuse)",
-            color: "var(--charcoal-deep)",
+            background: "var(--brand-soft)",
+            color: "var(--brand)",
           }}
         >
           {customTopic ?? subjectName}
         </span>
         <span
           style={{
-            fontSize: "0.78rem",
-            fontWeight: 800,
+            display: "inline-flex",
+            alignItems: "center",
+            gap: "4px",
+            fontSize: "0.8125rem",
+            fontWeight: 500,
             padding: "4px 12px",
             borderRadius: "var(--radius-full)",
-            background: isGroupClass ? "var(--charcoal-deep)" : "var(--bg-ivory)",
-            color: isGroupClass ? "var(--electric-chartreuse)" : "var(--charcoal-deep)",
-            border: "1px solid var(--border-subtle)",
+            background: isGroupClass ? "var(--info-soft)" : "var(--surface-subtle)",
+            color: isGroupClass ? "var(--info)" : "var(--ink-2)",
+            border: "1px solid var(--line)",
           }}
         >
+          <span className="material-symbols-outlined" style={{ fontSize: "14px" }} aria-hidden="true">
+            {isGroupClass ? "groups" : "person"}
+          </span>
           {formatBadgeLabel}
         </span>
         <span
           style={{
-            fontSize: "0.78rem",
-            fontWeight: 700,
+            display: "inline-flex",
+            alignItems: "center",
+            gap: "4px",
+            fontSize: "0.8125rem",
+            fontWeight: 500,
             padding: "4px 12px",
             borderRadius: "var(--radius-full)",
-            background: "var(--bg-ivory)",
-            color: "var(--charcoal-deep)",
+            background: "var(--surface-subtle)",
+            color: "var(--ink-2)",
           }}
         >
+          <span className="material-symbols-outlined" style={{ fontSize: "14px" }} aria-hidden="true">
+            location_on
+          </span>
           {lifeZoneName}
         </span>
         <FreelancerNotice variant="badge" />
@@ -346,9 +376,9 @@ export default function CourseDetailPage() {
         {customTopic && (
           <div
             style={{
-              fontSize: "0.86rem",
-              fontWeight: 700,
-              color: "var(--primary-olive)",
+              fontSize: "0.875rem",
+              fontWeight: 600,
+              color: "var(--brand)",
               marginBottom: "6px",
             }}
           >
@@ -357,9 +387,9 @@ export default function CourseDetailPage() {
         )}
         <h1
           style={{
-            fontSize: "clamp(1.5rem, 4vw, 2.2rem)",
-            fontWeight: 800,
-            color: "var(--charcoal-deep)",
+            fontSize: "clamp(1.5rem, 4vw, 2.25rem)",
+            fontWeight: 700,
+            color: "var(--ink)",
             letterSpacing: "-0.02em",
             lineHeight: 1.3,
             marginBottom: "10px",
@@ -367,7 +397,7 @@ export default function CourseDetailPage() {
         >
           {course.learningGoal}
         </h1>
-        <p style={{ fontSize: "1rem", color: "var(--text-muted)", lineHeight: 1.6 }}>
+        <p style={{ fontSize: "1rem", color: "var(--ink-2)", lineHeight: 1.7 }}>
           {course.sampleDescription ||
             course.expectedOutcome ||
             "맞춤 전공 튜터링으로 핵심 개념부터 실전 적용까지 차근차근 익혀보세요."}
@@ -376,13 +406,13 @@ export default function CourseDetailPage() {
           <div
             style={{
               marginTop: "12px",
-              padding: "10px 14px",
-              borderRadius: "var(--radius-md)",
-              background: "var(--bg-ivory)",
-              border: "1px solid var(--border-subtle)",
-              fontSize: "0.84rem",
-              color: "var(--charcoal-deep)",
-              fontWeight: 600,
+              padding: "12px 16px",
+              borderRadius: "var(--radius-control)",
+              background: "var(--surface-subtle)",
+              border: "1px solid var(--line)",
+              fontSize: "0.875rem",
+              color: "var(--ink)",
+              fontWeight: 500,
             }}
           >
             이 수업은 최대 {effectiveCapacity}명까지 함께 듣는 1:N 그룹 수업입니다. 동일 회차 시간대에 각 학생별로 개별 예약과 결제가 진행됩니다.
@@ -390,15 +420,12 @@ export default function CourseDetailPage() {
         )}
       </div>
 
-      {/* Tutor Profile Summary Card (Stitch 3._class_detail) */}
+      {/* Tutor Profile Summary Card */}
       <Link href={`/tutors/${course.tutorId}`} style={{ display: "block" }}>
         <div
           className="cmt-card cmt-card--interactive"
           style={{
-            background: "var(--bg-surface)",
-            borderRadius: "var(--radius-lg)",
-            padding: "20px",
-            boxShadow: "var(--shadow-sm)",
+            padding: "24px",
             display: "flex",
             flexDirection: "column",
             gap: "16px",
@@ -408,19 +435,19 @@ export default function CourseDetailPage() {
             <Avatar name={tutorName} role="tutor" size="lg" />
 
             <div style={{ flex: 1, minWidth: 0 }}>
-              <div style={{ display: "flex", alignItems: "center", gap: "8px", marginBottom: "2px" }}>
-                <span style={{ fontSize: "1.05rem", fontWeight: 800, color: "var(--charcoal-deep)" }}>
+              <div style={{ display: "flex", alignItems: "center", gap: "8px", marginBottom: "4px", flexWrap: "wrap" }}>
+                <span style={{ fontSize: "1.0625rem", fontWeight: 600, color: "var(--ink)" }}>
                   {tutorName}
                 </span>
                 {tutorSchool && (
                   <span
                     style={{
-                      fontSize: "0.74rem",
-                      padding: "2px 8px",
+                      fontSize: "0.8125rem",
+                      padding: "2px 10px",
                       borderRadius: "var(--radius-full)",
-                      background: "var(--bg-ivory)",
-                      color: "var(--charcoal-deep)",
-                      fontWeight: 600,
+                      background: "var(--surface-subtle)",
+                      color: "var(--ink-2)",
+                      fontWeight: 500,
                     }}
                   >
                     {tutorSchool}
@@ -429,19 +456,21 @@ export default function CourseDetailPage() {
               </div>
               <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
                 <VerificationBadges badges={tutorProfile?.verificationBadges} />
-                <span style={{ fontSize: "0.82rem", color: "var(--text-muted)" }}>프로필 보기 &gt;</span>
+                <span style={{ fontSize: "0.8125rem", color: "var(--brand)", fontWeight: 500 }}>
+                  프로필 보기 &gt;
+                </span>
               </div>
             </div>
           </div>
 
           <div
             style={{
-              background: "var(--bg-ivory)",
-              borderRadius: "var(--radius-md)",
-              padding: "10px",
+              background: "var(--surface-subtle)",
+              borderRadius: "var(--radius-control)",
+              padding: "10px 14px",
               textAlign: "center",
-              fontSize: "0.85rem",
-              color: "var(--text-muted)",
+              fontSize: "0.875rem",
+              color: "var(--ink-2)",
             }}
           >
             {/* IMP-01-R5: 후기 데이터가 생기기 전까지 숫자를 만들어 보여주지 않는다. */}
@@ -450,50 +479,50 @@ export default function CourseDetailPage() {
         </div>
       </Link>
 
-      {/* Curriculum Section (Stitch 3._class_detail) */}
+      {/* Curriculum Section */}
       <section style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
-          <span style={{ fontSize: "0.8rem", fontWeight: 700, letterSpacing: "0.05em", color: "var(--text-muted)" }}>
+          <span style={{ fontSize: "0.8125rem", fontWeight: 600, letterSpacing: "0.04em", color: "var(--ink-3)" }}>
             CURRICULUM
           </span>
-          <span style={{ fontSize: "0.8rem", fontWeight: 800, color: "var(--primary-olive)" }}>
+          <span style={{ fontSize: "0.8125rem", fontWeight: 600, color: "var(--brand)" }}>
             {courseMinutes}분 집중 수업
           </span>
         </div>
 
         <div
+          className="cmt-card"
           style={{
-            background: "var(--soft-lime)",
-            color: "var(--charcoal-deep)",
-            borderRadius: "var(--radius-lg)",
             padding: "24px",
             display: "flex",
             flexDirection: "column",
-            gap: "12px",
-            boxShadow: "var(--shadow-sm)",
+            gap: "14px",
           }}
         >
-          <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
+          <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
             <div
               style={{
-                width: "32px",
-                height: "32px",
-                borderRadius: "50%",
-                background: "var(--charcoal-deep)",
-                color: "var(--electric-chartreuse)",
+                width: "34px",
+                height: "34px",
+                borderRadius: "10px",
+                background: "var(--brand-soft)",
+                color: "var(--brand)",
                 display: "flex",
                 alignItems: "center",
                 justifyContent: "center",
               }}
+              aria-hidden="true"
             >
               <span className="material-symbols-outlined" style={{ fontSize: "18px" }}>
                 menu_book
               </span>
             </div>
-            <h3 style={{ fontSize: "1.1rem", fontWeight: 800, margin: 0 }}>이런 걸 배워요</h3>
+            <h2 style={{ fontSize: "1.25rem", fontWeight: 600, margin: 0, color: "var(--ink)" }}>
+              이런 걸 배워요
+            </h2>
           </div>
 
-          <p style={{ fontSize: "0.92rem", lineHeight: 1.65, margin: 0 }}>
+          <p style={{ fontSize: "0.9375rem", lineHeight: 1.7, margin: 0, color: "var(--ink-2)" }}>
             {course.sampleDescription ||
               course.expectedOutcome ||
               "수강생의 현재 수준과 목표에 맞춰 핵심 개념 정리부터 과제·실습 피드백까지 단계별로 진행합니다."}
@@ -503,30 +532,31 @@ export default function CourseDetailPage() {
             <ol
               style={{
                 margin: 0,
-                padding: "8px 0 0 0",
+                padding: "4px 0 0 0",
                 listStyle: "none",
                 display: "flex",
                 flexDirection: "column",
-                gap: "8px",
+                gap: "10px",
               }}
             >
               {unitBreakdown.map((unit, idx) => (
                 <li
                   key={`${idx}-${unit.title}`}
                   style={{
-                    background: "var(--bg-surface)",
-                    borderRadius: "var(--radius-md)",
-                    padding: "10px 14px",
+                    background: "var(--surface-subtle)",
+                    border: "1px solid var(--line)",
+                    borderRadius: "var(--radius-control)",
+                    padding: "12px 16px",
                     display: "flex",
                     flexDirection: "column",
                     gap: "4px",
                   }}
                 >
-                  <div style={{ fontSize: "0.88rem", fontWeight: 700, color: "var(--charcoal-deep)" }}>
+                  <div style={{ fontSize: "0.9375rem", fontWeight: 600, color: "var(--ink)" }}>
                     {idx + 1}. {unit.title}
                   </div>
                   {unit.description && (
-                    <div style={{ fontSize: "0.82rem", color: "var(--text-muted)", lineHeight: 1.5 }}>
+                    <div style={{ fontSize: "0.875rem", color: "var(--ink-2)", lineHeight: 1.6 }}>
                       {unit.description}
                     </div>
                   )}
@@ -534,16 +564,16 @@ export default function CourseDetailPage() {
               ))}
             </ol>
           ) : (
-            <div style={{ display: "flex", gap: "6px", flexWrap: "wrap", paddingTop: "4px" }}>
+            <div style={{ display: "flex", gap: "8px", flexWrap: "wrap", paddingTop: "4px" }}>
               {subjectCategoryLabel && (
                 <span
                   style={{
-                    background: "var(--bg-surface)",
-                    color: "var(--charcoal-deep)",
-                    padding: "3px 10px",
+                    background: "var(--surface-subtle)",
+                    color: "var(--ink-2)",
+                    padding: "4px 12px",
                     borderRadius: "var(--radius-full)",
-                    fontSize: "0.76rem",
-                    fontWeight: 700,
+                    fontSize: "0.8125rem",
+                    fontWeight: 500,
                   }}
                 >
                   #{subjectCategoryLabel}
@@ -551,24 +581,24 @@ export default function CourseDetailPage() {
               )}
               <span
                 style={{
-                  background: "var(--bg-surface)",
-                  color: "var(--charcoal-deep)",
-                  padding: "3px 10px",
+                  background: "var(--surface-subtle)",
+                  color: "var(--ink-2)",
+                  padding: "4px 12px",
                   borderRadius: "var(--radius-full)",
-                  fontSize: "0.76rem",
-                  fontWeight: 700,
+                  fontSize: "0.8125rem",
+                  fontWeight: 500,
                 }}
               >
                 #{customTopic ?? subjectName}
               </span>
               <span
                 style={{
-                  background: "var(--bg-surface)",
-                  color: "var(--charcoal-deep)",
-                  padding: "3px 10px",
+                  background: "var(--surface-subtle)",
+                  color: "var(--ink-2)",
+                  padding: "4px 12px",
                   borderRadius: "var(--radius-full)",
-                  fontSize: "0.76rem",
-                  fontWeight: 700,
+                  fontSize: "0.8125rem",
+                  fontWeight: 500,
                 }}
               >
                 #{lifeZoneName}
@@ -580,40 +610,30 @@ export default function CourseDetailPage() {
 
       {/* Target Audience Recommendation */}
       <section
+        className="cmt-card"
         style={{
-          background: "var(--bg-surface)",
-          borderRadius: "var(--radius-lg)",
-          padding: "20px",
+          padding: "24px",
           display: "flex",
           flexDirection: "column",
           gap: "12px",
-          boxShadow: "var(--shadow-sm)",
         }}
       >
-        <h3
+        <h2
           style={{
-            fontSize: "1.05rem",
-            fontWeight: 800,
-            color: "var(--charcoal-deep)",
+            fontSize: "1.25rem",
+            fontWeight: 600,
+            color: "var(--ink)",
             display: "flex",
             alignItems: "center",
             gap: "8px",
             margin: 0,
           }}
         >
-          <span>이런 분께 추천해요</span>
-          <span
-            style={{
-              width: "6px",
-              height: "6px",
-              borderRadius: "50%",
-              background: "var(--electric-chartreuse)",
-            }}
-          />
-        </h3>
+          <span>이런 분께 맞아요</span>
+        </h2>
 
         {course.targetAudience ? (
-          <p style={{ margin: 0, fontSize: "0.9rem", color: "var(--text-muted)", lineHeight: 1.6 }}>
+          <p style={{ margin: 0, fontSize: "0.9375rem", color: "var(--ink-2)", lineHeight: 1.7 }}>
             {course.targetAudience}
           </p>
         ) : (
@@ -625,18 +645,18 @@ export default function CourseDetailPage() {
               display: "flex",
               flexDirection: "column",
               gap: "8px",
-              fontSize: "0.88rem",
-              color: "var(--text-muted)",
+              fontSize: "0.9375rem",
+              color: "var(--ink-2)",
             }}
           >
             <li style={{ display: "flex", alignItems: "flex-start", gap: "8px" }}>
-              <span className="material-symbols-outlined" style={{ fontSize: "18px", color: "var(--primary-olive)" }}>
+              <span className="material-symbols-outlined" style={{ fontSize: "18px", color: "var(--brand)" }} aria-hidden="true">
                 check_circle
               </span>
               <span>전공 핵심 개념을 1:1 눈높이 설명으로 빠르게 정리하고 싶은 분</span>
             </li>
             <li style={{ display: "flex", alignItems: "flex-start", gap: "8px" }}>
-              <span className="material-symbols-outlined" style={{ fontSize: "18px", color: "var(--primary-olive)" }}>
+              <span className="material-symbols-outlined" style={{ fontSize: "18px", color: "var(--brand)" }} aria-hidden="true">
                 check_circle
               </span>
               <span>과제·시험·실습 막히는 부분을 같은 과목을 이수한 선배와 해결하고 싶은 분</span>
@@ -644,8 +664,8 @@ export default function CourseDetailPage() {
           </ul>
         )}
         {course.prerequisiteLevel && (
-          <div style={{ fontSize: "0.82rem", color: "var(--text-muted)" }}>
-            권장 선수 수준: <strong style={{ color: "var(--charcoal-deep)" }}>{course.prerequisiteLevel}</strong>
+          <div style={{ fontSize: "0.875rem", color: "var(--ink-2)" }}>
+            권장 선수 수준: <strong style={{ color: "var(--ink)" }}>{course.prerequisiteLevel}</strong>
           </div>
         )}
       </section>
@@ -653,11 +673,11 @@ export default function CourseDetailPage() {
       {/* Course Reviews */}
       <section style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "12px" }}>
-          <h3 style={{ fontSize: "1.05rem", fontWeight: 800, color: "var(--charcoal-deep)", margin: 0 }}>
+          <h2 style={{ fontSize: "1.25rem", fontWeight: 600, color: "var(--ink)", margin: 0 }}>
             수업 후기 ({reviews.length})
-          </h3>
+          </h2>
           {reviews.length > 0 && (
-            <span style={{ fontSize: "0.86rem", fontWeight: 800, color: "var(--primary-olive)" }}>
+            <span style={{ fontSize: "0.875rem", fontWeight: 600, color: "var(--brand)" }}>
               평균 ★ {(reviews.reduce((sum, r) => sum + r.rating, 0) / reviews.length).toFixed(1)}
             </span>
           )}
@@ -666,16 +686,15 @@ export default function CourseDetailPage() {
           <div
             className="cmt-card"
             style={{
-              padding: "16px 18px",
-              background: "var(--bg-surface)",
-              fontSize: "0.88rem",
-              color: "var(--text-muted)",
+              padding: "18px 20px",
+              fontSize: "0.9375rem",
+              color: "var(--ink-2)",
             }}
           >
             아직 등록된 수업 후기가 없습니다.
           </div>
         ) : (
-          <div style={{ display: "flex", flexDirection: "column", gap: "10px" }}>
+          <div style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
             {reviews.map((r) => {
               const safeRating = Math.max(0, Math.min(5, Math.round(Number(r.rating) || 0)));
               const safeTags = Array.isArray(r.tags) ? r.tags : [];
@@ -684,24 +703,23 @@ export default function CourseDetailPage() {
                   key={r.id}
                   className="cmt-card"
                   style={{
-                    padding: "16px 18px",
-                    background: "var(--bg-surface)",
+                    padding: "18px 20px",
                     display: "flex",
                     flexDirection: "column",
-                    gap: "6px",
+                    gap: "8px",
                   }}
                 >
                   <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
                     <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
-                      <strong style={{ fontSize: "0.88rem", color: "var(--charcoal-deep)" }}>
+                      <strong style={{ fontSize: "0.9375rem", color: "var(--ink)", fontWeight: 600 }}>
                         {r.learnerDisplayName}
                       </strong>
-                      <span style={{ fontSize: "0.84rem", fontWeight: 800, color: "var(--primary-olive)" }}>
+                      <span style={{ fontSize: "0.875rem", fontWeight: 600, color: "var(--brand)" }}>
                         {"★".repeat(safeRating)}
                         {"☆".repeat(5 - safeRating)}
                       </span>
                     </div>
-                    <span style={{ fontSize: "0.78rem", color: "var(--text-muted)" }}>
+                    <span style={{ fontSize: "0.8125rem", color: "var(--ink-3)" }}>
                       {new Date(r.createdAt).toLocaleDateString()}
                     </span>
                   </div>
@@ -711,12 +729,12 @@ export default function CourseDetailPage() {
                         <span
                           key={tag}
                           style={{
-                            fontSize: "0.74rem",
-                            fontWeight: 700,
-                            padding: "2px 8px",
+                            fontSize: "0.8125rem",
+                            fontWeight: 500,
+                            padding: "2px 10px",
                             borderRadius: "var(--radius-full)",
-                            background: "var(--bg-ivory)",
-                            color: "var(--charcoal-deep)",
+                            background: "var(--surface-subtle)",
+                            color: "var(--ink-2)",
                           }}
                         >
                           #{tag}
@@ -725,7 +743,7 @@ export default function CourseDetailPage() {
                     </div>
                   )}
                   {r.comment && (
-                    <p style={{ margin: 0, fontSize: "0.88rem", color: "var(--charcoal-deep)", lineHeight: 1.55 }}>
+                    <p style={{ margin: 0, fontSize: "0.9375rem", color: "var(--ink)", lineHeight: 1.65 }}>
                       {r.comment}
                     </p>
                   )}
@@ -760,9 +778,9 @@ export default function CourseDetailPage() {
           bottom: "72px",
           left: 0,
           right: 0,
-          background: "rgba(251, 249, 244, 0.95)",
-          backdropFilter: "blur(16px)",
-          borderTop: "1px solid rgba(18, 19, 22, 0.08)",
+          background: "rgba(255, 255, 255, 0.96)",
+          backdropFilter: "blur(12px)",
+          borderTop: "1px solid var(--line)",
           padding: "14px 20px",
           display: "flex",
           justifyContent: "center",
@@ -771,7 +789,7 @@ export default function CourseDetailPage() {
       >
         <div
           style={{
-            maxWidth: "600px",
+            maxWidth: "640px",
             width: "100%",
             display: "flex",
             alignItems: "center",
@@ -780,15 +798,19 @@ export default function CourseDetailPage() {
           }}
         >
           <div>
-            <span style={{ fontSize: "0.76rem", color: "var(--text-muted)" }}>수업료 ({courseMinutes}분 기준)</span>
-            <div style={{ fontSize: "1.3rem", fontWeight: 800, color: "var(--charcoal-deep)" }}>
+            <span style={{ fontSize: "0.8125rem", color: "var(--ink-3)" }}>
+              희망 수업료 ({courseMinutes}분 기준)
+            </span>
+            <div style={{ fontSize: "1.25rem", fontWeight: 700, color: "var(--accent)" }}>
               {course.askingPrice.toLocaleString()}원
             </div>
           </div>
 
           <div style={{ display: "flex", gap: "8px" }}>
-            <button
+            <Button
               type="button"
+              variant="secondary"
+              size="md"
               onClick={() => {
                 if (!user) {
                   redirectToLogin();
@@ -798,134 +820,113 @@ export default function CourseDetailPage() {
                 setIsPriceModalOpen(true);
               }}
               disabled={isSelfCourse || (Boolean(user) && !isLearnerCapable)}
-              style={{
-                padding: "12px 16px",
-                borderRadius: "var(--radius-full)",
-                background: "var(--bg-ivory)",
-                color: "var(--charcoal-deep)",
-                border: "none",
-                fontWeight: 700,
-                fontSize: "0.88rem",
-                cursor: isSelfCourse || (Boolean(user) && !isLearnerCapable) ? "not-allowed" : "pointer",
-                opacity: isSelfCourse || (Boolean(user) && !isLearnerCapable) ? 0.5 : 1,
-                transition: "all 0.2s",
-              }}
             >
               가격 제안하기
-            </button>
-            <button
+            </Button>
+            <Button
               type="button"
+              variant="primary"
+              size="md"
               onClick={handleStartInquiry}
               disabled={isStartingInquiry || isSelfCourse || (Boolean(user) && !isLearnerCapable)}
-              style={{
-                padding: "12px 20px",
-                borderRadius: "var(--radius-full)",
-                background: "var(--charcoal-deep)",
-                color: "var(--bg-surface)",
-                border: "none",
-                fontWeight: 700,
-                fontSize: "0.88rem",
-                cursor: isStartingInquiry || isSelfCourse || (Boolean(user) && !isLearnerCapable) ? "not-allowed" : "pointer",
-                opacity: isSelfCourse || (Boolean(user) && !isLearnerCapable) ? 0.5 : 1,
-                display: "flex",
-                alignItems: "center",
-                gap: "6px",
-                boxShadow: "var(--shadow-md)",
-              }}
+              isLoading={isStartingInquiry}
             >
-              <span>{isStartingInquiry ? "연결 중..." : user ? "1:1 문의 / 매칭" : "로그인 후 문의하기"}</span>
-              <span className="material-symbols-outlined" style={{ fontSize: "18px" }}>
+              <span>{isStartingInquiry ? "연결 중..." : user ? "선배에게 수업 협의하기" : "로그인 후 문의하기"}</span>
+              <span className="material-symbols-outlined" style={{ fontSize: "18px" }} aria-hidden="true">
                 chat_bubble
               </span>
-            </button>
+            </Button>
           </div>
         </div>
       </div>
 
-      {/* Stitch Price Suggestion Modal (3._class_detail modal) */}
+      {/* Price Suggestion Modal */}
       {isPriceModalOpen && (
-        <div className="cmt-modal-overlay">
-          <div className="cmt-modal-content" style={{ maxWidth: "420px" }}>
+        <div className="cmt-modal-overlay" role="dialog" aria-modal="true" aria-labelledby="price-modal-title">
+          <div className="cmt-modal-content" style={{ maxWidth: "440px" }}>
             <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: "16px" }}>
-              <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
+              <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
                 <div
                   style={{
-                    width: "32px",
-                    height: "32px",
-                    borderRadius: "50%",
-                    background: "var(--electric-chartreuse)",
-                    color: "var(--charcoal-deep)",
+                    width: "34px",
+                    height: "34px",
+                    borderRadius: "10px",
+                    background: "var(--brand-soft)",
+                    color: "var(--brand)",
                     display: "flex",
                     alignItems: "center",
                     justifyContent: "center",
                   }}
+                  aria-hidden="true"
                 >
                   <span className="material-symbols-outlined" style={{ fontSize: "18px" }}>
                     tune
                   </span>
                 </div>
-                <h3 style={{ fontSize: "1.15rem", fontWeight: 800, margin: 0, color: "var(--charcoal-deep)" }}>
+                <h3 id="price-modal-title" style={{ fontSize: "1.25rem", fontWeight: 600, margin: 0, color: "var(--ink)" }}>
                   희망 수업료 제안
                 </h3>
               </div>
               <button
                 type="button"
+                aria-label="닫기"
                 onClick={() => setIsPriceModalOpen(false)}
                 style={{
-                  border: "none",
-                  background: "var(--bg-ivory)",
-                  color: "var(--charcoal-deep)",
-                  width: "32px",
-                  height: "32px",
-                  borderRadius: "50%",
+                  border: "1px solid var(--line)",
+                  background: "var(--surface)",
+                  color: "var(--ink)",
+                  width: "34px",
+                  height: "34px",
+                  borderRadius: "10px",
                   cursor: "pointer",
                   display: "flex",
                   alignItems: "center",
                   justifyContent: "center",
                 }}
               >
-                <span className="material-symbols-outlined" style={{ fontSize: "18px" }}>
+                <span className="material-symbols-outlined" style={{ fontSize: "18px" }} aria-hidden="true">
                   close
                 </span>
               </button>
             </div>
 
-            <p style={{ fontSize: "0.85rem", color: "var(--text-muted)", lineHeight: 1.5, marginBottom: "16px" }}>
-              교육자의 기본 기준 요금은 {course.askingPrice.toLocaleString()}원입니다.
-              조율 가능한 가격을 입력해 전달해보세요.
+            <p style={{ fontSize: "0.9375rem", color: "var(--ink-2)", lineHeight: 1.6, marginBottom: "16px" }}>
+              튜터의 기본 기준 수업료는{" "}
+              <strong style={{ color: "var(--ink)" }}>{course.askingPrice.toLocaleString()}원</strong>입니다.
+              조율하고 싶은 희망 수업료를 입력해 전달해보세요.
             </p>
 
             <div
               style={{
-                background: "var(--bg-ivory)",
-                borderRadius: "var(--radius-lg)",
+                background: "var(--surface-subtle)",
+                border: "1px solid var(--line)",
+                borderRadius: "var(--radius-card)",
                 padding: "20px",
                 display: "flex",
                 flexDirection: "column",
-                alignItems: "center",
-                gap: "10px",
+                gap: "12px",
                 marginBottom: "16px",
               }}
             >
-              <span style={{ fontSize: "0.78rem", color: "var(--text-muted)" }}>희망 제안 금액</span>
-              <div style={{ display: "flex", alignItems: "center", gap: "6px" }}>
+              <label
+                htmlFor="suggested-price-input"
+                style={{ fontSize: "0.875rem", fontWeight: 600, color: "var(--ink)" }}
+              >
+                희망 제안 금액 (원)
+              </label>
+              <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
                 <input
+                  id="suggested-price-input"
                   type="number"
-                  step="1000"
-                  value={suggestedPrice}
-                  onChange={(e) => setSuggestedPrice(Number(e.target.value))}
-                  style={{
-                    fontSize: "1.8rem",
-                    fontWeight: 800,
-                    color: "var(--charcoal-deep)",
-                    textAlign: "center",
-                    background: "transparent",
-                    border: "none",
-                    outline: "none",
-                    width: "140px",
-                  }}
+                  min={1}
+                  step={1000}
+                  value={suggestedPriceInput}
+                  onChange={(e) => setSuggestedPriceInput(e.target.value)}
+                  placeholder="희망 금액 입력"
+                  className="cmt-form-field__input"
+                  style={{ flex: 1, fontSize: "1.125rem", fontWeight: 600 }}
                 />
-                <span style={{ fontSize: "1.2rem", fontWeight: 700, color: "var(--charcoal-deep)" }}>원</span>
+                <span style={{ fontSize: "1rem", fontWeight: 600, color: "var(--ink)" }}>원</span>
               </div>
 
               <div
@@ -934,36 +935,30 @@ export default function CourseDetailPage() {
                   display: "flex",
                   justifyContent: "space-between",
                   paddingTop: "10px",
-                  borderTop: "1px solid rgba(18,19,22,0.06)",
-                  fontSize: "0.8rem",
+                  borderTop: "1px solid var(--line)",
+                  fontSize: "0.8125rem",
                 }}
               >
-                <span style={{ color: "var(--text-muted)" }}>예상 협의율</span>
-                <span style={{ color: "var(--primary-olive)", fontWeight: 700 }}>
-                  수락 확률 높음 (92%)
-                </span>
+                <span style={{ color: "var(--ink-3)" }}>현재 입력된 제안가</span>
+                <span style={{ color: "var(--accent)", fontWeight: 600 }}>{formattedSuggestedPrice}</span>
               </div>
+
+              <p style={{ margin: 0, fontSize: "0.8125rem", color: "var(--ink-3)", lineHeight: 1.5 }}>
+                튜터가 채팅에서 제안을 검토한 뒤 수락 또는 조건 조율을 회신합니다.
+              </p>
             </div>
 
-            <button
+            <Button
               type="button"
+              variant="primary"
+              size="lg"
               onClick={handleSubmitProposal}
               disabled={isSubmittingProposal}
-              style={{
-                width: "100%",
-                padding: "14px",
-                borderRadius: "var(--radius-full)",
-                background: isSubmittingProposal ? "var(--electric-chartreuse)" : "var(--charcoal-deep)",
-                color: isSubmittingProposal ? "var(--charcoal-deep)" : "var(--bg-surface)",
-                fontWeight: 700,
-                fontSize: "0.95rem",
-                border: "none",
-                cursor: "pointer",
-                transition: "all 0.2s",
-              }}
+              isLoading={isSubmittingProposal}
+              style={{ width: "100%" }}
             >
-              {isSubmittingProposal ? "제안 전달 완료! 채팅방으로 이동 중..." : "제안 전송하기"}
-            </button>
+              {isSubmittingProposal ? "제안 전달 중..." : "제안 전송하기"}
+            </Button>
           </div>
         </div>
       )}

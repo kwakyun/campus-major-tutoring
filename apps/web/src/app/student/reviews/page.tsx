@@ -42,10 +42,10 @@ function StudentReviewsContent() {
     <div style={{ maxWidth: "820px", margin: "0 auto", display: "flex", flexDirection: "column", gap: "28px" }}>
       <div className="cmt-section-header">
         <div>
-          <span style={{ fontSize: "0.78rem", fontWeight: 800, color: "var(--primary-olive)", letterSpacing: "0.04em" }}>
+          <span style={{ fontSize: "0.8125rem", fontWeight: 600, color: "var(--brand)", letterSpacing: "0.04em" }}>
             STUDENT REVIEWS
           </span>
-          <h1 style={{ margin: "4px 0 6px 0", fontSize: "1.9rem", fontWeight: 800, color: "var(--charcoal-deep)" }}>
+          <h1 style={{ margin: "4px 0 6px 0", fontSize: "1.75rem", fontWeight: 700, color: "var(--ink)" }}>
             내 수강 후기 관리
           </h1>
           <p style={{ margin: 0, fontSize: "0.9rem", color: "var(--text-muted)" }}>
@@ -83,7 +83,7 @@ function StudentReviewsContent() {
       ) : (
         <>
           <section style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
-            <h2 style={{ margin: 0, fontSize: "1.1rem", fontWeight: 800, color: "var(--charcoal-deep)" }}>
+            <h2 style={{ margin: 0, fontSize: "1.25rem", fontWeight: 700, color: "var(--ink)" }}>
               후기 작성 대기 중인 완료 수업 ({pendingReviewBookings.length})
             </h2>
             {pendingReviewBookings.length === 0 ? (
@@ -123,7 +123,7 @@ function StudentReviewsContent() {
           </section>
 
           <section style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
-            <h2 style={{ margin: 0, fontSize: "1.1rem", fontWeight: 800, color: "var(--charcoal-deep)" }}>
+            <h2 style={{ margin: 0, fontSize: "1.25rem", fontWeight: 700, color: "var(--ink)" }}>
               내가 작성한 후기 ({reviews.length})
             </h2>
             {reviews.length === 0 ? (
@@ -141,10 +141,10 @@ function StudentReviewsContent() {
                     <CardBody>
                       <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
                         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                          <span style={{ fontWeight: 800, color: "var(--charcoal-deep)" }}>
+                          <span style={{ fontWeight: 600, color: "var(--brand)" }}>
                             {"★".repeat(review.rating)}{"☆".repeat(5 - review.rating)} ({review.rating}/5)
                           </span>
-                          <span style={{ fontSize: "0.8rem", color: "var(--text-muted)" }}>
+                          <span style={{ fontSize: "0.8125rem", color: "var(--ink-3)" }}>
                             {new Date(review.createdAt).toLocaleDateString()}
                           </span>
                         </div>
@@ -154,12 +154,12 @@ function StudentReviewsContent() {
                               <span
                                 key={tag}
                                 style={{
-                                  fontSize: "0.76rem",
-                                  fontWeight: 700,
+                                  fontSize: "0.8125rem",
+                                  fontWeight: 500,
                                   padding: "3px 10px",
                                   borderRadius: "var(--radius-full)",
-                                  background: "var(--bg-ivory)",
-                                  color: "var(--charcoal-deep)",
+                                  background: "var(--surface-subtle)",
+                                  color: "var(--ink-2)",
                                 }}
                               >
                                 #{tag}

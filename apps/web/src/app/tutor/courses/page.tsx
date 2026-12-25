@@ -141,11 +141,11 @@ function TutorCoursesContent() {
           <div style={{ display: "flex", alignItems: "center", gap: "10px", flexWrap: "wrap", marginBottom: "6px" }}>
             <StatusBadge
               label={isProActive ? "Pro 월구독 (월 9,900원)" : "Free 플랜"}
-              tone={isProActive ? "chartreuse" : "neutral"}
+              tone={isProActive ? "brand" : "neutral"}
               size="sm"
             />
             {isProActive && subscription?.currentPeriodEnd && (
-              <span style={{ fontSize: "0.78rem", color: "var(--text-muted)" }}>
+              <span style={{ fontSize: "0.8125rem", color: "var(--ink-3)" }}>
                 이용 만료일: {new Date(subscription.currentPeriodEnd).toLocaleDateString()}
               </span>
             )}
@@ -153,9 +153,9 @@ function TutorCoursesContent() {
 
           <h1
             style={{
-              fontSize: "clamp(1.8rem, 4vw, 2.2rem)",
-              fontWeight: 800,
-              color: "var(--charcoal-deep)",
+              fontSize: "clamp(1.75rem, 4vw, 2.25rem)",
+              fontWeight: 700,
+              color: "var(--ink)",
               letterSpacing: "-0.02em",
               margin: 0,
             }}
@@ -235,14 +235,14 @@ function TutorCoursesContent() {
                     <span style={{ fontSize: "0.82rem", color: "var(--text-dim)" }}>ID: {course.id}</span>
                   </div>
 
-                  <h3 style={{ fontSize: "1.25rem", fontWeight: 700, marginTop: "10px", color: "var(--text-main)" }}>
+                  <h3 style={{ fontSize: "1.25rem", fontWeight: 600, marginTop: "10px", color: "var(--ink)" }}>
                     {course.learningGoal}
                   </h3>
                 </CardHeader>
 
                 <CardBody>
-                  <div style={{ display: "flex", gap: "20px", flexWrap: "wrap", fontSize: "0.86rem", color: "var(--text-muted)", marginBottom: "12px" }}>
-                    <span>희망가: <strong>₩{course.askingPrice.toLocaleString()}</strong> (60분 기준)</span>
+                  <div style={{ display: "flex", gap: "20px", flexWrap: "wrap", fontSize: "0.875rem", color: "var(--ink-2)", marginBottom: "12px" }}>
+                    <span>희망가: <strong style={{ color: "var(--accent)" }}>{course.askingPrice.toLocaleString()}원</strong> (60분 기준)</span>
                     <span>수업 형태: <strong>{getFormatBadgeLabel(course)}</strong></span>
                     {course.customTopic && (
                       <span>세부 분야: <strong>{course.customTopic}</strong></span>

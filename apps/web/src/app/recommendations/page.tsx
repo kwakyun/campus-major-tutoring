@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import {
+  getTutorBadgeSummaries,
   queryRecommendations,
   listSubjects,
   listLifeZones,
@@ -11,6 +12,7 @@ import {
   type SubjectRecord,
   type LifeZoneRecord,
   type ReasonCode,
+  type TutorBadgeSummary,
 } from "../../lib/api-client";
 import { eventTracker } from "../../lib/event-tracker";
 import { FreelancerNotice } from "../../components/freelancer-notice";
@@ -23,11 +25,13 @@ import { Button, Card, CardBody, CardFooter, FormField, StatusBadge } from "@cam
 function ImpressionCandidateCard({
   candidate,
   sessionId,
+  tutorName,
   getSubjectName,
   getLifeZoneName,
 }: {
   candidate: RecommendedCandidate;
   sessionId: string;
+  tutorName: string;
   getSubjectName: (id: string) => string;
   getLifeZoneName: (id: string) => string;
 }) {
@@ -56,7 +60,6 @@ function ImpressionCandidateCard({
   }, [candidate.course.id, sessionId, hasReportedImpression]);
 
   const { course, reasonCodes } = candidate;
-  const anonymousTutorLabel = `교육자-${course.tutorId.slice(-4)}`;
 
   return (
     <div ref={cardRef}>
@@ -68,18 +71,18 @@ function ImpressionCandidateCard({
               <span
                 key={code}
                 style={{
-                  background: "var(--soft-lime)",
-                  color: "var(--charcoal-deep)",
+                  background: "var(--brand-soft)",
+                  color: "var(--brand)",
                   borderRadius: "var(--radius-full)",
                   padding: "3px 10px",
-                  fontSize: "0.74rem",
-                  fontWeight: 700,
+                  fontSize: "0.8125rem",
+                  fontWeight: 500,
                   display: "inline-flex",
                   alignItems: "center",
                   gap: "4px",
                 }}
               >
-                <span className="material-symbols-outlined" style={{ fontSize: "14px" }}>
+                <span className="material-symbols-outlined" style={{ fontSize: "14px" }} aria-hidden="true">
                   check
                 </span>
                 {REASON_CODE_LABELS[code as ReasonCode] ?? code}
@@ -87,20 +90,20 @@ function ImpressionCandidateCard({
             ))}
           </div>
 
-          <div style={{ display: "flex", gap: "6px", marginBottom: "8px" }}>
+          <div style={{ display: "flex", gap: "6px", marginBottom: "8px", flexWrap: "wrap" }}>
             <StatusBadge label={getSubjectName(course.subjectId)} tone="info" size="sm" />
             <StatusBadge label={getLifeZoneName(course.lifeZoneId)} tone="neutral" size="sm" />
           </div>
 
-          <h3 style={{ fontSize: "1.15rem", fontWeight: 700, lineHeight: 1.4, marginBottom: "8px" }}>
-            <Link href={`/courses/${course.id}`} style={{ color: "var(--text-main)" }}>
+          <h3 style={{ fontSize: "1.125rem", fontWeight: 600, lineHeight: 1.4, marginBottom: "8px" }}>
+            <Link href={`/courses/${course.id}`} style={{ color: "var(--ink)" }}>
               {course.learningGoal}
             </Link>
           </h3>
 
           {course.expectedOutcome && (
-            <p style={{ fontSize: "0.82rem", color: "var(--text-muted)", marginBottom: "12px" }}>
-              🎯 <strong>예상 결과:</strong> {course.expectedOutcome}
+            <p style={{ fontSize: "0.875rem", color: "var(--ink-2)", marginBottom: "12px" }}>
+              <strong>예상 결과:</strong> {course.expectedOutcome}
             </p>
           )}
 
@@ -109,23 +112,23 @@ function ImpressionCandidateCard({
               display: "flex",
               alignItems: "center",
               justifyContent: "space-between",
-              fontSize: "0.82rem",
-              paddingTop: "8px",
-              borderTop: "1px dashed var(--border-subtle)",
+              fontSize: "0.875rem",
+              paddingTop: "10px",
+              borderTop: "1px solid var(--line)",
               gap: "8px",
               flexWrap: "wrap",
             }}
           >
-            <span style={{ fontWeight: 600 }}>{anonymousTutorLabel}</span>
+            <span style={{ fontWeight: 500, color: "var(--ink-2)" }}>{tutorName}</span>
             <FreelancerNotice variant="badge" />
           </div>
         </CardBody>
 
         <CardFooter>
           <div>
-            <div style={{ fontSize: "0.74rem", color: "var(--text-muted)" }}>협의 시작 가격</div>
-            <div style={{ fontSize: "1.15rem", fontWeight: 800, color: "var(--primary)" }}>
-              ₩{course.askingPrice.toLocaleString()}
+            <div style={{ fontSize: "0.8125rem", color: "var(--ink-3)" }}>협의 시작 가격</div>
+            <div style={{ fontSize: "1.125rem", fontWeight: 700, color: "var(--accent)" }}>
+              {course.askingPrice.toLocaleString()}원
             </div>
           </div>
           <Link href={`/courses/${course.id}`}>
@@ -150,6 +153,7 @@ export default function RecommendationsPage() {
   const [targetLevel, setTargetLevel] = useState("introductory");
 
   const [candidates, setCandidates] = useState<RecommendedCandidate[]>([]);
+  const [tutorSummaries, setTutorSummaries] = useState<Record<string, TutorBadgeSummary>>({});
   const [sessionId, setSessionId] = useState<string>("");
   const [isLoading, setIsLoading] = useState<boolean>(false);
   const [hasQueried, setHasQueried] = useState<boolean>(false);
@@ -221,6 +225,10 @@ export default function RecommendationsPage() {
 
       setCandidates(result.candidates);
       setFailureReason(result.failureReason ?? null);
+      const summaries = await getTutorBadgeSummaries(
+        result.candidates.map((cand) => cand.course.tutorId),
+      ).catch(() => []);
+      setTutorSummaries(Object.fromEntries(summaries.map((t) => [t.id, t])));
     } catch {
       // IMP-06-R6: 서버 추천이 실패해도 클라이언트가 추천을 대신 계산하지 않는다.
       setRequestFailed(true);
@@ -411,6 +419,7 @@ export default function RecommendationsPage() {
                   key={cand.course.id}
                   candidate={cand}
                   sessionId={sessionId}
+                  tutorName={tutorSummaries[cand.course.tutorId]?.displayName?.trim() || "프로필 준비 중 튜터"}
                   getSubjectName={getSubjectName}
                   getLifeZoneName={getLifeZoneName}
                 />
@@ -422,7 +431,7 @@ export default function RecommendationsPage() {
 
       {/* Guidance */}
       <div className="cmt-notice cmt-notice--info">
-        <strong>💡 추천 이유 표시 안내:</strong> 상단의 태그(✓ 희망 시간대 일치, ✓ 비전공자 입문 맞춤 등)는 객관적으로 확인된 조건만을 근거로 부여됩니다. 확인되지 않은 교육 능력이나 합격 여부를 예측하여 추천하지 않습니다.
+        <strong>추천 이유 표시 안내:</strong> 상단의 태그(희망 시간대 일치, 비전공자 입문 맞춤 등)는 객관적으로 확인된 조건만을 근거로 부여됩니다. 확인되지 않은 교육 능력이나 학업 성취를 예측하여 추천하지 않습니다.
       </div>
     </div>
   );

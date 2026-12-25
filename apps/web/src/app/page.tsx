@@ -1,9 +1,9 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Button, Card, CardBody, StatusBadge } from "@campus-major-tutoring/ui";
+import { Button } from "@campus-major-tutoring/ui";
 import {
   getTutorBadgeSummaries,
   listCourses,
@@ -28,7 +28,32 @@ interface HomeClassCard {
   pricePerHour: number;
   durationMinutes: number;
   location: string;
+  createdAt: string;
 }
+
+const HOW_IT_WORKS_STEPS = [
+  {
+    step: "01",
+    icon: "search",
+    title: "수업 탐색·요청",
+    description:
+      "전공 과목·주제·툴로 공개 수업을 찾거나, 원하는 학습 목표와 총 예산을 맞춤 학습 요청서로 남깁니다.",
+  },
+  {
+    step: "02",
+    icon: "forum",
+    title: "채팅 협의·합의",
+    description:
+      "선배 튜터와 채팅에서 현재 수준, 수업 일정, 캠퍼스 인근 장소와 수강료를 조율하고 합의안을 확정합니다.",
+  },
+  {
+    step: "03",
+    icon: "verified_user",
+    title: "예약·수업 완료",
+    description:
+      "에스크로 안전결제로 예약을 확정하고 수업을 진행합니다. 학습자 수수료는 0원입니다.",
+  },
+] as const;
 
 export default function HomePage() {
   const router = useRouter();
@@ -36,14 +61,19 @@ export default function HomePage() {
   const [selectedCategory, setSelectedCategory] = useState("all");
   const [classes, setClasses] = useState<HomeClassCard[]>([]);
   const [tutorSummaries, setTutorSummaries] = useState<Record<string, TutorBadgeSummary>>({});
+  const [isLoaded, setIsLoaded] = useState(false);
 
-  // 홈 카드는 실제 공개 수업으로 채운다 (IMP-01: 샘플 튜터·인증 표시 제거).
+  // 홈 카드는 실제 공개 수업과 서버 인증 배지 데이터로만 채운다.
   useEffect(() => {
     let isMounted = true;
     async function load() {
       try {
-        const [courses, subjects, zones] = await Promise.all([listCourses({}), listSubjects(), listLifeZones()]);
-        const cards = courses.items.map((c) => {
+        const [courses, subjects, zones] = await Promise.all([
+          listCourses({}),
+          listSubjects(),
+          listLifeZones(),
+        ]);
+        const cards: HomeClassCard[] = courses.items.map((c) => {
           const subject = subjects.find((s) => s.id === c.subjectId);
           const resolvedCategory = c.category || subject?.category || "etc";
           const categoryLabel =
@@ -66,14 +96,19 @@ export default function HomePage() {
             pricePerHour: c.askingPrice,
             durationMinutes: c.totalMinutes ?? 60,
             location: zones.find((z) => z.id === c.lifeZoneId)?.name ?? "",
+            createdAt: c.createdAt,
           };
         });
         if (!isMounted) return;
         setClasses(cards);
         const summaries = await getTutorBadgeSummaries(cards.map((c) => c.tutorId)).catch(() => []);
-        if (isMounted) setTutorSummaries(Object.fromEntries(summaries.map((t) => [t.id, t])));
+        if (isMounted) {
+          setTutorSummaries(Object.fromEntries(summaries.map((t) => [t.id, t])));
+        }
       } catch {
         if (isMounted) setClasses([]);
+      } finally {
+        if (isMounted) setIsLoaded(true);
       }
     }
     void load();
@@ -84,459 +119,629 @@ export default function HomePage() {
 
   function handleSearchSubmit(e: React.FormEvent) {
     e.preventDefault();
-    if (searchQuery.trim()) {
-      router.push(`/courses?q=${encodeURIComponent(searchQuery.trim())}`);
+    const trimmed = searchQuery.trim();
+    if (trimmed) {
+      router.push(`/courses?q=${encodeURIComponent(trimmed)}`);
     } else {
       router.push("/courses");
     }
   }
 
-  const filteredClasses = (
-    selectedCategory === "all"
-      ? classes
-      : classes.filter((c) => c.category === selectedCategory)
-  ).slice(0, 6);
+  function handleKeywordClick(keyword: string) {
+    router.push(`/courses?q=${encodeURIComponent(keyword)}`);
+  }
+
+  // 실제 공개 수업 데이터에서 빈도 상위 키워드만 추출 (데이터 없으면 빈 배열 → 숨김)
+  const popularKeywords = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const item of classes) {
+      const label = (item.customTopic || item.subjectName || "").trim();
+      if (!label || label === "전공 튜터링") continue;
+      counts.set(label, (counts.get(label) ?? 0) + 1);
+    }
+    return [...counts.entries()]
+      .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], "ko"))
+      .slice(0, 5)
+      .map(([keyword]) => keyword);
+  }, [classes]);
+
+  // 실측 신뢰 스트립: 1 이상인 항목만 노출, 0이면 항목 숨김 (가짜 수치 금지)
+  const trustMetrics = useMemo(() => {
+    const registeredCoursesCount = classes.length;
+    const verifiedTutorCount = Object.values(tutorSummaries).filter((tutor) =>
+      (tutor.verificationBadges ?? []).some((b) => b.status === "verified"),
+    ).length;
+    const completedCoursesCount = 0; // 공개 완료 수업 집계 API 미제공 시 0 → 자동 숨김
+
+    const candidates = [
+      { id: "registered-courses", label: "등록된 공개 수업", value: registeredCoursesCount, unit: "개" },
+      { id: "verified-tutors", label: "인증 완료 튜터", value: verifiedTutorCount, unit: "명" },
+      { id: "completed-courses", label: "완료된 수업", value: completedCoursesCount, unit: "건" },
+    ];
+    return candidates.filter((metric) => metric.value > 0);
+  }, [classes.length, tutorSummaries]);
+
+  const featuredCourse = classes[0] ?? null;
+
+  const recentClasses = useMemo(() => {
+    const filtered =
+      selectedCategory === "all"
+        ? classes
+        : classes.filter((c) => c.category === selectedCategory);
+    return filtered.slice(0, 6);
+  }, [classes, selectedCategory]);
+
+  function getTutorDisplayName(tutorId: string): string {
+    const name = tutorSummaries[tutorId]?.displayName?.trim();
+    return name || "프로필 준비 중 튜터";
+  }
 
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: "48px" }}>
-      {/* Stitch Editorial Hero Section */}
+    <div style={{ display: "flex", flexDirection: "column", gap: "clamp(64px, 7vw, 88px)" }}>
+      {/* v4 Editorial Minimal Hero Section */}
       <section
-        style={{
-          position: "relative",
-          background: "var(--bg-ivory)",
-          borderRadius: "var(--radius-xl)",
-          padding: "48px 32px",
-          overflow: "hidden",
-          boxShadow: "var(--shadow-sm)",
-          display: "flex",
-          flexDirection: "column",
-          gap: "28px",
-        }}
+        aria-label="전공한시간 소개 및 수업 검색"
+        className={`cmt-hero ${featuredCourse ? "cmt-hero--with-featured" : ""}`}
       >
-        {/* Soft Lime Graphic Glow */}
-        <div
-          style={{
-            position: "absolute",
-            top: "-40px",
-            right: "-40px",
-            width: "260px",
-            height: "260px",
-            borderRadius: "50%",
-            background: "rgba(216, 238, 111, 0.4)",
-            filter: "blur(60px)",
-            pointerEvents: "none",
-          }}
-        />
-
-        <div style={{ position: "relative", zIndex: 1, maxWidth: "680px" }}>
-          <div style={{ marginBottom: "16px" }}>
-            <div className="cmt-hero-badge">
-              <span className="cmt-hero-badge__dot" />
-              캠퍼스 1:1 전공 과외
-            </div>
+        <div className="cmt-hero__main">
+          <div className="cmt-hero-badge">
+            <span className="material-symbols-outlined" style={{ fontSize: "15px" }} aria-hidden="true">
+              location_on
+            </span>
+            <span>부산대학교 정문~부산대역 생활권 · 검증된 선배 튜터</span>
           </div>
 
-          <h1
-            style={{
-              fontSize: "clamp(2rem, 5vw, 3rem)",
-              fontWeight: 800,
-              letterSpacing: "-0.03em",
-              lineHeight: 1.22,
-              color: "var(--charcoal-deep)",
-              marginBottom: "16px",
-            }}
-          >
-            내 전공 밖의 배움,
+          <h1 className="cmt-hero__title">
+            같은 전공 선배에게 배우는
             <br />
-            <span className="cmt-highlight">내 시간 안에서.</span>
+            <span className="cmt-highlight">딱 필요한 한 시간</span>
           </h1>
 
-          <p
-            style={{
-              fontSize: "1.05rem",
-              lineHeight: 1.65,
-              color: "var(--text-muted)",
-              marginBottom: "28px",
-              maxWidth: "540px",
-            }}
-          >
-            혼자 해결하기 막막한 전공 과제, 프로젝트, 직무 실무 기초.
-            <br />
-            같은 생활권 검증된 선배와 1:1 단일 차시로 부담 없이 협의하고 배워보세요.
+          <p className="cmt-hero__subtitle">
+            전공 과제·시험·프로젝트를 1:1 또는 소규모 그룹으로. 학습자 수수료 0원.
           </p>
 
-          {/* Search Bar with Micro-Interaction */}
-          <form onSubmit={handleSearchSubmit} style={{ maxWidth: "520px", marginBottom: "24px" }}>
-            <div className="cmt-search-bar">
+          {/* 1순위 검색바 */}
+          <form onSubmit={handleSearchSubmit} className="cmt-hero__search" role="search">
+            <div className="cmt-hero__search-row">
               <span
                 className="material-symbols-outlined"
-                style={{ color: "var(--charcoal-muted)", marginRight: "10px", fontSize: "22px" }}
+                style={{ color: "var(--ink-3)", fontSize: "20px", flexShrink: 0 }}
+                aria-hidden="true"
               >
                 search
               </span>
               <input
-                type="text"
+                type="search"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="무엇을 배우고 싶나요? (예: 파이썬, 피그마, 경영통계)"
-                className="cmt-search-bar__input"
-                aria-label="수업 검색"
+                placeholder="전공 과목·주제·툴로 검색 (예: 자료구조, 피그마, 회귀분석)"
+                className="cmt-hero__search-input"
+                aria-label="전공 과목, 주제, 툴로 수업 검색"
               />
-              <button
-                type="submit"
-                style={{
-                  border: "none",
-                  background: "var(--charcoal-deep)",
-                  color: "var(--bg-cream)",
-                  borderRadius: "var(--radius-full)",
-                  padding: "8px 16px",
-                  fontSize: "0.85rem",
-                  fontWeight: 700,
-                  cursor: "pointer",
-                  display: "flex",
-                  alignItems: "center",
-                  gap: "4px",
-                  transition: "all 0.2s",
-                }}
-              >
-                검색
-                <span className="material-symbols-outlined" style={{ fontSize: "16px" }}>
-                  arrow_forward
-                </span>
+              <button type="submit" className="cmt-hero__search-btn">
+                수업 찾기
               </button>
             </div>
           </form>
 
-          {/* Action Button Links */}
-          <div style={{ display: "flex", gap: "12px", flexWrap: "wrap", alignItems: "center" }}>
-            <Link href="/courses">
-              <Button variant="primary" size="md">
-                <span>수업 찾기</span>
-                <span className="material-symbols-outlined" style={{ fontSize: "18px" }}>
-                  arrow_forward
-                </span>
-              </Button>
+          {/* 인기 키워드 칩: 실제 등록 데이터 상위만 노출, 없으면 숨김 */}
+          {popularKeywords.length > 0 && (
+            <div className="cmt-hero__chips" aria-label="등록된 수업 주요 키워드">
+              <span style={{ fontSize: "0.8125rem", fontWeight: 500, color: "var(--ink-3)" }}>
+                주요 키워드
+              </span>
+              {popularKeywords.map((keyword) => (
+                <button
+                  key={keyword}
+                  type="button"
+                  className="cmt-hero__chip"
+                  onClick={() => handleKeywordClick(keyword)}
+                >
+                  #{keyword}
+                </button>
+              ))}
+            </div>
+          )}
+
+          {/* 보조 액션 링크 */}
+          <div className="cmt-hero__actions">
+            <Link href="/learning-requests/new" className="cmt-hero__text-link">
+              <span>맞춤 학습 요청서 쓰기</span>
+              <span className="material-symbols-outlined" style={{ fontSize: "16px" }} aria-hidden="true">
+                arrow_forward
+              </span>
             </Link>
-            <Link href="/recommendations">
-              <Button variant="secondary" size="md">
-                <span className="material-symbols-outlined" style={{ fontSize: "18px", color: "var(--primary-olive)" }}>
-                  bolt
-                </span>
-                <span>AI·조건 맞춤 추천</span>
-              </Button>
-            </Link>
-            <Link href="/tutor/courses/new">
-              <Button variant="outline" size="md">
-                <span>배워주기 (교육자 등록)</span>
-              </Button>
+            <span style={{ color: "var(--line-strong)" }} aria-hidden="true">
+              ·
+            </span>
+            <Link href="/tutor/courses/new" className="cmt-hero__text-link">
+              <span>튜터로 등록하기</span>
+              <span className="material-symbols-outlined" style={{ fontSize: "16px" }} aria-hidden="true">
+                arrow_forward
+              </span>
             </Link>
           </div>
         </div>
+
+        {/* 우측 비주얼: 실제 공개 수업 카드 1장만 배치 (데이터 없으면 숨김) */}
+        {featuredCourse && (
+          <aside aria-label="등록된 공개 수업 미리보기">
+            <Link href={`/courses/${featuredCourse.id}`} style={{ display: "block" }}>
+              <article
+                className="cmt-card cmt-card--interactive"
+                style={{
+                  padding: "24px",
+                  background: "var(--bg)",
+                  display: "flex",
+                  flexDirection: "column",
+                  gap: "16px",
+                }}
+              >
+                <div
+                  style={{
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "space-between",
+                    gap: "8px",
+                    flexWrap: "wrap",
+                  }}
+                >
+                  <span
+                    style={{
+                      display: "inline-flex",
+                      alignItems: "center",
+                      gap: "4px",
+                      fontSize: "0.8125rem",
+                      fontWeight: 500,
+                      padding: "3px 10px",
+                      borderRadius: "var(--radius-full)",
+                      background: "var(--brand-soft)",
+                      color: "var(--brand)",
+                    }}
+                  >
+                    <span className="material-symbols-outlined" style={{ fontSize: "14px" }} aria-hidden="true">
+                      menu_book
+                    </span>
+                    {featuredCourse.customTopic ?? featuredCourse.subjectName}
+                  </span>
+                  <span
+                    style={{
+                      display: "inline-flex",
+                      alignItems: "center",
+                      gap: "4px",
+                      fontSize: "0.8125rem",
+                      fontWeight: 500,
+                      padding: "3px 10px",
+                      borderRadius: "var(--radius-full)",
+                      background: "var(--surface)",
+                      color: "var(--ink-2)",
+                      border: "1px solid var(--line)",
+                    }}
+                  >
+                    <span className="material-symbols-outlined" style={{ fontSize: "14px" }} aria-hidden="true">
+                      {featuredCourse.classFormat === "group" ? "groups" : "person"}
+                    </span>
+                    {featuredCourse.classFormat === "group"
+                      ? `1:N 그룹 (최대 ${featuredCourse.capacity}명)`
+                      : "1:1 수업"}
+                  </span>
+                </div>
+
+                <div>
+                  <div style={{ fontSize: "0.8125rem", fontWeight: 500, color: "var(--ink-3)", marginBottom: "6px" }}>
+                    {featuredCourse.categoryLabel}
+                  </div>
+                  <h2
+                    style={{
+                      fontSize: "1.25rem",
+                      fontWeight: 600,
+                      lineHeight: 1.4,
+                      color: "var(--ink)",
+                      margin: 0,
+                    }}
+                  >
+                    {featuredCourse.title}
+                  </h2>
+                </div>
+
+                <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
+                  <span style={{ fontSize: "0.875rem", fontWeight: 500, color: "var(--ink-2)" }}>
+                    {getTutorDisplayName(featuredCourse.tutorId)}
+                  </span>
+                  <VerificationBadges badges={tutorSummaries[featuredCourse.tutorId]?.verificationBadges} />
+                </div>
+
+                <div
+                  style={{
+                    paddingTop: "14px",
+                    borderTop: "1px solid var(--line)",
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "space-between",
+                    gap: "12px",
+                    flexWrap: "wrap",
+                  }}
+                >
+                  <div style={{ display: "flex", alignItems: "center", gap: "12px", fontSize: "0.8125rem", color: "var(--ink-2)" }}>
+                    <span style={{ display: "inline-flex", alignItems: "center", gap: "4px" }}>
+                      <span className="material-symbols-outlined" style={{ fontSize: "15px", color: "var(--brand)" }} aria-hidden="true">
+                        schedule
+                      </span>
+                      {featuredCourse.durationMinutes}분
+                    </span>
+                    {featuredCourse.location && (
+                      <span style={{ display: "inline-flex", alignItems: "center", gap: "4px" }}>
+                        <span className="material-symbols-outlined" style={{ fontSize: "15px", color: "var(--brand)" }} aria-hidden="true">
+                          location_on
+                        </span>
+                        {featuredCourse.location}
+                      </span>
+                    )}
+                  </div>
+                  <div style={{ fontSize: "1.125rem", fontWeight: 700, color: "var(--accent)" }}>
+                    {featuredCourse.pricePerHour.toLocaleString()}원
+                  </div>
+                </div>
+              </article>
+            </Link>
+          </aside>
+        )}
       </section>
 
-      {/* Popular Classes Section (Stitch Style) */}
-      <section style={{ display: "flex", flexDirection: "column", gap: "20px" }}>
-        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: "12px" }}>
-          <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
-            <span
-              style={{
-                width: "10px",
-                height: "10px",
-                borderRadius: "50%",
-                background: "var(--electric-chartreuse)",
-                boxShadow: "0 0 10px rgba(210, 248, 36, 0.9)",
-              }}
-            />
-            <h2 className="cmt-section-title" style={{ margin: 0 }}>
-              지금 인기있는 전공 수업
+      {/* 신뢰 스트립 — 실측 데이터가 1 이상인 항목만 노출, 0이면 항목/섹션 숨김 */}
+      {trustMetrics.length > 0 && (
+        <section aria-label="서비스 현황 지표" className="cmt-trust-strip">
+          {trustMetrics.map((metric) => (
+            <div key={metric.id} className="cmt-trust-strip__item">
+              <span className="cmt-trust-strip__label">{metric.label}</span>
+              <span className="cmt-trust-strip__value">
+                {metric.value.toLocaleString()}
+                <span style={{ fontSize: "0.9375rem", fontWeight: 500, color: "var(--ink-2)", marginLeft: "2px" }}>
+                  {metric.unit}
+                </span>
+              </span>
+            </div>
+          ))}
+        </section>
+      )}
+
+      {/* 최근 등록된 전공 수업 섹션 (최대 6개) */}
+      <section aria-labelledby="recent-courses-heading" style={{ display: "flex", flexDirection: "column", gap: "20px" }}>
+        <div
+          style={{
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "space-between",
+            flexWrap: "wrap",
+            gap: "12px",
+          }}
+        >
+          <div>
+            <h2 id="recent-courses-heading" className="cmt-section-title" style={{ margin: 0 }}>
+              최근 등록된 전공 수업
             </h2>
+            <p className="cmt-section-subtitle">
+              부산대학교 정문~부산대역 생활권에 공개 등록된 수업입니다.
+            </p>
           </div>
           <Link
             href="/courses"
             style={{
-              fontSize: "0.86rem",
-              fontWeight: 700,
-              color: "var(--charcoal-deep)",
-              display: "flex",
+              fontSize: "0.875rem",
+              fontWeight: 600,
+              color: "var(--brand)",
+              display: "inline-flex",
               alignItems: "center",
               gap: "4px",
             }}
           >
-            전체보기
-            <span className="material-symbols-outlined" style={{ fontSize: "18px" }}>
+            전체 수업 보기
+            <span className="material-symbols-outlined" style={{ fontSize: "18px" }} aria-hidden="true">
               chevron_right
             </span>
           </Link>
         </div>
 
-        {/* Category Chips Horizontal Scroll */}
+        {/* 계열 필터 칩 */}
         <div
+          role="group"
+          aria-label="전공 계열 필터"
+          className="scrollbar-none"
           style={{
             display: "flex",
             gap: "8px",
             overflowX: "auto",
-            paddingBottom: "6px",
+            paddingBottom: "4px",
           }}
         >
           {SUBJECT_CATEGORIES.map((cat) => (
             <button
               key={cat.id}
               type="button"
+              aria-pressed={selectedCategory === cat.id}
               onClick={() => setSelectedCategory(cat.id)}
-              className={`category-chip ${
-                selectedCategory === cat.id ? "category-chip--active" : ""
-              }`}
+              className={`category-chip ${selectedCategory === cat.id ? "category-chip--active" : ""}`}
             >
               {cat.label}
             </button>
           ))}
         </div>
 
-        {/* Class Cards Grid */}
-        <div className="cmt-grid-3">
-          {filteredClasses.map((item) => (
-            <Link key={item.id} href={`/courses/${item.id}`} style={{ display: "block" }}>
-              <div
-                className="cmt-card cmt-card--interactive"
-                style={{ padding: "20px", display: "flex", flexDirection: "column", gap: "14px", height: "100%" }}
-              >
-                <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: "8px" }}>
-                  <div style={{ display: "flex", alignItems: "center", gap: "6px", flexWrap: "wrap" }}>
-                    <span
-                      style={{
-                        fontSize: "0.74rem",
-                        fontWeight: 700,
-                        padding: "3px 10px",
-                        borderRadius: "var(--radius-full)",
-                        background: "var(--soft-lime)",
-                        color: "var(--charcoal-deep)",
-                      }}
-                    >
-                      {item.customTopic ?? item.subjectName}
-                    </span>
-                    <span
-                      style={{
-                        fontSize: "0.72rem",
-                        fontWeight: 700,
-                        padding: "3px 9px",
-                        borderRadius: "var(--radius-full)",
-                        background:
-                          item.classFormat === "group" || item.capacity > 1
-                            ? "var(--charcoal-deep)"
-                            : "var(--bg-ivory)",
-                        color:
-                          item.classFormat === "group" || item.capacity > 1
-                            ? "var(--electric-chartreuse)"
-                            : "var(--charcoal-muted)",
-                        border: "1px solid var(--border-subtle)",
-                      }}
-                    >
-                      {item.classFormat === "group" || item.capacity > 1
-                        ? `1:N 그룹 (최대 ${item.capacity}명)`
-                        : "1:1 개인 과외"}
-                    </span>
-                  </div>
-                  <div style={{ textAlign: "right", flexShrink: 0 }}>
-                    <span style={{ fontSize: "1.05rem", fontWeight: 800, color: "var(--charcoal-deep)" }}>
-                      {item.pricePerHour.toLocaleString()}원
-                    </span>
-                    <span style={{ fontSize: "0.75rem", color: "var(--text-muted)", marginLeft: "2px" }}>
-                      /시간
-                    </span>
-                  </div>
-                </div>
-
-                <div>
-                  {item.customTopic && (
-                    <div
-                      style={{
-                        fontSize: "0.76rem",
-                        fontWeight: 600,
-                        color: "var(--primary-olive)",
-                        marginBottom: "4px",
-                      }}
-                    >
-                      {item.categoryLabel} · {item.customTopic}
-                    </div>
-                  )}
-                  <h3
+        {/* 수업 카드 그리드 */}
+        {recentClasses.length > 0 ? (
+          <div className="cmt-grid-3">
+            {recentClasses.map((item) => {
+              const isGroup = item.classFormat === "group" || item.capacity > 1;
+              return (
+                <Link key={item.id} href={`/courses/${item.id}`} style={{ display: "block" }}>
+                  <article
+                    className="cmt-card cmt-card--interactive"
                     style={{
-                      fontSize: "1.05rem",
-                      fontWeight: 800,
-                      color: "var(--charcoal-deep)",
-                      lineHeight: 1.35,
-                      marginBottom: "6px",
+                      padding: "24px",
+                      display: "flex",
+                      flexDirection: "column",
+                      gap: "16px",
+                      height: "100%",
                     }}
                   >
-                    {item.title}
-                  </h3>
-                  <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
-                    <span style={{ fontSize: "0.82rem", color: "var(--text-muted)" }}>
-                      {tutorSummaries[item.tutorId]?.displayName ?? `교육자-${item.tutorId.slice(-4)}`}
-                    </span>
-                    <FreelancerNotice variant="badge" />
-                    <VerificationBadges badges={tutorSummaries[item.tutorId]?.verificationBadges} />
-                  </div>
-                </div>
+                    <div
+                      style={{
+                        display: "flex",
+                        alignItems: "flex-start",
+                        justifyContent: "space-between",
+                        gap: "8px",
+                        flexWrap: "wrap",
+                      }}
+                    >
+                      <div style={{ display: "flex", alignItems: "center", gap: "6px", flexWrap: "wrap" }}>
+                        <span
+                          style={{
+                            fontSize: "0.8125rem",
+                            fontWeight: 500,
+                            padding: "2px 10px",
+                            borderRadius: "var(--radius-full)",
+                            background: "var(--brand-soft)",
+                            color: "var(--brand)",
+                          }}
+                        >
+                          {item.customTopic ?? item.subjectName}
+                        </span>
+                        <span
+                          style={{
+                            display: "inline-flex",
+                            alignItems: "center",
+                            gap: "4px",
+                            fontSize: "0.8125rem",
+                            fontWeight: 500,
+                            padding: "2px 10px",
+                            borderRadius: "var(--radius-full)",
+                            background: isGroup ? "var(--info-soft)" : "var(--surface-subtle)",
+                            color: isGroup ? "var(--info)" : "var(--ink-2)",
+                          }}
+                        >
+                          <span className="material-symbols-outlined" style={{ fontSize: "14px" }} aria-hidden="true">
+                            {isGroup ? "groups" : "person"}
+                          </span>
+                          {isGroup ? `1:N 그룹 (최대 ${item.capacity}명)` : "1:1 수업"}
+                        </span>
+                      </div>
+                    </div>
 
-                {/* Micro Details Grid */}
-                <div
+                    <div>
+                      {item.customTopic && (
+                        <div
+                          style={{
+                            fontSize: "0.8125rem",
+                            fontWeight: 500,
+                            color: "var(--ink-3)",
+                            marginBottom: "4px",
+                          }}
+                        >
+                          {item.categoryLabel} · {item.subjectName}
+                        </div>
+                      )}
+                      <h3
+                        style={{
+                          fontSize: "1.125rem",
+                          fontWeight: 600,
+                          color: "var(--ink)",
+                          lineHeight: 1.4,
+                          marginBottom: "10px",
+                        }}
+                      >
+                        {item.title}
+                      </h3>
+                      <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
+                        <span style={{ fontSize: "0.875rem", color: "var(--ink-2)", fontWeight: 500 }}>
+                          {getTutorDisplayName(item.tutorId)}
+                        </span>
+                        <FreelancerNotice variant="badge" />
+                        <VerificationBadges badges={tutorSummaries[item.tutorId]?.verificationBadges} />
+                      </div>
+                    </div>
+
+                    <div
+                      style={{
+                        borderTop: "1px solid var(--line)",
+                        paddingTop: "14px",
+                        marginTop: "auto",
+                        display: "flex",
+                        alignItems: "flex-end",
+                        justifyContent: "space-between",
+                        gap: "12px",
+                      }}
+                    >
+                      <div
+                        style={{
+                          display: "flex",
+                          flexDirection: "column",
+                          gap: "4px",
+                          fontSize: "0.8125rem",
+                          color: "var(--ink-2)",
+                          minWidth: 0,
+                        }}
+                      >
+                        <div style={{ display: "flex", alignItems: "center", gap: "5px" }}>
+                          <span className="material-symbols-outlined" style={{ fontSize: "15px", color: "var(--brand)" }} aria-hidden="true">
+                            schedule
+                          </span>
+                          <span>{item.durationMinutes}분 수업</span>
+                        </div>
+                        {item.location && (
+                          <div style={{ display: "flex", alignItems: "center", gap: "5px" }}>
+                            <span className="material-symbols-outlined" style={{ fontSize: "15px", color: "var(--brand)" }} aria-hidden="true">
+                              location_on
+                            </span>
+                            <span style={{ whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
+                              {item.location}
+                            </span>
+                          </div>
+                        )}
+                      </div>
+
+                      <div style={{ textAlign: "right", flexShrink: 0 }}>
+                        <span style={{ fontSize: "1.0625rem", fontWeight: 700, color: "var(--accent)" }}>
+                          {item.pricePerHour.toLocaleString()}원
+                        </span>
+                        <span style={{ fontSize: "0.8125rem", color: "var(--ink-3)", marginLeft: "2px" }}>
+                          /회
+                        </span>
+                      </div>
+                    </div>
+                  </article>
+                </Link>
+              );
+            })}
+          </div>
+        ) : (
+          <div className="cmt-empty-state">
+            <div className="cmt-empty-state__icon" aria-hidden="true">
+              <span className="material-symbols-outlined">menu_book</span>
+            </div>
+            <h3 className="cmt-empty-state__title">
+              {isLoaded ? "선택한 조건에 등록된 수업이 아직 없어요" : "공개 수업을 불러오고 있어요"}
+            </h3>
+            <p className="cmt-empty-state__desc">
+              원하는 전공 주제와 총 예산을 남기면 조건에 맞는 선배 튜터가 등록될 때 매칭을 도와드려요.
+            </p>
+            <div className="cmt-empty-state__actions">
+              <Link href="/learning-requests/new">
+                <Button variant="primary" size="md">
+                  맞춤 학습 요청서 쓰기
+                </Button>
+              </Link>
+              <Link href="/courses">
+                <Button variant="secondary" size="md">
+                  전체 수업 탐색
+                </Button>
+              </Link>
+            </div>
+          </div>
+        )}
+      </section>
+
+      {/* 3단계 안내: 이렇게 진행돼요 */}
+      <section aria-labelledby="how-it-works-heading">
+        <div className="cmt-section-header" style={{ marginBottom: "24px" }}>
+          <div>
+            <h2 id="how-it-works-heading" className="cmt-section-title" style={{ margin: 0 }}>
+              이렇게 진행돼요
+            </h2>
+            <p className="cmt-section-subtitle">
+              수업 탐색부터 채팅 협의, 에스크로 안전결제까지 세 단계로 진행됩니다.
+            </p>
+          </div>
+        </div>
+
+        <div className="cmt-grid-3">
+          {HOW_IT_WORKS_STEPS.map((item) => (
+            <div
+              key={item.step}
+              className="cmt-card"
+              style={{
+                padding: "24px",
+                display: "flex",
+                flexDirection: "column",
+                gap: "12px",
+              }}
+            >
+              <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
+                <span
                   style={{
-                    background: "var(--bg-ivory)",
-                    borderRadius: "var(--radius-md)",
-                    padding: "10px 12px",
-                    display: "flex",
-                    flexDirection: "column",
-                    gap: "6px",
-                    fontSize: "0.78rem",
-                    color: "var(--charcoal-muted)",
-                    marginTop: "auto",
+                    display: "inline-flex",
+                    alignItems: "center",
+                    justifyContent: "center",
+                    width: "36px",
+                    height: "36px",
+                    borderRadius: "10px",
+                    background: "var(--brand-soft)",
+                    color: "var(--brand)",
                   }}
+                  aria-hidden="true"
                 >
-                  <div style={{ display: "flex", alignItems: "center", gap: "6px" }}>
-                    <span className="material-symbols-outlined" style={{ fontSize: "15px", color: "var(--primary-olive)" }}>
-                      schedule
-                    </span>
-                    <span>{item.durationMinutes}분 속성 과외</span>
-                  </div>
-                  <div style={{ display: "flex", alignItems: "center", gap: "6px" }}>
-                    <span className="material-symbols-outlined" style={{ fontSize: "15px", color: "var(--primary-olive)" }}>
-                      location_on
-                    </span>
-                    <span style={{ whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
-                      {item.location}
-                    </span>
-                  </div>
-                </div>
+                  <span className="material-symbols-outlined" style={{ fontSize: "20px" }}>
+                    {item.icon}
+                  </span>
+                </span>
+                <span style={{ fontSize: "0.8125rem", fontWeight: 600, color: "var(--ink-3)" }}>
+                  STEP {item.step}
+                </span>
               </div>
-            </Link>
+              <h3 style={{ fontSize: "1.125rem", fontWeight: 600, color: "var(--ink)", margin: 0 }}>
+                {item.title}
+              </h3>
+              <p style={{ fontSize: "0.9375rem", color: "var(--ink-2)", lineHeight: 1.65, margin: 0 }}>
+                {item.description}
+              </p>
+            </div>
           ))}
         </div>
       </section>
 
-      {/* Dual Entry Section: 학생 학습 목적별 맞춤 진입 (SRC-01 규약 보존) */}
-      <section>
-        <div className="cmt-section-header" style={{ textAlign: "center", marginBottom: "24px" }}>
-          <h2 className="cmt-section-title">학습 목적에 따른 맞춤 진입</h2>
-          <p className="cmt-section-subtitle">
-            재학 여부와 무관하게 모든 학생에게 열려 있습니다 (대학 재학 강제 없음, SRC-01)
-          </p>
-        </div>
-
-        <div className="cmt-grid-2">
-          <div
-            className="cmt-card"
-            style={{
-              padding: "28px",
-              background: "var(--bg-surface)",
-              border: "1px solid var(--border-subtle)",
-              display: "flex",
-              flexDirection: "column",
-              justifyContent: "space-between",
-            }}
-          >
-            <div>
-              <div style={{ display: "flex", alignItems: "center", gap: "8px", marginBottom: "14px" }}>
-                <StatusBadge label="전공 심화 · 과제 해결" tone="chartreuse" dot />
-                <span style={{ fontSize: "0.82rem", color: "var(--text-muted)" }}>전공 과제 &amp; 시험 대비</span>
-              </div>
-              <h3 style={{ fontSize: "1.2rem", fontWeight: 800, marginBottom: "10px", color: "var(--charcoal-deep)" }}>
-                &ldquo;이번 학기 프로젝트와 전공 심화 개념이 필요할 때&rdquo;
-              </h3>
-              <p style={{ color: "var(--text-muted)", fontSize: "0.9rem", lineHeight: 1.6, marginBottom: "24px" }}>
-                같은 단과대나 인접 학과의 튜터에게 과제 방향성, 실습 환경 설정, 시험 핵심 개념 막힘을 1:1로 빠르게 해결받으세요.
-              </p>
-            </div>
-            <div style={{ display: "flex", gap: "10px" }}>
-              <Link href="/courses">
-                <Button variant="primary" size="sm">
-                  전공 수업 찾기
-                </Button>
-              </Link>
-              <Link href="/learning-requests/new?purpose=enrolled_prep">
-                <Button variant="outline" size="sm">
-                  맞춤 학습 요청
-                </Button>
-              </Link>
-            </div>
-          </div>
-
-          <div
-            className="cmt-card"
-            style={{
-              padding: "28px",
-              background: "var(--bg-surface)",
-              border: "1px solid var(--border-subtle)",
-              display: "flex",
-              flexDirection: "column",
-              justifyContent: "space-between",
-            }}
-          >
-            <div>
-              <div style={{ display: "flex", alignItems: "center", gap: "8px", marginBottom: "14px" }}>
-                <StatusBadge label="타전공 · 직무 기초 입문" tone="purple" dot />
-                <span style={{ fontSize: "0.82rem", color: "var(--text-muted)" }}>기초 개념 &amp; 실무 로드맵</span>
-              </div>
-              <h3 style={{ fontSize: "1.2rem", fontWeight: 800, marginBottom: "10px", color: "var(--charcoal-deep)" }}>
-                &ldquo;새로운 분야의 기초 개념과 실무 로드맵을 잡고 싶을 때&rdquo;
-              </h3>
-              <p style={{ color: "var(--text-muted)", fontSize: "0.9rem", lineHeight: 1.6, marginBottom: "24px" }}>
-                복수전공·비전공 입문자도 선배 튜터와 함께 기초 선수 개념부터 프로젝트·포트폴리오·직무 실무까지 1:1 맞춤형으로 배워보세요.
-              </p>
-            </div>
-            <div style={{ display: "flex", gap: "10px" }}>
-              <Link href="/courses">
-                <Button variant="primary" size="sm">
-                  기초 입문 수업
-                </Button>
-              </Link>
-              <Link href="/learning-requests/new?purpose=general_intro">
-                <Button variant="outline" size="sm">
-                  기초 맞춤 요청
-                </Button>
-              </Link>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* Quick Match Highlight Banner (Stitch) */}
-      <section className="cmt-quick-match-banner">
-        <div style={{ display: "flex", alignItems: "center", gap: "16px", zIndex: 1 }}>
+      {/* 튜터 등록 CTA 배너 */}
+      <section aria-label="선배 튜터 등록 안내" className="cmt-quick-match-banner">
+        <div style={{ display: "flex", alignItems: "flex-start", gap: "16px", maxWidth: "640px" }}>
           <div
             style={{
-              width: "48px",
-              height: "48px",
-              borderRadius: "50%",
-              background: "var(--electric-chartreuse)",
-              color: "var(--charcoal-deep)",
+              width: "44px",
+              height: "44px",
+              borderRadius: "12px",
+              background: "var(--brand-soft)",
+              color: "var(--brand)",
               display: "flex",
               alignItems: "center",
               justifyContent: "center",
               flexShrink: 0,
             }}
+            aria-hidden="true"
           >
-            <span className="material-symbols-outlined" style={{ fontSize: "26px" }}>
-              bolt
+            <span className="material-symbols-outlined" style={{ fontSize: "24px" }}>
+              school
             </span>
           </div>
           <div>
-            <h3 style={{ fontSize: "1.08rem", fontWeight: 800, color: "var(--bg-cream)", marginBottom: "2px" }}>
-              원하는 전공 매칭이 급한가요?
-            </h3>
-            <p style={{ fontSize: "0.84rem", color: "rgba(251, 249, 244, 0.75)" }}>
-              내 공강 시간과 목표에 맞는 최적의 튜터를 바로 추천해드려요.
+            <h2 style={{ fontSize: "1.25rem", fontWeight: 700, color: "var(--ink)", margin: "0 0 6px 0" }}>
+              내 전공 경험을 후배와 나눠보세요
+            </h2>
+            <p style={{ fontSize: "0.9375rem", color: "var(--ink-2)", margin: 0, lineHeight: 1.65 }}>
+              가능한 공강 시간대에 맞춰 1:1 또는 소규모 전공 수업을 개설할 수 있습니다.
+              독립 프리랜서 튜터로 활동하며 에스크로 안전결제로 정산받습니다.
             </p>
           </div>
         </div>
-        <Link href="/recommendations" style={{ zIndex: 1 }}>
-          <Button variant="primary" size="sm" style={{ background: "var(--electric-chartreuse)", color: "var(--charcoal-deep)" }}>
-            <span>추천받기</span>
-            <span className="material-symbols-outlined" style={{ fontSize: "16px" }}>
-              arrow_forward
-            </span>
-          </Button>
-        </Link>
+        <div style={{ display: "flex", gap: "10px", flexWrap: "wrap" }}>
+          <Link href="/tutor/courses/new">
+            <Button variant="primary" size="md">
+              튜터로 등록하기
+            </Button>
+          </Link>
+          <Link href="/learning-requests/new">
+            <Button variant="secondary" size="md">
+              맞춤 학습 요청서 쓰기
+            </Button>
+          </Link>
+        </div>
       </section>
     </div>
   );

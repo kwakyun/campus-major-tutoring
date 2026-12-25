@@ -77,10 +77,10 @@ function TutorSettlementsContent() {
       <TutorSubnav />
 
       <div>
-        <span style={{ fontSize: "0.78rem", fontWeight: 800, color: "var(--primary-olive)", letterSpacing: "0.04em" }}>
+        <span style={{ fontSize: "0.8125rem", fontWeight: 600, color: "var(--brand)", letterSpacing: "0.04em" }}>
           FREELANCER SETTLEMENTS &amp; TIER BENEFITS
         </span>
-        <h1 style={{ margin: "4px 0 6px 0", fontSize: "1.9rem", fontWeight: 800, color: "var(--charcoal-deep)" }}>
+        <h1 style={{ margin: "4px 0 6px 0", fontSize: "1.75rem", fontWeight: 700, color: "var(--ink)" }}>
           프리랜서 정산 및 등급별 수수료 감면
         </h1>
         <p style={{ margin: 0, fontSize: "0.9rem", color: "var(--text-muted)" }}>
@@ -96,24 +96,24 @@ function TutorSettlementsContent() {
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", flexWrap: "wrap", gap: "12px", marginBottom: "16px" }}>
             <div>
               <div style={{ display: "flex", alignItems: "center", gap: "8px", marginBottom: "6px" }}>
-                <h2 style={{ margin: 0, fontSize: "1.08rem", fontWeight: 800, color: "var(--charcoal-deep)" }}>
+                <h2 style={{ margin: 0, fontSize: "1.125rem", fontWeight: 600, color: "var(--ink)" }}>
                   현재 튜터 등급 · 수수료 감면 혜택
                 </h2>
                 <StatusBadge label={`${tierLabel} 튜터`} tone={getTutorTierBadgeTone(currentTier)} />
               </div>
-              <p style={{ margin: 0, fontSize: "0.88rem", color: "var(--text-muted)" }}>
+              <p style={{ margin: 0, fontSize: "0.875rem", color: "var(--ink-2)" }}>
                 기본 {formatFeePercent(baseFeeBps)} → 누적 감면 {formatFeePercent(discountBps)} →{" "}
-                <strong style={{ color: "var(--primary-olive)" }}>
+                <strong style={{ color: "var(--brand)" }}>
                   현재 적용 수수료 {formatFeePercent(effectiveFeeBps)}
                 </strong>{" "}
                 (골드 달성 시 누적 10% 감면으로 최종 5% 적용)
               </p>
             </div>
             <div style={{ textAlign: "right" }}>
-              <div style={{ fontSize: "0.78rem", fontWeight: 700, color: "var(--text-muted)" }}>
+              <div style={{ fontSize: "0.8125rem", fontWeight: 500, color: "var(--ink-3)" }}>
                 완료 정산 · 평균 평점
               </div>
-              <div style={{ fontSize: "1rem", fontWeight: 800, color: "var(--charcoal-deep)" }}>
+              <div style={{ fontSize: "1rem", fontWeight: 700, color: "var(--ink)" }}>
                 {completedCount}건 · {averageRating !== null ? `★ ${averageRating.toFixed(1)}` : "후기 대기"}
               </div>
             </div>
@@ -129,31 +129,31 @@ function TutorSettlementsContent() {
                   key={step.tier}
                   style={{
                     padding: "12px",
-                    borderRadius: "var(--radius-sm)",
+                    borderRadius: "var(--radius-control)",
                     border: isCurrent
-                      ? "2px solid var(--charcoal-deep)"
+                      ? "2px solid var(--brand)"
                       : achieved
                         ? "1px solid var(--tone-positive-border)"
-                        : "1px solid var(--border-subtle)",
+                        : "1px solid var(--line)",
                     background: isCurrent
-                      ? "var(--bg-ivory)"
+                      ? "var(--brand-soft)"
                       : achieved
-                        ? "var(--tone-positive-bg)"
-                        : "var(--bg-surface)",
+                        ? "var(--positive-soft)"
+                        : "var(--surface)",
                   }}
                 >
                   <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "4px" }}>
-                    <strong style={{ fontSize: "0.88rem", color: "var(--charcoal-deep)" }}>{step.label}</strong>
-                    <span style={{ fontSize: "0.78rem", fontWeight: 800, color: isCurrent ? "var(--primary-olive)" : "var(--text-muted)" }}>
+                    <strong style={{ fontSize: "0.875rem", color: "var(--ink)" }}>{step.label}</strong>
+                    <span style={{ fontSize: "0.8125rem", fontWeight: 600, color: isCurrent ? "var(--brand)" : "var(--ink-2)" }}>
                       수수료 {formatFeePercent(step.effectiveFeeBps)}
                     </span>
                   </div>
-                  <div style={{ fontSize: "0.76rem", color: "var(--text-muted)" }}>
+                  <div style={{ fontSize: "0.8125rem", color: "var(--ink-2)" }}>
                     {step.cumulativeDiscountBps === 0
                       ? "기본 수수료 15%"
                       : `누적 -${formatFeePercent(step.cumulativeDiscountBps)} (+${formatFeePercent(step.stepDiscountBps)} 감면)`}
                   </div>
-                  <div style={{ fontSize: "0.74rem", color: "var(--text-dim)", marginTop: "4px" }}>
+                  <div style={{ fontSize: "0.75rem", color: "var(--ink-3)", marginTop: "4px" }}>
                     {step.minCompletedCount === 0
                       ? "신규 기본 등급"
                       : `완료 ${step.minCompletedCount}건+ · 평점 ${step.minAverageRating.toFixed(1)}+`}
@@ -166,12 +166,12 @@ function TutorSettlementsContent() {
           {/* 골드(5%) 목표 진행률 */}
           <div style={{ padding: "12px 14px", borderRadius: "var(--radius-sm)", background: "var(--bg-ivory)" }}>
             <div style={{ display: "flex", justifyContent: "space-between", fontSize: "0.82rem", fontWeight: 700, marginBottom: "6px" }}>
-              <span style={{ color: "var(--charcoal-deep)" }}>
+              <span style={{ color: "var(--ink)" }}>
                 {nextTier
                   ? `다음 등급(${nextTier.tierLabel} · 수수료 ${formatFeePercent(nextTier.effectiveFeeBps)})까지: 완료 ${Math.max(0, nextTier.requiredCompletedCount - completedCount)}건 남음 (평점 ${nextTier.requiredAverageRating.toFixed(1)}+)`
-                  : "최고 등급(골드) 달성! 누적 10% 감면으로 최소 수수료 5%가 적용 중입니다."}
+                  : "골드 등급 달성 완료! 누적 10% 감면으로 최소 수수료 5%가 적용 중입니다."}
               </span>
-              <span style={{ color: "var(--primary-olive)" }}>
+              <span style={{ color: "var(--brand)" }}>
                 골드 목표 {completedCount}/{GOLD_TARGET_COMPLETED}건 ({goldProgressPct}%)
               </span>
             </div>
@@ -184,7 +184,7 @@ function TutorSettlementsContent() {
                 width: "100%",
                 height: "8px",
                 borderRadius: "var(--radius-full)",
-                background: "var(--border-subtle)",
+                background: "var(--line)",
                 overflow: "hidden",
               }}
             >
@@ -192,8 +192,8 @@ function TutorSettlementsContent() {
                 style={{
                   width: `${goldProgressPct}%`,
                   height: "100%",
-                  background: "var(--primary-olive)",
-                  transition: "width 0.25s ease",
+                  background: "var(--brand)",
+                  transition: "width 200ms ease-out",
                 }}
               />
             </div>
@@ -207,34 +207,34 @@ function TutorSettlementsContent() {
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))", gap: "16px" }}>
         <Card>
           <CardBody>
-            <div style={{ fontSize: "0.82rem", fontWeight: 700, color: "var(--text-muted)" }}>총 수업료</div>
-            <div style={{ fontSize: "1.6rem", fontWeight: 800, color: "var(--charcoal-deep)", marginTop: "6px" }}>
+            <div style={{ fontSize: "0.8125rem", fontWeight: 500, color: "var(--ink-3)" }}>총 수업료</div>
+            <div style={{ fontSize: "1.5rem", fontWeight: 700, color: "var(--ink)", marginTop: "6px" }}>
               {totalGross.toLocaleString()}원
             </div>
           </CardBody>
         </Card>
         <Card>
           <CardBody>
-            <div style={{ fontSize: "0.82rem", fontWeight: 700, color: "var(--text-muted)" }}>
+            <div style={{ fontSize: "0.8125rem", fontWeight: 500, color: "var(--ink-3)" }}>
               플랫폼 수수료 (현재 {formatFeePercent(effectiveFeeBps)})
             </div>
-            <div style={{ fontSize: "1.6rem", fontWeight: 800, color: "var(--tone-critical-text)", marginTop: "6px" }}>
+            <div style={{ fontSize: "1.5rem", fontWeight: 700, color: "var(--danger)", marginTop: "6px" }}>
               -{totalFee.toLocaleString()}원
             </div>
-            <div style={{ fontSize: "0.76rem", color: "var(--text-muted)", marginTop: "4px" }}>
+            <div style={{ fontSize: "0.8125rem", color: "var(--ink-3)", marginTop: "4px" }}>
               확정 수수료 {(summary?.totalPlatformFeeAmount ?? 0).toLocaleString()}원
             </div>
           </CardBody>
         </Card>
         <Card>
           <CardBody>
-            <div style={{ fontSize: "0.82rem", fontWeight: 700, color: "var(--text-muted)" }}>
+            <div style={{ fontSize: "0.8125rem", fontWeight: 500, color: "var(--ink-3)" }}>
               프리랜서 정산액 ({formatFeePercent(10000 - effectiveFeeBps)})
             </div>
-            <div style={{ fontSize: "1.6rem", fontWeight: 800, color: "var(--primary-olive)", marginTop: "6px" }}>
+            <div style={{ fontSize: "1.5rem", fontWeight: 700, color: "var(--brand)", marginTop: "6px" }}>
               {totalNet.toLocaleString()}원
             </div>
-            <div style={{ fontSize: "0.76rem", color: "var(--text-muted)", marginTop: "4px" }}>
+            <div style={{ fontSize: "0.8125rem", color: "var(--ink-3)", marginTop: "4px" }}>
               지급 확정 {(summary?.capturedPayoutAmount ?? 0).toLocaleString()}원 · 에스크로 {(summary?.authorizedEscrowAmount ?? 0).toLocaleString()}원
             </div>
           </CardBody>
@@ -243,7 +243,7 @@ function TutorSettlementsContent() {
 
       <Card>
         <CardBody>
-          <h2 style={{ margin: "0 0 8px 0", fontSize: "0.98rem", fontWeight: 800, color: "var(--charcoal-deep)" }}>
+          <h2 style={{ margin: "0 0 8px 0", fontSize: "1.0625rem", fontWeight: 600, color: "var(--ink)" }}>
             세무 및 정산 안내 (독립 프리랜서)
           </h2>
           <p style={{ margin: 0, fontSize: "0.84rem", color: "var(--text-muted)", lineHeight: 1.6 }}>
@@ -310,7 +310,7 @@ function TutorSettlementsContent() {
                         {item.receiptNo ? ` · 영수증 ${item.receiptNo}` : ""}
                       </span>
                     </div>
-                    <div style={{ fontSize: "1.1rem", fontWeight: 800, color: "var(--charcoal-deep)" }}>
+                    <div style={{ fontSize: "1.0625rem", fontWeight: 700, color: "var(--ink)" }}>
                       실지급 {item.tutorPayoutAmount.toLocaleString()}원
                     </div>
                   </div>

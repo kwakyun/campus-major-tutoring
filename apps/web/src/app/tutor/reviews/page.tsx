@@ -38,10 +38,10 @@ function TutorReviewsContent() {
 
       <div className="cmt-section-header">
         <div>
-          <span style={{ fontSize: "0.78rem", fontWeight: 800, color: "var(--primary-olive)", letterSpacing: "0.04em" }}>
+          <span style={{ fontSize: "0.8125rem", fontWeight: 600, color: "var(--brand)", letterSpacing: "0.04em" }}>
             TUTOR REVIEWS (READ ONLY)
           </span>
-          <h1 style={{ margin: "4px 0 6px 0", fontSize: "1.9rem", fontWeight: 800, color: "var(--charcoal-deep)" }}>
+          <h1 style={{ margin: "4px 0 6px 0", fontSize: "1.75rem", fontWeight: 700, color: "var(--ink)" }}>
             내가 받은 수강 후기
           </h1>
           <p style={{ margin: 0, fontSize: "0.9rem", color: "var(--text-muted)" }}>
@@ -54,16 +54,16 @@ function TutorReviewsContent() {
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: "16px" }}>
         <Card>
           <CardBody>
-            <div style={{ fontSize: "0.82rem", fontWeight: 700, color: "var(--text-muted)" }}>총 받은 후기</div>
-            <div style={{ fontSize: "1.8rem", fontWeight: 800, color: "var(--charcoal-deep)", marginTop: "6px" }}>
+            <div style={{ fontSize: "0.8125rem", fontWeight: 500, color: "var(--ink-3)" }}>총 받은 후기</div>
+            <div style={{ fontSize: "1.75rem", fontWeight: 700, color: "var(--ink)", marginTop: "6px" }}>
               {isLoading ? "-" : `${reviews.length}건`}
             </div>
           </CardBody>
         </Card>
         <Card>
           <CardBody>
-            <div style={{ fontSize: "0.82rem", fontWeight: 700, color: "var(--text-muted)" }}>평균 평점</div>
-            <div style={{ fontSize: "1.8rem", fontWeight: 800, color: "var(--charcoal-deep)", marginTop: "6px" }}>
+            <div style={{ fontSize: "0.8125rem", fontWeight: 500, color: "var(--ink-3)" }}>평균 평점</div>
+            <div style={{ fontSize: "1.75rem", fontWeight: 700, color: "var(--ink)", marginTop: "6px" }}>
               ★ {isLoading ? "-" : averageRating}
             </div>
           </CardBody>
@@ -107,8 +107,8 @@ function TutorReviewsContent() {
                 <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
                   <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
                     <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
-                      <strong style={{ color: "var(--charcoal-deep)" }}>{review.learnerDisplayName}</strong>
-                      <span style={{ fontWeight: 800, color: "var(--primary-olive)" }}>
+                      <strong style={{ color: "var(--ink)", fontWeight: 600 }}>{review.learnerDisplayName}</strong>
+                      <span style={{ fontWeight: 600, color: "var(--brand)" }}>
                         {"★".repeat(review.rating)}{"☆".repeat(5 - review.rating)} ({review.rating}/5)
                       </span>
                     </div>

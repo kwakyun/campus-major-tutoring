@@ -74,7 +74,7 @@ export function Navbar() {
         <div className="cmt-header__left">
           <Link href="/" className="cmt-brand">
             <div className="cmt-brand__icon">
-              <span className="material-symbols-outlined" style={{ fontSize: "18px" }}>
+              <span className="material-symbols-outlined" style={{ fontSize: "18px" }} aria-hidden="true">
                 school
               </span>
             </div>
@@ -102,7 +102,7 @@ export function Navbar() {
             <div className="cmt-session-pill">
               <span
                 className="material-symbols-outlined cmt-session-pill__icon"
-                style={{ fontSize: "16px", color: "var(--charcoal-deep)" }}
+                style={{ fontSize: "16px", color: "var(--ink-2)" }}
                 aria-hidden="true"
               >
                 person
@@ -112,12 +112,12 @@ export function Navbar() {
               </span>
               <span
                 style={{
-                  fontSize: "0.74rem",
-                  fontWeight: 800,
+                  fontSize: "0.75rem",
+                  fontWeight: 600,
                   padding: "2px 8px",
                   borderRadius: "var(--radius-full)",
-                  background: "var(--soft-lime)",
-                  color: "var(--charcoal-deep)",
+                  background: "var(--brand-soft)",
+                  color: "var(--brand)",
                   whiteSpace: "nowrap",
                   flexShrink: 0,
                 }}
@@ -128,14 +128,14 @@ export function Navbar() {
                 type="button"
                 onClick={() => void handleLogout()}
                 style={{
-                  fontSize: "0.78rem",
-                  color: "var(--charcoal-deep)",
-                  fontWeight: 700,
+                  fontSize: "0.8125rem",
+                  color: "var(--ink-2)",
+                  fontWeight: 600,
                   marginLeft: "2px",
-                  padding: "3px 10px",
-                  borderRadius: "var(--radius-full)",
-                  background: "var(--bg-ivory)",
-                  border: "1px solid var(--border-subtle)",
+                  padding: "4px 10px",
+                  borderRadius: "var(--radius-control)",
+                  background: "var(--surface-subtle)",
+                  border: "1px solid var(--line)",
                   cursor: "pointer",
                   whiteSpace: "nowrap",
                   flexShrink: 0,
@@ -149,13 +149,13 @@ export function Navbar() {
               <Link
                 href="/login"
                 style={{
-                  fontSize: "0.85rem",
-                  color: "var(--charcoal-deep)",
-                  fontWeight: 700,
+                  fontSize: "0.875rem",
+                  color: "var(--ink)",
+                  fontWeight: 600,
                   padding: "7px 14px",
-                  background: "var(--bg-ivory)",
-                  borderRadius: "var(--radius-full)",
-                  border: "1px solid var(--border-subtle)",
+                  background: "var(--surface)",
+                  borderRadius: "var(--radius-control)",
+                  border: "1px solid var(--line-strong)",
                   display: "inline-flex",
                   alignItems: "center",
                   gap: "6px",
@@ -168,13 +168,13 @@ export function Navbar() {
               <Link
                 href="/signup"
                 style={{
-                  fontSize: "0.85rem",
-                  color: "var(--charcoal-deep)",
-                  fontWeight: 700,
+                  fontSize: "0.875rem",
+                  color: "#FFFFFF",
+                  fontWeight: 600,
                   padding: "7px 14px",
-                  background: "var(--electric-chartreuse)",
-                  borderRadius: "var(--radius-full)",
-                  boxShadow: "0 2px 8px rgba(210, 248, 36, 0.3)",
+                  background: "var(--brand)",
+                  borderRadius: "var(--radius-control)",
+                  border: "1px solid var(--brand)",
                   display: "inline-flex",
                   alignItems: "center",
                   gap: "6px",

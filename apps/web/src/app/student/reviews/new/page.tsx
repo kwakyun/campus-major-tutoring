@@ -95,7 +95,7 @@ function NewStudentReviewContent() {
         <Link href="/student/reviews" style={{ fontSize: "0.85rem", color: "var(--text-muted)" }}>
           ← 내 후기 목록으로
         </Link>
-        <h1 style={{ margin: "8px 0 6px 0", fontSize: "1.8rem", fontWeight: 800, color: "var(--charcoal-deep)" }}>
+        <h1 style={{ margin: "8px 0 6px 0", fontSize: "1.75rem", fontWeight: 700, color: "var(--ink)" }}>
           수강 후기 작성
         </h1>
         <p style={{ margin: 0, fontSize: "0.9rem", color: "var(--text-muted)" }}>
@@ -143,14 +143,15 @@ function NewStudentReviewContent() {
                 <button
                   key={score}
                   type="button"
+                  aria-pressed={rating === score}
                   onClick={() => setRating(score)}
                   style={{
                     padding: "8px 14px",
-                    borderRadius: "var(--radius-full)",
-                    border: rating === score ? "1px solid var(--charcoal-deep)" : "1px solid var(--border-subtle)",
-                    background: rating === score ? "var(--electric-chartreuse)" : "var(--bg-surface)",
-                    color: "var(--charcoal-deep)",
-                    fontWeight: 800,
+                    borderRadius: "var(--radius-control)",
+                    border: rating === score ? "1px solid var(--brand)" : "1px solid var(--line-strong)",
+                    background: rating === score ? "var(--brand-soft)" : "var(--surface)",
+                    color: rating === score ? "var(--brand)" : "var(--ink)",
+                    fontWeight: 600,
                     cursor: "pointer",
                   }}
                 >
@@ -171,15 +172,16 @@ function NewStudentReviewContent() {
                   <button
                     key={tag}
                     type="button"
+                    aria-pressed={active}
                     onClick={() => toggleTag(tag)}
                     style={{
                       padding: "6px 12px",
                       borderRadius: "var(--radius-full)",
-                      border: active ? "1px solid var(--charcoal-deep)" : "1px solid var(--border-subtle)",
-                      background: active ? "var(--charcoal-deep)" : "var(--bg-ivory)",
-                      color: active ? "var(--electric-chartreuse)" : "var(--charcoal-deep)",
-                      fontSize: "0.82rem",
-                      fontWeight: 700,
+                      border: active ? "1px solid var(--brand)" : "1px solid var(--line)",
+                      background: active ? "var(--brand-soft)" : "var(--surface-subtle)",
+                      color: active ? "var(--brand)" : "var(--ink-2)",
+                      fontSize: "0.8125rem",
+                      fontWeight: active ? 600 : 500,
                       cursor: "pointer",
                     }}
                   >
@@ -202,11 +204,8 @@ function NewStudentReviewContent() {
               value={comment}
               onChange={(e) => setComment(e.target.value)}
               placeholder="수업에서 좋았던 점, 이해가 잘 된 부분 등을 10자 이상 작성해주세요."
+              className="cmt-form-field__textarea"
               style={{
-                padding: "12px",
-                borderRadius: "var(--radius-sm)",
-                border: "1px solid var(--border-input)",
-                fontSize: "0.9rem",
                 resize: "vertical",
               }}
             />

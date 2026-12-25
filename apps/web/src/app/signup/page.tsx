@@ -76,23 +76,23 @@ export default function SignupPage() {
             gap: "6px",
             padding: "4px 12px",
             borderRadius: "var(--radius-full)",
-            background: "var(--soft-lime)",
-            color: "var(--charcoal-deep)",
-            fontSize: "0.78rem",
-            fontWeight: 800,
+            background: "var(--brand-soft)",
+            color: "var(--brand)",
+            fontSize: "0.8125rem",
+            fontWeight: 600,
             marginBottom: "10px",
           }}
         >
-          <span className="material-symbols-outlined" style={{ fontSize: "16px" }}>
+          <span className="material-symbols-outlined" style={{ fontSize: "16px" }} aria-hidden="true">
             person_add
           </span>
           전공한시간 회원가입
         </div>
         <h1
           style={{
-            fontSize: "clamp(1.8rem, 4vw, 2.2rem)",
-            fontWeight: 800,
-            color: "var(--charcoal-deep)",
+            fontSize: "clamp(1.75rem, 4vw, 2.25rem)",
+            fontWeight: 700,
+            color: "var(--ink)",
             letterSpacing: "-0.02em",
             margin: "0 0 8px 0",
           }}
@@ -128,14 +128,14 @@ export default function SignupPage() {
           }}
           style={{
             padding: "12px 16px",
-            borderRadius: "var(--radius-md)",
+            borderRadius: "var(--radius-control)",
             border: "none",
             cursor: "pointer",
-            fontWeight: 800,
-            fontSize: "0.92rem",
-            background: role === "learner" ? "var(--charcoal-deep)" : "transparent",
-            color: role === "learner" ? "var(--electric-chartreuse)" : "var(--text-muted)",
-            transition: "all 0.15s ease",
+            fontWeight: 600,
+            fontSize: "0.9375rem",
+            background: role === "learner" ? "var(--brand)" : "transparent",
+            color: role === "learner" ? "#FFFFFF" : "var(--ink-2)",
+            transition: "background-color 160ms ease-out, color 160ms ease-out",
           }}
         >
           학생 (학습자)
@@ -150,14 +150,14 @@ export default function SignupPage() {
           }}
           style={{
             padding: "12px 16px",
-            borderRadius: "var(--radius-md)",
+            borderRadius: "var(--radius-control)",
             border: "none",
             cursor: "pointer",
-            fontWeight: 800,
-            fontSize: "0.92rem",
-            background: role === "tutor" ? "var(--charcoal-deep)" : "transparent",
-            color: role === "tutor" ? "var(--electric-chartreuse)" : "var(--text-muted)",
-            transition: "all 0.15s ease",
+            fontWeight: 600,
+            fontSize: "0.9375rem",
+            background: role === "tutor" ? "var(--brand)" : "transparent",
+            color: role === "tutor" ? "#FFFFFF" : "var(--ink-2)",
+            transition: "background-color 160ms ease-out, color 160ms ease-out",
           }}
         >
           프리랜서 튜터
@@ -217,14 +217,7 @@ export default function SignupPage() {
             id="signup-affiliation"
             value={affiliationType}
             onChange={(e) => setAffiliationType(e.target.value as AffiliationType)}
-            style={{
-              padding: "10px 12px",
-              borderRadius: "var(--radius-sm)",
-              border: "1px solid var(--border-input)",
-              background: "var(--bg-surface)",
-              fontSize: "0.9rem",
-              color: "var(--charcoal-deep)",
-            }}
+            className="cmt-form-field__select"
           >
             <option value="enrolled">대학 재학 / 휴학 중</option>
             <option value="none">졸업생 / 일반 학생</option>
@@ -254,7 +247,7 @@ export default function SignupPage() {
               gap: "10px",
             }}
           >
-            <div style={{ fontSize: "0.86rem", fontWeight: 800, color: "var(--charcoal-deep)" }}>
+            <div style={{ fontSize: "0.875rem", fontWeight: 600, color: "var(--ink)" }}>
               독립 프리랜서 튜터 고지 및 필수 동의
             </div>
             <p style={{ margin: 0, fontSize: "0.82rem", color: "var(--text-muted)", lineHeight: 1.55 }}>
@@ -312,9 +305,9 @@ export default function SignupPage() {
           <Link
             href="/login"
             style={{
-              fontSize: "0.88rem",
-              fontWeight: 700,
-              color: "var(--primary-olive)",
+              fontSize: "0.875rem",
+              fontWeight: 600,
+              color: "var(--brand)",
               textDecoration: "underline",
             }}
           >

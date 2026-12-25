@@ -20,8 +20,8 @@ export function TutorSubnav() {
       aria-label="튜터 센터 메뉴"
       className="cmt-subnav"
       style={{
-        paddingBottom: "10px",
-        borderBottom: "1px solid var(--border-subtle)",
+        paddingBottom: "12px",
+        borderBottom: "1px solid var(--line)",
       }}
     >
       {TUTOR_SUBNAV_ITEMS.map((item) => {
@@ -34,13 +34,13 @@ export function TutorSubnav() {
             className="cmt-subnav__item"
             style={{
               padding: "7px 14px",
-              borderRadius: "var(--radius-full)",
-              fontSize: "0.84rem",
-              fontWeight: 700,
-              background: isActive ? "var(--charcoal-deep)" : "var(--bg-ivory)",
-              color: isActive ? "var(--electric-chartreuse)" : "var(--charcoal-deep)",
-              border: "1px solid var(--border-subtle)",
-              transition: "all 0.15s ease",
+              borderRadius: "var(--radius-control)",
+              fontSize: "0.875rem",
+              fontWeight: isActive ? 600 : 500,
+              background: isActive ? "var(--brand)" : "var(--surface)",
+              color: isActive ? "#FFFFFF" : "var(--ink-2)",
+              border: isActive ? "1px solid var(--brand)" : "1px solid var(--line)",
+              transition: "background-color 160ms ease-out, color 160ms ease-out, border-color 160ms ease-out",
             }}
           >
             {item.label}

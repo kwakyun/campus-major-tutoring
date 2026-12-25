@@ -169,9 +169,9 @@ function TutorAvailabilityContent() {
         <div>
           <span
             style={{
-              fontSize: "0.78rem",
-              fontWeight: 800,
-              color: "var(--primary-olive)",
+              fontSize: "0.8125rem",
+              fontWeight: 600,
+              color: "var(--brand)",
               letterSpacing: "0.04em",
             }}
           >
@@ -234,10 +234,10 @@ function TutorAvailabilityContent() {
           >
             <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: "16px" }}>
               <div>
-                <span style={{ fontSize: "0.76rem", color: "var(--text-muted)", fontWeight: 700 }}>
+                <span style={{ fontSize: "0.8125rem", color: "var(--ink-3)", fontWeight: 500 }}>
                   주간 가능 총 시간
                 </span>
-                <div style={{ fontSize: "1.15rem", fontWeight: 800, color: "var(--charcoal-deep)" }}>
+                <div style={{ fontSize: "1.125rem", fontWeight: 700, color: "var(--ink)" }}>
                   {isLoading ? "-" : totalWeeklyMinutes > 0 ? formatDurationLabel(totalWeeklyMinutes) : "0분"}
                 </div>
               </div>
@@ -245,14 +245,14 @@ function TutorAvailabilityContent() {
                 style={{
                   width: "1px",
                   height: "28px",
-                  background: "var(--border-subtle)",
+                  background: "var(--line)",
                 }}
               />
               <div>
-                <span style={{ fontSize: "0.76rem", color: "var(--text-muted)", fontWeight: 700 }}>
+                <span style={{ fontSize: "0.8125rem", color: "var(--ink-3)", fontWeight: 500 }}>
                   등록 블록
                 </span>
-                <div style={{ fontSize: "1.15rem", fontWeight: 800, color: "var(--charcoal-deep)" }}>
+                <div style={{ fontSize: "1.125rem", fontWeight: 700, color: "var(--ink)" }}>
                   {isLoading ? "-" : `${blocks.length}개`}
                 </div>
               </div>
@@ -260,14 +260,14 @@ function TutorAvailabilityContent() {
                 style={{
                   width: "1px",
                   height: "28px",
-                  background: "var(--border-subtle)",
+                  background: "var(--line)",
                 }}
               />
               <div>
-                <span style={{ fontSize: "0.76rem", color: "var(--text-muted)", fontWeight: 700 }}>
+                <span style={{ fontSize: "0.8125rem", color: "var(--ink-3)", fontWeight: 500 }}>
                   확정 · 대기 예약
                 </span>
-                <div style={{ fontSize: "1.15rem", fontWeight: 800, color: "var(--primary-olive)" }}>
+                <div style={{ fontSize: "1.125rem", fontWeight: 700, color: "var(--brand)" }}>
                   {isLoading ? "-" : `${activeBookingsCount}건`}
                 </div>
               </div>
@@ -315,8 +315,8 @@ function TutorAvailabilityContent() {
                         style={{
                           border: "none",
                           background: "transparent",
-                          color: "var(--text-muted)",
-                          fontWeight: 800,
+                          color: "var(--ink-2)",
+                          fontWeight: 600,
                           cursor: "pointer",
                           padding: 0,
                           lineHeight: 1,
