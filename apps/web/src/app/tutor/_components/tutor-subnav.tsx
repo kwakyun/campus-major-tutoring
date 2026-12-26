@@ -20,6 +20,7 @@ export function TutorSubnav() {
       aria-label="튜터 센터 메뉴"
       className="cmt-subnav"
       style={{
+        maxWidth: "100%",
         paddingBottom: "12px",
         borderBottom: "1px solid var(--line)",
       }}
@@ -33,8 +34,11 @@ export function TutorSubnav() {
             href={item.href}
             className="cmt-subnav__item"
             style={{
-              padding: "7px 14px",
-              borderRadius: "var(--radius-control)",
+              display: "inline-flex",
+              alignItems: "center",
+              minHeight: "40px",
+              padding: "8px 16px",
+              borderRadius: "var(--radius-full)",
               fontSize: "0.875rem",
               fontWeight: isActive ? 600 : 500,
               background: isActive ? "var(--brand)" : "var(--surface)",

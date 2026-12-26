@@ -90,15 +90,15 @@ function NewStudentReviewContent() {
   }
 
   return (
-    <div style={{ maxWidth: "640px", margin: "0 auto", display: "flex", flexDirection: "column", gap: "24px" }}>
+    <div style={{ maxWidth: "640px", margin: "0 auto", display: "flex", flexDirection: "column", gap: "24px", minWidth: 0 }}>
       <div>
-        <Link href="/student/reviews" style={{ fontSize: "0.85rem", color: "var(--text-muted)" }}>
+        <Link href="/student/reviews" style={{ fontSize: "0.875rem", fontWeight: 600, color: "var(--accent)" }}>
           ← 내 후기 목록으로
         </Link>
         <h1 style={{ margin: "8px 0 6px 0", fontSize: "1.75rem", fontWeight: 700, color: "var(--ink)" }}>
           수강 후기 작성
         </h1>
-        <p style={{ margin: 0, fontSize: "0.9rem", color: "var(--text-muted)" }}>
+        <p style={{ margin: 0, fontSize: "0.9rem", color: "var(--ink-2)" }}>
           완료된 수업에 대한 솔직한 후기는 다른 학습자의 수업 선택에 큰 도움이 됩니다.
         </p>
       </div>
@@ -106,13 +106,13 @@ function NewStudentReviewContent() {
       {isLoading ? (
         <Card>
           <CardBody>
-            <p style={{ margin: 0, color: "var(--text-muted)" }}>예약 정보를 확인하고 있습니다...</p>
+            <p style={{ margin: 0, color: "var(--ink-2)" }}>예약 정보를 확인하고 있습니다...</p>
           </CardBody>
         </Card>
       ) : !bookingId ? (
         <Card>
           <CardBody>
-            <p style={{ margin: "0 0 12px 0", color: "var(--text-muted)" }}>
+            <p style={{ margin: "0 0 12px 0", color: "var(--ink-2)" }}>
               예약 ID가 필요합니다. 내 후기 목록에서 완료된 수업을 선택해주세요.
             </p>
             <Link href="/student/reviews">
@@ -121,24 +121,28 @@ function NewStudentReviewContent() {
           </CardBody>
         </Card>
       ) : (
-        <form onSubmit={handleSubmit} className="cmt-card" style={{ padding: "26px", background: "var(--bg-surface)", display: "flex", flexDirection: "column", gap: "20px" }}>
+        <form onSubmit={handleSubmit} className="cmt-card" style={{ padding: "24px", background: "var(--surface)", display: "flex", flexDirection: "column", gap: "20px" }}>
           {booking && (
-            <div style={{ padding: "14px 16px", borderRadius: "var(--radius-md)", background: "var(--bg-ivory)", display: "flex", flexDirection: "column", gap: "4px" }}>
-              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                <strong style={{ color: "var(--charcoal-deep)" }}>{booking.learningGoal}</strong>
-                <StatusBadge label={booking.status} size="sm" />
+            <div style={{ padding: "14px 16px", borderRadius: "var(--radius-md)", background: "var(--surface-subtle)", border: "1px solid var(--line)", display: "flex", flexDirection: "column", gap: "4px" }}>
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "8px" }}>
+                <strong style={{ color: "var(--ink)", fontWeight: 600 }}>{booking.learningGoal}</strong>
+                {booking.status === "disputed" ? (
+                  <StatusBadge label="분쟁 검토 중" tone="warning" size="sm" />
+                ) : (
+                  <StatusBadge label={booking.status} size="sm" />
+                )}
               </div>
-              <span style={{ fontSize: "0.82rem", color: "var(--text-muted)" }}>
-                예약 ID: {booking.id} · {new Date(booking.scheduledStart).toLocaleString()}
+              <span style={{ fontSize: "0.82rem", color: "var(--ink-2)", fontFeatureSettings: '"tnum"', overflowWrap: "anywhere" }}>
+                예약 ID: {booking.id} · {new Date(booking.scheduledStart).toLocaleString("ko-KR")} · 총 {booking.agreedPriceAmount.toLocaleString("ko-KR")}원
               </span>
             </div>
           )}
 
           <div>
-            <div style={{ fontSize: "0.86rem", fontWeight: 700, color: "var(--charcoal-deep)", marginBottom: "8px" }}>
+            <div style={{ fontSize: "0.86rem", fontWeight: 600, color: "var(--ink)", marginBottom: "8px" }}>
               별점 선택 (1~5점)
             </div>
-            <div style={{ display: "flex", gap: "8px" }}>
+            <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
               {[1, 2, 3, 4, 5].map((score) => (
                 <button
                   key={score}
@@ -146,11 +150,12 @@ function NewStudentReviewContent() {
                   aria-pressed={rating === score}
                   onClick={() => setRating(score)}
                   style={{
-                    padding: "8px 14px",
-                    borderRadius: "var(--radius-control)",
-                    border: rating === score ? "1px solid var(--brand)" : "1px solid var(--line-strong)",
+                    minHeight: "44px",
+                    padding: "8px 16px",
+                    borderRadius: "var(--radius-full)",
+                    border: rating === score ? "1.5px solid var(--ink)" : "1px solid var(--line-strong)",
                     background: rating === score ? "var(--brand-soft)" : "var(--surface)",
-                    color: rating === score ? "var(--brand)" : "var(--ink)",
+                    color: "var(--ink)",
                     fontWeight: 600,
                     cursor: "pointer",
                   }}
@@ -162,7 +167,7 @@ function NewStudentReviewContent() {
           </div>
 
           <div>
-            <div style={{ fontSize: "0.86rem", fontWeight: 700, color: "var(--charcoal-deep)", marginBottom: "8px" }}>
+            <div style={{ fontSize: "0.86rem", fontWeight: 600, color: "var(--ink)", marginBottom: "8px" }}>
               키워드 태그 (선택)
             </div>
             <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
@@ -175,11 +180,12 @@ function NewStudentReviewContent() {
                     aria-pressed={active}
                     onClick={() => toggleTag(tag)}
                     style={{
-                      padding: "6px 12px",
+                      minHeight: "40px",
+                      padding: "6px 14px",
                       borderRadius: "var(--radius-full)",
-                      border: active ? "1px solid var(--brand)" : "1px solid var(--line)",
+                      border: active ? "1.5px solid var(--ink)" : "1px solid var(--line)",
                       background: active ? "var(--brand-soft)" : "var(--surface-subtle)",
-                      color: active ? "var(--brand)" : "var(--ink-2)",
+                      color: active ? "var(--ink)" : "var(--ink-2)",
                       fontSize: "0.8125rem",
                       fontWeight: active ? 600 : 500,
                       cursor: "pointer",
@@ -193,7 +199,7 @@ function NewStudentReviewContent() {
           </div>
 
           <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
-            <label htmlFor="review-comment" style={{ fontSize: "0.86rem", fontWeight: 700, color: "var(--charcoal-deep)" }}>
+            <label htmlFor="review-comment" style={{ fontSize: "0.86rem", fontWeight: 600, color: "var(--ink)" }}>
               후기 내용 (10자 이상)
             </label>
             <textarea
@@ -226,7 +232,7 @@ function NewStudentReviewContent() {
             </div>
           )}
 
-          <div style={{ display: "flex", gap: "10px" }}>
+          <div style={{ display: "flex", gap: "10px", flexWrap: "wrap" }}>
             <Button type="submit" disabled={isSubmitting} isLoading={isSubmitting}>
               후기 등록하기
             </Button>

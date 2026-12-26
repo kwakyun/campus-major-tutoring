@@ -33,18 +33,18 @@ function TutorReviewsContent() {
       : "-";
 
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: "24px" }}>
+    <div style={{ display: "flex", flexDirection: "column", gap: "24px", minWidth: 0 }}>
       <TutorSubnav />
 
-      <div className="cmt-section-header">
-        <div>
-          <span style={{ fontSize: "0.8125rem", fontWeight: 600, color: "var(--brand)", letterSpacing: "0.04em" }}>
+      <div className="cmt-section-header" style={{ marginBottom: 0 }}>
+        <div style={{ minWidth: 0 }}>
+          <span style={{ fontSize: "0.8125rem", fontWeight: 600, color: "var(--accent)", letterSpacing: "0.02em" }}>
             TUTOR REVIEWS (READ ONLY)
           </span>
           <h1 style={{ margin: "4px 0 6px 0", fontSize: "1.75rem", fontWeight: 700, color: "var(--ink)" }}>
             내가 받은 수강 후기
           </h1>
-          <p style={{ margin: 0, fontSize: "0.9rem", color: "var(--text-muted)" }}>
+          <p style={{ margin: 0, fontSize: "0.9rem", color: "var(--ink-2)" }}>
             수업을 완료한 수강생(학생)이 남긴 후기를 열람할 수 있습니다. (후기 작성은 수강생 전용 기능입니다)
           </p>
         </div>
@@ -55,7 +55,7 @@ function TutorReviewsContent() {
         <Card>
           <CardBody>
             <div style={{ fontSize: "0.8125rem", fontWeight: 500, color: "var(--ink-3)" }}>총 받은 후기</div>
-            <div style={{ fontSize: "1.75rem", fontWeight: 700, color: "var(--ink)", marginTop: "6px" }}>
+            <div style={{ fontSize: "1.75rem", fontWeight: 700, color: "var(--ink)", marginTop: "6px", fontFeatureSettings: '"tnum"' }}>
               {isLoading ? "-" : `${reviews.length}건`}
             </div>
           </CardBody>
@@ -63,7 +63,7 @@ function TutorReviewsContent() {
         <Card>
           <CardBody>
             <div style={{ fontSize: "0.8125rem", fontWeight: 500, color: "var(--ink-3)" }}>평균 평점</div>
-            <div style={{ fontSize: "1.75rem", fontWeight: 700, color: "var(--ink)", marginTop: "6px" }}>
+            <div style={{ fontSize: "1.75rem", fontWeight: 700, color: "var(--ink)", marginTop: "6px", fontFeatureSettings: '"tnum"' }}>
               ★ {isLoading ? "-" : averageRating}
             </div>
           </CardBody>
@@ -88,13 +88,13 @@ function TutorReviewsContent() {
       {isLoading ? (
         <Card>
           <CardBody>
-            <p style={{ margin: 0, color: "var(--text-muted)" }}>후기 목록을 불러오는 중...</p>
+            <p style={{ margin: 0, color: "var(--ink-2)" }}>후기 목록을 불러오는 중...</p>
           </CardBody>
         </Card>
       ) : reviews.length === 0 ? (
         <Card>
           <CardBody>
-            <p style={{ margin: 0, fontSize: "0.9rem", color: "var(--text-muted)" }}>
+            <p style={{ margin: 0, fontSize: "0.9rem", color: "var(--ink-2)" }}>
               아직 등록된 수강 후기가 없습니다.
             </p>
           </CardBody>
@@ -105,14 +105,14 @@ function TutorReviewsContent() {
             <Card key={review.id}>
               <CardBody>
                 <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
-                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                    <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
+                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "8px" }}>
+                    <div style={{ display: "flex", alignItems: "center", gap: "10px", flexWrap: "wrap" }}>
                       <strong style={{ color: "var(--ink)", fontWeight: 600 }}>{review.learnerDisplayName}</strong>
-                      <span style={{ fontWeight: 600, color: "var(--brand)" }}>
+                      <span style={{ fontWeight: 600, color: "var(--accent)", fontFeatureSettings: '"tnum"' }}>
                         {"★".repeat(review.rating)}{"☆".repeat(5 - review.rating)} ({review.rating}/5)
                       </span>
                     </div>
-                    <span style={{ fontSize: "0.8rem", color: "var(--text-muted)" }}>
+                    <span style={{ fontSize: "0.8rem", color: "var(--ink-3)" }}>
                       {new Date(review.createdAt).toLocaleDateString()}
                     </span>
                   </div>
@@ -122,12 +122,13 @@ function TutorReviewsContent() {
                         <span
                           key={tag}
                           style={{
-                            fontSize: "0.76rem",
-                            fontWeight: 700,
-                            padding: "3px 10px",
+                            fontSize: "0.8125rem",
+                            fontWeight: 500,
+                            padding: "4px 12px",
                             borderRadius: "var(--radius-full)",
-                            background: "var(--bg-ivory)",
-                            color: "var(--charcoal-deep)",
+                            background: "var(--surface-subtle)",
+                            border: "1px solid var(--line)",
+                            color: "var(--ink-2)",
                           }}
                         >
                           #{tag}
@@ -136,7 +137,7 @@ function TutorReviewsContent() {
                     </div>
                   )}
                   {review.comment && (
-                    <p style={{ margin: 0, fontSize: "0.9rem", color: "var(--charcoal-deep)", lineHeight: 1.55 }}>
+                    <p style={{ margin: 0, fontSize: "0.9rem", color: "var(--ink)", lineHeight: 1.6 }}>
                       {review.comment}
                     </p>
                   )}
