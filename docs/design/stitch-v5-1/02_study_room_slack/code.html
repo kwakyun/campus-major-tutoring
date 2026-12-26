@@ -1,0 +1,593 @@
+<!DOCTYPE html><html lang="ko"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>전공한시간 — 학습방 (슬랙형)</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'surface-cream': '#FBF9F4',
+        'surface-ivory': '#F5F3EC',
+        'surface-white': '#FFFFFF',
+        'surface-subtle': '#F3F3F7',
+        'charcoal-deep': '#121316',
+        'charcoal-muted': '#1C1E21',
+        'charcoal-light': '#2A2D32',
+        'soft-lime': '#D8EE6F',
+        'lime-border': '#BBD155',
+        'primary-olive': '#566500',
+        'on-primary': '#FFFFFF',
+        'text-main': '#111827',
+        'text-muted': '#4B5563',
+        'text-dim': '#525965',
+        'text-on-dark': '#FBF9F4',
+        'text-on-dark-muted': '#D4D3CF',
+        'border-subtle': '#E8E6DF',
+        'border-strong': '#D5D3CC',
+        'border-input': '#8F8C7E',
+        'positive-bg': '#EAF7DB',
+        'positive-text': '#325200',
+        'positive-border': '#C5E69E',
+        'warning-bg': '#FEF3C7',
+        'warning-text': '#92400E',
+        'warning-border': '#FDE68A',
+        'critical-bg': '#FEE2E2',
+        'critical-text': '#991B1B',
+        'critical-border': '#FCA5A5',
+        'info-bg': '#EEF2FF',
+        'info-text': '#1E3A8A',
+        'info-border': '#C7D2FE',
+        'neutral-bg': '#F5F3EC',
+        'neutral-text': '#4B5563',
+        'neutral-border': '#E2E2E6',
+      },
+      borderRadius: {
+        'sm': '10px',
+        'md': '16px',
+        'lg': '24px',
+        'xl': '32px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter': '1.25rem',
+        'gutter-mobile': '1rem',
+        'margin': '2rem',
+        'margin-mobile': '1.25rem',
+        'space-xs': '0.25rem',
+        'space-sm': '0.5rem',
+        'space-md': '1rem',
+        'space-lg': '1.5rem',
+        'space-xl': '2.5rem',
+        'max-width': '1240px',
+        'header-height': '64px',
+      },
+      fontFamily: {
+        'display': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'headline': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'body': ['"Noto Sans KR"', 'sans-serif'],
+        'label': ['"Noto Sans KR"', 'sans-serif'],
+      },
+      fontSize: {
+        'display-lg': ['48px', { lineHeight: '58px', letterSpacing: '-0.02em', fontWeight: '700' }],
+        'display-lg-mobile': ['32px', { lineHeight: '42px', letterSpacing: '-0.02em', fontWeight: '700' }],
+        'headline-lg': ['28px', { lineHeight: '36px', letterSpacing: '-0.02em', fontWeight: '700' }],
+        'headline-md': ['22px', { lineHeight: '30px', letterSpacing: '-0.02em', fontWeight: '700' }],
+        'headline-sm': ['18px', { lineHeight: '26px', letterSpacing: '-0.01em', fontWeight: '600' }],
+        'body-lg': ['18px', { lineHeight: '29px', fontWeight: '400' }],
+        'body-md': ['16px', { lineHeight: '26px', fontWeight: '400' }],
+        'body-sm': ['14px', { lineHeight: '22px', fontWeight: '400' }],
+        'label-lg': ['16px', { lineHeight: '22px', fontWeight: '600' }],
+        'label-md': ['14px', { lineHeight: '20px', fontWeight: '600' }],
+        'label-sm': ['13px', { lineHeight: '18px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '150ms',
+        'surface-enter': '240ms',
+        'surface-exit': '160ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }
+    [hidden] { display: none !important; }
+    body { word-break: keep-all; }
+  </style>
+</head>
+<body class="bg-surface-cream text-text-main font-body min-h-[1024px] flex flex-col" data-stitch-vh="min-h-[1024px]===min-h-screen">
+
+  <!-- 1. Single Slim Top Bar (56px) -->
+  <header class="h-14 bg-surface-cream border-b border-border-subtle shrink-0">
+    <div class="max-w-max-width mx-auto h-full px-margin-mobile lg:px-margin flex items-center justify-between gap-4">
+      <div class="flex items-center gap-3 min-w-0">
+        <a href="#top" class="inline-flex items-center gap-2 shrink-0 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-charcoal-deep rounded-full">
+          <span class="inline-flex items-center justify-center w-7 h-7 rounded-full bg-charcoal-deep text-soft-lime">
+            <span class="material-symbols-outlined text-[16px]" aria-hidden="true">school</span>
+          </span>
+          <span class="font-headline text-headline-sm text-charcoal-deep" data-design-text-token="headline-sm">전공한시간</span>
+        </a>
+        <span class="text-border-strong hidden sm:inline" aria-hidden="true">/</span>
+        <nav aria-label="현재 위치" class="hidden sm:flex items-center gap-1.5 font-label text-label-sm text-text-muted truncate" data-design-text-token="label-sm">
+          <span>내 예약</span>
+          <span aria-hidden="true">/</span>
+          <span class="text-charcoal-deep">학습방</span>
+        </nav>
+      </div>
+
+      <div class="flex items-center gap-2.5 shrink-0">
+        <span class="hidden sm:inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-soft-lime border border-lime-border text-charcoal-deep font-label text-label-sm" data-design-text-token="label-sm">
+          <span class="material-symbols-outlined text-[14px]" aria-hidden="true">lock</span>
+          <span>결제 완료 · 에스크로 보관 중</span>
+        </span>
+        <span class="inline-flex items-center justify-center w-8 h-8 rounded-full bg-charcoal-deep text-text-on-dark font-label text-label-sm" aria-label="내 프로필">나</span>
+      </div>
+    </div>
+  </header>
+
+  <!-- 2. 3-Column Slack-Style Workspace (1240px centered container, ~860px app-like height) -->
+  <main id="top" class="flex-1 w-full max-w-max-width mx-auto px-margin-mobile lg:px-margin py-4 flex flex-col">
+    <div class="flex-1 grid grid-cols-1 lg:grid-cols-[248px_minmax(0,1fr)_300px] gap-4 lg:min-h-[804px] items-stretch">
+
+      <!-- LEFT SIDEBAR (248px, ivory #F5F3EC, full height) -->
+      <aside aria-label="학습방 메뉴" class="bg-surface-ivory border border-border-subtle rounded-lg p-4 flex flex-col justify-between gap-5">
+        <div class="flex flex-col gap-4">
+          <!-- Back link -->
+          <a href="#top" class="inline-flex items-center gap-1.5 font-label text-label-sm text-primary-olive hover:text-charcoal-deep transition-colors w-fit" data-design-text-token="label-sm">
+            <span class="material-symbols-outlined text-[16px]" aria-hidden="true">arrow_back</span>
+            <span>내 예약</span>
+          </a>
+
+          <!-- Room Header -->
+          <div class="flex flex-col gap-2 pb-4 border-b border-border-subtle">
+            <h1 class="font-headline text-headline-sm text-charcoal-deep text-balance" data-design-text-token="headline-sm">자료구조 시험 대비 1:1 튜터링</h1>
+            <p class="font-body text-body-sm text-text-muted text-balance" data-design-text-token="body-sm">박민서 전공 튜터 · 펠로우 · 상위 5%</p>
+            <div>
+              <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-soft-lime border border-lime-border text-charcoal-deep font-label text-label-sm" data-design-text-token="label-sm">
+                <span class="material-symbols-outlined text-[14px]" aria-hidden="true">lock</span>
+                <span>결제 완료 · 에스크로 보관 중</span>
+              </span>
+            </div>
+          </div>
+
+          <!-- Pinned Notice Block at TOP of Section List -->
+          <div class="p-3.5 rounded-md bg-surface-white border border-border-subtle flex flex-col gap-1.5">
+            <div class="flex items-center justify-between gap-2">
+              <span class="inline-flex items-center gap-1 font-label text-label-sm text-charcoal-deep" data-design-text-token="label-sm">
+                <span class="material-symbols-outlined text-[15px] text-primary-olive" aria-hidden="true">push_pin</span>
+                <span>고정 안내</span>
+              </span>
+              <span class="px-2 py-0.5 rounded-full bg-surface-ivory border border-border-subtle font-label text-label-sm text-text-muted" data-design-text-token="label-sm">고정됨</span>
+            </div>
+            <p class="font-body text-body-sm text-text-muted" data-design-text-token="body-sm">
+              수업 시작 5분 전에 시작 코드가 표시돼요. 외부 메신저·직거래는 이용할 수 없어요.
+            </p>
+          </div>
+
+          <!-- Section List (Exactly 3 Sections) -->
+          <nav aria-label="학습방 채널" class="flex flex-col gap-1.5">
+            <button type="button" data-channel="chat" aria-current="page" class="channel-tab w-full text-left px-3.5 py-2.5 rounded-md bg-charcoal-deep text-text-on-dark transition-colors duration-state-change flex flex-col gap-0.5">
+              <span class="flex items-center justify-between gap-2">
+                <span class="font-label text-label-md" data-design-text-token="label-md">#수업-채팅</span>
+              </span>
+              <span class="font-body text-body-sm text-text-on-dark-muted" data-design-text-token="body-sm">일정·질문·답변</span>
+            </button>
+
+            <button type="button" data-channel="files" class="channel-tab w-full text-left px-3.5 py-2.5 rounded-md text-charcoal-deep hover:bg-surface-white/70 transition-colors duration-state-change flex flex-col gap-0.5">
+              <span class="flex items-center justify-between gap-2">
+                <span class="font-label text-label-md" data-design-text-token="label-md">#자료함</span>
+                <span class="px-2 py-0.5 rounded-full bg-surface-white border border-border-subtle font-label text-label-sm text-text-muted" data-design-text-token="label-sm">3</span>
+              </span>
+              <span class="font-body text-body-sm text-text-muted" data-design-text-token="body-sm">PDF·이미지·코드</span>
+            </button>
+
+            <button type="button" data-channel="logs" class="channel-tab w-full text-left px-3.5 py-2.5 rounded-md text-charcoal-deep hover:bg-surface-white/70 transition-colors duration-state-change flex flex-col gap-0.5">
+              <span class="flex items-center justify-between gap-2">
+                <span class="font-label text-label-md" data-design-text-token="label-md">#수업-기록</span>
+                <span class="w-2 h-2 rounded-full bg-soft-lime border border-lime-border" aria-hidden="true"></span>
+              </span>
+              <span class="font-body text-body-sm text-text-muted" data-design-text-token="body-sm">체크인·커리큘럼</span>
+            </button>
+          </nav>
+        </div>
+
+        <!-- Bottom Storage & Help Text -->
+        <div class="pt-4 border-t border-border-subtle flex flex-col gap-2">
+          <div class="flex items-center justify-between gap-2">
+            <span class="font-label text-label-sm text-charcoal-deep" data-design-text-token="label-sm">파일함 3.4MB / 200MB</span>
+          </div>
+          <div class="w-full h-1.5 rounded-full bg-border-subtle overflow-hidden" role="progressbar" aria-valuenow="2" aria-valuemin="0" aria-valuemax="100" aria-label="파일함 사용량">
+            <div class="h-full w-3 rounded-full bg-charcoal-deep"></div>
+          </div>
+          <p class="font-body text-body-sm text-text-muted" data-design-text-token="body-sm">
+            자료와 대화는 분쟁 시 증거로 보관됩니다.
+          </p>
+        </div>
+      </aside>
+
+      <!-- CENTER — '#수업-채팅' Conversation (white, full height) -->
+      <section aria-label="수업 채팅" class="bg-surface-white border border-border-subtle rounded-lg flex flex-col justify-between min-w-0">
+
+        <!-- Channel Header Row -->
+        <div class="px-5 py-3.5 border-b border-border-subtle flex items-center justify-between gap-3">
+          <div class="flex flex-col gap-0.5 min-w-0">
+            <h2 class="font-headline text-headline-sm text-charcoal-deep" data-design-text-token="headline-sm">#수업-채팅</h2>
+            <p class="font-body text-body-sm text-text-muted truncate" data-design-text-token="body-sm">박민서 전공 튜터 · 나 · 1:1 학습방</p>
+          </div>
+          <div class="flex items-center gap-1.5 shrink-0">
+            <button type="button" aria-label="고정된 메시지 보기" class="inline-flex items-center justify-center w-9 h-9 rounded-full bg-surface-ivory border border-border-subtle text-charcoal-deep hover:border-charcoal-deep transition-colors">
+              <span class="material-symbols-outlined text-[18px]" aria-hidden="true">push_pin</span>
+            </button>
+            <button type="button" aria-label="대화 내용 검색" class="inline-flex items-center justify-center w-9 h-9 rounded-full bg-surface-ivory border border-border-subtle text-charcoal-deep hover:border-charcoal-deep transition-colors">
+              <span class="material-symbols-outlined text-[18px]" aria-hidden="true">search</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Messages Stream -->
+        <div id="chat-messages" class="flex-1 px-5 py-4 flex flex-col gap-4 overflow-y-auto">
+
+          <!-- Date Divider -->
+          <div class="flex items-center gap-3 my-1">
+            <span class="flex-1 h-px bg-border-subtle" aria-hidden="true"></span>
+            <span class="px-3 py-0.5 rounded-full bg-surface-ivory border border-border-subtle font-label text-label-sm text-text-muted" data-design-text-token="label-sm">2026년 12월 26일 (토)</span>
+            <span class="flex-1 h-px bg-border-subtle" aria-hidden="true"></span>
+          </div>
+
+          <!-- Message 1 -->
+          <div class="flex items-start gap-3">
+            <span class="inline-flex items-center justify-center w-9 h-9 rounded-full bg-surface-ivory border border-border-subtle font-label text-label-sm text-charcoal-deep shrink-0" aria-hidden="true">박</span>
+            <div class="flex-1 min-w-0 flex flex-col gap-1">
+              <div class="flex items-baseline gap-2 flex-wrap">
+                <span class="font-label text-label-md text-charcoal-deep" data-design-text-token="label-md">박민서 전공 튜터</span>
+                <span class="font-body text-body-sm text-text-muted" data-design-text-token="body-sm">14:02</span>
+              </div>
+              <p class="font-body text-body-md text-text-main" data-design-text-token="body-md">
+                안녕하세요! 오늘은 중간고사 1~2주차 범위인 연결 리스트·스택·큐부터 정리할게요.
+              </p>
+            </div>
+          </div>
+
+          <!-- Message 2 -->
+          <div class="flex items-start gap-3">
+            <span class="inline-flex items-center justify-center w-9 h-9 rounded-full bg-charcoal-deep font-label text-label-sm text-text-on-dark shrink-0" aria-hidden="true">나</span>
+            <div class="flex-1 min-w-0 flex flex-col gap-1">
+              <div class="flex items-baseline gap-2 flex-wrap">
+                <span class="font-label text-label-md text-charcoal-deep" data-design-text-token="label-md">나</span>
+                <span class="font-body text-body-sm text-text-muted" data-design-text-token="body-sm">14:05</span>
+              </div>
+              <p class="font-body text-body-md text-text-main" data-design-text-token="body-md">
+                좋아요! 기출 2번 그래프 문제도 같이 보고 싶어요.
+              </p>
+            </div>
+          </div>
+
+          <!-- Message 3 with Inline File Attachment Card + Thread Preview -->
+          <div class="flex items-start gap-3">
+            <span class="inline-flex items-center justify-center w-9 h-9 rounded-full bg-surface-ivory border border-border-subtle font-label text-label-sm text-charcoal-deep shrink-0" aria-hidden="true">박</span>
+            <div class="flex-1 min-w-0 flex flex-col gap-2">
+              <div class="flex items-baseline gap-2 flex-wrap">
+                <span class="font-label text-label-md text-charcoal-deep" data-design-text-token="label-md">박민서 전공 튜터</span>
+                <span class="font-body text-body-sm text-text-muted" data-design-text-token="body-sm">14:06</span>
+              </div>
+
+              <!-- Inline File Attachment Card -->
+              <div class="p-3.5 rounded-md bg-surface-ivory border border-border-subtle flex flex-wrap items-center justify-between gap-3">
+                <div class="flex items-center gap-3 min-w-0">
+                  <span class="inline-flex items-center justify-center w-10 h-10 rounded-md bg-surface-white border border-border-subtle text-charcoal-deep shrink-0">
+                    <span class="material-symbols-outlined text-[20px]" aria-hidden="true">picture_as_pdf</span>
+                  </span>
+                  <div class="flex flex-col gap-0.5 min-w-0">
+                    <span class="font-label text-label-md text-charcoal-deep truncate" data-design-text-token="label-md">자료구조_중간기출정리.pdf</span>
+                    <span class="font-body text-body-sm text-text-muted" data-design-text-token="body-sm">3.4MB · PDF · 14:06</span>
+                  </div>
+                </div>
+                <div class="flex items-center gap-2 shrink-0">
+                  <button type="button" class="inline-flex items-center justify-center min-h-[36px] px-3.5 py-1.5 rounded-full bg-surface-white border border-border-strong text-charcoal-deep hover:border-charcoal-deep transition-colors font-label text-label-sm" data-design-text-token="label-sm">미리보기</button>
+                  <button type="button" class="inline-flex items-center justify-center min-h-[36px] px-3.5 py-1.5 rounded-full bg-charcoal-deep text-on-primary hover:bg-soft-lime hover:text-charcoal-deep transition-colors font-label text-label-sm" data-design-text-token="label-sm">다운로드</button>
+                </div>
+              </div>
+
+              <!-- Thread Preview Line -->
+              <div class="flex items-center gap-2 pt-0.5">
+                <div class="flex items-center -space-x-1.5" aria-hidden="true">
+                  <span class="inline-flex items-center justify-center w-5 h-5 rounded-full bg-charcoal-deep text-text-on-dark font-label text-label-sm ring-2 ring-surface-white">나</span>
+                  <span class="inline-flex items-center justify-center w-5 h-5 rounded-full bg-surface-ivory border border-border-subtle text-charcoal-deep font-label text-label-sm ring-2 ring-surface-white">박</span>
+                </div>
+                <span class="font-label text-label-sm text-primary-olive" data-design-text-token="label-sm">↳ 답글 2개 · 마지막 답글 3분 전</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Message 4 -->
+          <div class="flex items-start gap-3">
+            <span class="inline-flex items-center justify-center w-9 h-9 rounded-full bg-charcoal-deep font-label text-label-sm text-text-on-dark shrink-0" aria-hidden="true">나</span>
+            <div class="flex-1 min-w-0 flex flex-col gap-1">
+              <div class="flex items-baseline gap-2 flex-wrap">
+                <span class="font-label text-label-md text-charcoal-deep" data-design-text-token="label-md">나</span>
+                <span class="font-body text-body-sm text-text-muted" data-design-text-token="body-sm">14:12</span>
+              </div>
+              <p class="font-body text-body-md text-text-main" data-design-text-token="body-md">
+                감사합니다! 4주차 DFS/BFS 예제도 자료함에 올려 주실 수 있나요?
+              </p>
+            </div>
+          </div>
+
+          <!-- Message 5 -->
+          <div class="flex items-start gap-3">
+            <span class="inline-flex items-center justify-center w-9 h-9 rounded-full bg-surface-ivory border border-border-subtle font-label text-label-sm text-charcoal-deep shrink-0" aria-hidden="true">박</span>
+            <div class="flex-1 min-w-0 flex flex-col gap-1">
+              <div class="flex items-baseline gap-2 flex-wrap">
+                <span class="font-label text-label-md text-charcoal-deep" data-design-text-token="label-md">박민서 전공 튜터</span>
+                <span class="font-body text-body-sm text-text-muted" data-design-text-token="body-sm">14:13</span>
+              </div>
+              <p class="font-body text-body-md text-text-main" data-design-text-token="body-md">
+                네, 수업 전까지 자료함에 고정해 둘게요.
+              </p>
+            </div>
+          </div>
+
+          <!-- Compact Inset Thread Block -->
+          <div class="ml-12 p-3.5 rounded-md bg-surface-ivory border border-border-subtle border-l-4 border-l-charcoal-deep flex flex-col gap-1.5">
+            <span class="font-label text-label-sm text-primary-olive" data-design-text-token="label-sm">스레드 · 답글 2개</span>
+            <p class="font-body text-body-sm text-text-main" data-design-text-token="body-sm">
+              <span class="font-label text-charcoal-deep">나:</span> 2번 문제 풀이 순서도 같이 알려주세요
+            </p>
+            <p class="font-body text-body-sm text-text-main" data-design-text-token="body-sm">
+              <span class="font-label text-charcoal-deep">박민서 전공 튜터:</span> 네, 시간 복잡도부터 짚어 드릴게요.
+            </p>
+          </div>
+
+        </div>
+
+        <!-- Message Composer (Inside Center Column, NOT Fixed) -->
+        <div class="p-4 border-t border-border-subtle bg-surface-white rounded-b-lg flex flex-col gap-2">
+          <form id="chat-composer" class="flex items-center gap-2 bg-surface-ivory rounded-full px-3 py-1.5 border border-border-strong focus-within:border-charcoal-deep">
+            <button type="button" aria-label="파일 첨부" class="inline-flex items-center justify-center w-9 h-9 rounded-full text-text-muted hover:text-charcoal-deep transition-colors shrink-0">
+              <span class="material-symbols-outlined text-[20px]" aria-hidden="true">attach_file</span>
+            </button>
+            <button type="button" aria-label="코드 블록 삽입" class="inline-flex items-center justify-center w-9 h-9 rounded-full text-text-muted hover:text-charcoal-deep transition-colors shrink-0">
+              <span class="material-symbols-outlined text-[20px]" aria-hidden="true">code</span>
+            </button>
+            <label for="chat-input" class="sr-only">메시지 보내기</label>
+            <input id="chat-input" type="text" placeholder="메시지 보내기" class="flex-1 min-w-0 border-0 bg-transparent py-2 text-body-md text-text-main placeholder:text-charcoal-muted/40 focus:ring-0 focus:outline-none">
+            <button type="submit" class="inline-flex items-center justify-center min-h-10 px-5 py-1.5 rounded-full bg-charcoal-deep text-on-primary hover:bg-soft-lime hover:text-charcoal-deep transition-colors duration-state-change shrink-0">
+              <span class="font-label text-label-md" data-design-text-token="label-md">보내기</span>
+            </button>
+          </form>
+          <p class="font-body text-body-sm text-text-muted px-2" data-design-text-token="body-sm">
+            파일당 최대 20MB · PDF, PPT, 이미지, 코드
+          </p>
+        </div>
+
+      </section>
+
+      <!-- RIGHT SIDE PANEL (300px, stacked white cards on cream #FBF9F4) -->
+      <aside aria-label="체크인 및 학습 현황" class="flex flex-col gap-4">
+
+        <!-- Card 1: 체크인 -->
+        <section aria-labelledby="checkin-heading" class="bg-surface-white border border-border-subtle rounded-lg p-5 shadow-[0_1px_3px_rgba(18,19,22,0.04)] flex flex-col gap-4">
+          <div class="flex flex-col gap-0.5">
+            <h2 id="checkin-heading" class="font-headline text-headline-sm text-charcoal-deep" data-design-text-token="headline-sm">체크인</h2>
+            <p class="font-body text-body-sm text-text-muted" data-design-text-token="body-sm">6자리 코드로 시작·종료를 확인해요</p>
+          </div>
+
+          <!-- Start Code Row -->
+          <div class="flex flex-col gap-1.5">
+            <div class="flex items-center justify-between gap-2">
+              <span class="font-label text-label-sm text-text-muted" data-design-text-token="label-sm">시작 코드</span>
+              <span class="inline-flex items-center px-2.5 py-0.5 rounded-full bg-positive-bg border border-positive-border text-positive-text font-label text-label-sm" data-design-text-token="label-sm">시작 완료</span>
+            </div>
+            <div class="px-4 py-2.5 rounded-full bg-surface-ivory border border-border-subtle text-center">
+              <span class="font-headline text-headline-md text-charcoal-deep tabular-nums" data-design-text-token="headline-md">482 913</span>
+            </div>
+          </div>
+
+          <!-- End Code Row -->
+          <div class="flex flex-col gap-1.5">
+            <div class="flex items-center justify-between gap-2">
+              <span class="font-label text-label-sm text-text-muted" data-design-text-token="label-sm">종료 코드</span>
+              <span class="font-body text-body-sm text-text-muted" data-design-text-token="body-sm">수업 종료 후 입력</span>
+            </div>
+            <div class="px-4 py-2.5 rounded-full bg-surface-ivory border border-border-subtle text-center">
+              <span class="font-headline text-headline-md text-charcoal-deep tabular-nums" data-design-text-token="headline-md">731 204</span>
+            </div>
+          </div>
+
+          <hr class="border-border-subtle">
+
+          <!-- One-tap Post-Lesson Confirmation -->
+          <div class="flex flex-col gap-2.5">
+            <div class="flex flex-col gap-0.5">
+              <p class="font-label text-label-md text-charcoal-deep" data-design-text-token="label-md">수업은 정상 진행됐나요?</p>
+              <p class="font-body text-body-sm text-text-muted" data-design-text-token="body-sm">총액 결제금은 완료 확인 후 정산돼요</p>
+            </div>
+            <div class="flex flex-col gap-2">
+              <button type="button" class="w-full inline-flex items-center justify-center min-h-[40px] px-4 py-2 rounded-full bg-charcoal-deep text-on-primary hover:bg-soft-lime hover:text-charcoal-deep transition-colors font-label text-label-md" data-design-text-token="label-md">
+                정상 진행했어요
+              </button>
+              <button type="button" class="w-full inline-flex items-center justify-center min-h-[40px] px-4 py-2 rounded-full bg-surface-white border border-border-strong text-charcoal-deep hover:bg-surface-ivory transition-colors font-label text-label-md" data-design-text-token="label-md">
+                문제가 있었어요
+              </button>
+            </div>
+          </div>
+        </section>
+
+        <!-- Card 2: 커리큘럼 체크리스트 -->
+        <section aria-labelledby="curriculum-heading" class="bg-surface-white border border-border-subtle rounded-lg p-5 shadow-[0_1px_3px_rgba(18,19,22,0.04)] flex flex-col gap-3.5">
+          <div class="flex items-center justify-between gap-2">
+            <h2 id="curriculum-heading" class="font-headline text-headline-sm text-charcoal-deep" data-design-text-token="headline-sm">커리큘럼 체크리스트</h2>
+            <span id="curriculum-count" class="font-label text-label-sm text-primary-olive tabular-nums" data-design-text-token="label-sm">2 / 4 완료</span>
+          </div>
+
+          <div class="w-full h-1.5 rounded-full bg-surface-ivory overflow-hidden" role="progressbar" aria-valuenow="50" aria-valuemin="0" aria-valuemax="100" aria-label="커리큘럼 진행률">
+            <div id="curriculum-bar" class="h-full w-1/2 rounded-full bg-soft-lime border border-lime-border transition-all duration-state-change"></div>
+          </div>
+
+          <ul class="flex flex-col gap-2">
+            <li>
+              <button type="button" aria-pressed="true" class="curriculum-item w-full text-left flex items-start gap-2.5 p-2 rounded-md hover:bg-surface-ivory transition-colors">
+                <span class="check-circle inline-flex items-center justify-center w-5 h-5 rounded-full bg-soft-lime border border-lime-border text-charcoal-deep shrink-0 mt-0.5">
+                  <span class="material-symbols-outlined text-[14px]" aria-hidden="true">check</span>
+                </span>
+                <span class="font-body text-body-sm text-text-main" data-design-text-token="body-sm">1주차 · 배열·연결 리스트와 시간 복잡도</span>
+              </button>
+            </li>
+            <li>
+              <button type="button" aria-pressed="true" class="curriculum-item w-full text-left flex items-start gap-2.5 p-2 rounded-md hover:bg-surface-ivory transition-colors">
+                <span class="check-circle inline-flex items-center justify-center w-5 h-5 rounded-full bg-soft-lime border border-lime-border text-charcoal-deep shrink-0 mt-0.5">
+                  <span class="material-symbols-outlined text-[14px]" aria-hidden="true">check</span>
+                </span>
+                <span class="font-body text-body-sm text-text-main" data-design-text-token="body-sm">2주차 · 스택·큐·덱 문제 풀이</span>
+              </button>
+            </li>
+            <li>
+              <button type="button" aria-pressed="false" class="curriculum-item w-full text-left flex items-start gap-2.5 p-2 rounded-md hover:bg-surface-ivory transition-colors">
+                <span class="check-circle inline-flex items-center justify-center w-5 h-5 rounded-full bg-surface-white border border-border-strong text-transparent shrink-0 mt-0.5">
+                  <span class="material-symbols-outlined text-[14px]" aria-hidden="true">check</span>
+                </span>
+                <span class="font-body text-body-sm text-text-muted" data-design-text-token="body-sm">3주차 · 트리·힙과 우선순위 큐</span>
+              </button>
+            </li>
+            <li>
+              <button type="button" aria-pressed="false" class="curriculum-item w-full text-left flex items-start gap-2.5 p-2 rounded-md hover:bg-surface-ivory transition-colors">
+                <span class="check-circle inline-flex items-center justify-center w-5 h-5 rounded-full bg-surface-white border border-border-strong text-transparent shrink-0 mt-0.5">
+                  <span class="material-symbols-outlined text-[14px]" aria-hidden="true">check</span>
+                </span>
+                <span class="font-body text-body-sm text-text-muted" data-design-text-token="body-sm">4주차 · 그래프 탐색(DFS/BFS)과 기출 풀이</span>
+              </button>
+            </li>
+          </ul>
+        </section>
+
+        <!-- Card 3: 고정 자료 (Pin) -->
+        <section aria-labelledby="pinned-files-heading" class="bg-surface-white border border-border-subtle rounded-lg p-5 shadow-[0_1px_3px_rgba(18,19,22,0.04)] flex flex-col gap-3">
+          <div class="flex items-center gap-1.5">
+            <span class="material-symbols-outlined text-[18px] text-primary-olive" aria-hidden="true">push_pin</span>
+            <h2 id="pinned-files-heading" class="font-headline text-headline-sm text-charcoal-deep" data-design-text-token="headline-sm">고정 자료 (Pin)</h2>
+          </div>
+
+          <ul class="flex flex-col gap-2">
+            <li class="flex items-center justify-between gap-2 p-2.5 rounded-md bg-surface-ivory border border-border-subtle">
+              <div class="flex items-center gap-2 min-w-0">
+                <span class="material-symbols-outlined text-[18px] text-charcoal-deep shrink-0" aria-hidden="true">description</span>
+                <span class="font-body text-body-sm text-charcoal-deep truncate" data-design-text-token="body-sm">자료구조_중간기출정리.pdf · 3.4MB</span>
+              </div>
+              <button type="button" aria-label="자료구조_중간기출정리.pdf 다운로드" class="inline-flex items-center justify-center w-8 h-8 rounded-full hover:bg-surface-white text-charcoal-deep shrink-0 transition-colors">
+                <span class="material-symbols-outlined text-[18px]" aria-hidden="true">download</span>
+              </button>
+            </li>
+
+            <li class="flex items-center justify-between gap-2 p-2.5 rounded-md bg-surface-ivory border border-border-subtle">
+              <div class="flex items-center gap-2 min-w-0">
+                <span class="material-symbols-outlined text-[18px] text-charcoal-deep shrink-0" aria-hidden="true">description</span>
+                <span class="font-body text-body-sm text-charcoal-deep truncate" data-design-text-token="body-sm">4주차_DFS_BFS_예제.pdf · 1.2MB</span>
+              </div>
+              <button type="button" aria-label="4주차_DFS_BFS_예제.pdf 다운로드" class="inline-flex items-center justify-center w-8 h-8 rounded-full hover:bg-surface-white text-charcoal-deep shrink-0 transition-colors">
+                <span class="material-symbols-outlined text-[18px]" aria-hidden="true">download</span>
+              </button>
+            </li>
+
+            <li class="flex items-center justify-between gap-2 p-2.5 rounded-md bg-surface-ivory border border-border-subtle">
+              <div class="flex items-center gap-2 min-w-0">
+                <span class="material-symbols-outlined text-[18px] text-charcoal-deep shrink-0" aria-hidden="true">description</span>
+                <span class="font-body text-body-sm text-charcoal-deep truncate" data-design-text-token="body-sm">2주차_스택큐_문제.pdf · 0.9MB</span>
+              </div>
+              <button type="button" aria-label="2주차_스택큐_문제.pdf 다운로드" class="inline-flex items-center justify-center w-8 h-8 rounded-full hover:bg-surface-white text-charcoal-deep shrink-0 transition-colors">
+                <span class="material-symbols-outlined text-[18px]" aria-hidden="true">download</span>
+              </button>
+            </li>
+          </ul>
+        </section>
+
+      </aside>
+
+    </div>
+  </main>
+
+  <script>
+    (function () {
+      // Interactive curriculum checklist
+      var items = document.querySelectorAll('.curriculum-item');
+      var countEl = document.getElementById('curriculum-count');
+      var barEl = document.getElementById('curriculum-bar');
+
+      function updateProgress() {
+        var done = 0;
+        items.forEach(function (btn) {
+          if (btn.getAttribute('aria-pressed') === 'true') done += 1;
+        });
+        if (countEl) countEl.textContent = done + ' / ' + items.length + ' 완료';
+        if (barEl) barEl.style.width = Math.round((done / items.length) * 100) + '%';
+      }
+
+      items.forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          var isDone = btn.getAttribute('aria-pressed') === 'true';
+          var next = !isDone;
+          btn.setAttribute('aria-pressed', next ? 'true' : 'false');
+          var circle = btn.querySelector('.check-circle');
+          var text = btn.querySelector('span:last-child');
+          if (next) {
+            circle.className = 'check-circle inline-flex items-center justify-center w-5 h-5 rounded-full bg-soft-lime border border-lime-border text-charcoal-deep shrink-0 mt-0.5';
+            text.classList.remove('text-text-muted');
+            text.classList.add('text-text-main');
+          } else {
+            circle.className = 'check-circle inline-flex items-center justify-center w-5 h-5 rounded-full bg-surface-white border border-border-strong text-transparent shrink-0 mt-0.5';
+            text.classList.remove('text-text-main');
+            text.classList.add('text-text-muted');
+          }
+          updateProgress();
+        });
+      });
+
+      // Interactive message composer
+      var composer = document.getElementById('chat-composer');
+      var input = document.getElementById('chat-input');
+      var stream = document.getElementById('chat-messages');
+
+      if (composer && input && stream) {
+        composer.addEventListener('submit', function (e) {
+          e.preventDefault();
+          var val = input.value.trim();
+          if (!val) return;
+          var wrapper = document.createElement('div');
+          wrapper.className = 'flex items-start gap-3';
+          wrapper.innerHTML =
+            '<span class="inline-flex items-center justify-center w-9 h-9 rounded-full bg-charcoal-deep font-label text-label-sm text-text-on-dark shrink-0" aria-hidden="true">나</span>' +
+            '<div class="flex-1 min-w-0 flex flex-col gap-1">' +
+              '<div class="flex items-baseline gap-2 flex-wrap">' +
+                '<span class="font-label text-label-md text-charcoal-deep">나</span>' +
+                '<span class="font-body text-body-sm text-text-muted">방금</span>' +
+              '</div>' +
+              '<p class="font-body text-body-md text-text-main"></p>' +
+            '</div>';
+          wrapper.querySelector('p').textContent = val;
+          stream.appendChild(wrapper);
+          input.value = '';
+          stream.scrollTop = stream.scrollHeight;
+        });
+      }
+    })();
+  </script>
+
+
+</body></html>

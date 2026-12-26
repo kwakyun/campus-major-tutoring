@@ -1,0 +1,404 @@
+<!DOCTYPE html><html lang="ko"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>자료구조 시험 대비 1:1 튜터링 — 전공한시간 v5.1</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'surface-cream': '#FBF9F4',
+        'surface-ivory': '#F5F3EC',
+        'surface-white': '#FFFFFF',
+        'surface-subtle': '#F3F3F7',
+        'charcoal-deep': '#121316',
+        'charcoal-muted': '#1C1E21',
+        'charcoal-light': '#2A2D32',
+        'soft-lime': '#D8EE6F',
+        'lime-border': '#BBD155',
+        'primary-olive': '#566500',
+        'on-primary': '#FFFFFF',
+        'text-main': '#111827',
+        'text-muted': '#4B5563',
+        'text-dim': '#525965',
+        'text-on-dark': '#FBF9F4',
+        'text-on-dark-muted': '#D4D3CF',
+        'border-subtle': '#E8E6DF',
+        'border-strong': '#D5D3CC',
+        'border-input': '#8F8C7E',
+        'positive-bg': '#EAF7DB',
+        'positive-text': '#325200',
+        'positive-border': '#C5E69E',
+        'warning-bg': '#FEF3C7',
+        'warning-text': '#92400E',
+        'warning-border': '#FDE68A',
+        'critical-bg': '#FEE2E2',
+        'critical-text': '#991B1B',
+        'critical-border': '#FCA5A5',
+        'info-bg': '#EEF2FF',
+        'info-text': '#1E3A8A',
+        'info-border': '#C7D2FE',
+        'neutral-bg': '#F5F3EC',
+        'neutral-text': '#4B5563',
+        'neutral-border': '#E2E2E6',
+      },
+      borderRadius: {
+        'sm': '10px',
+        'md': '16px',
+        'lg': '24px',
+        'xl': '32px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter': '1.25rem',
+        'gutter-mobile': '1rem',
+        'margin': '2rem',
+        'margin-mobile': '1.25rem',
+        'space-xs': '0.25rem',
+        'space-sm': '0.5rem',
+        'space-md': '1rem',
+        'space-lg': '1.5rem',
+        'space-xl': '2.5rem',
+        'max-width': '1240px',
+        'header-height': '64px',
+      },
+      fontFamily: {
+        'display': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'headline': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'body': ['"Noto Sans KR"', 'sans-serif'],
+        'label': ['"Noto Sans KR"', 'sans-serif'],
+      },
+      fontSize: {
+        'display-lg': ['48px', { lineHeight: '58px', letterSpacing: '-0.02em', fontWeight: '700' }],
+        'display-lg-mobile': ['32px', { lineHeight: '42px', letterSpacing: '-0.02em', fontWeight: '700' }],
+        'headline-lg': ['28px', { lineHeight: '36px', letterSpacing: '-0.02em', fontWeight: '700' }],
+        'headline-md': ['22px', { lineHeight: '30px', letterSpacing: '-0.02em', fontWeight: '700' }],
+        'headline-sm': ['18px', { lineHeight: '26px', letterSpacing: '-0.01em', fontWeight: '600' }],
+        'body-lg': ['18px', { lineHeight: '29px', fontWeight: '400' }],
+        'body-md': ['16px', { lineHeight: '26px', fontWeight: '400' }],
+        'body-sm': ['14px', { lineHeight: '22px', fontWeight: '400' }],
+        'label-lg': ['16px', { lineHeight: '22px', fontWeight: '600' }],
+        'label-md': ['14px', { lineHeight: '20px', fontWeight: '600' }],
+        'label-sm': ['13px', { lineHeight: '18px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '150ms',
+        'surface-enter': '240ms',
+        'surface-exit': '160ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }
+    [hidden] { display: none !important; }
+    body { word-break: keep-all; }
+  </style>
+</head>
+<body class="bg-surface-cream text-text-main font-body min-h-[1024px] flex flex-col" data-stitch-vh="min-h-[1024px]===min-h-screen">
+
+  <!-- Shared 64px Header -->
+  <header class="sticky top-0 z-30 h-header-height bg-surface-cream border-b border-border-subtle">
+    <div class="max-w-max-width mx-auto h-full px-margin-mobile lg:px-margin flex items-center justify-between gap-4">
+      <a href="../home-v5-1-c/HomeV51C.html" class="inline-flex items-center gap-2.5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-charcoal-deep rounded-full">
+        <span class="inline-flex items-center justify-center w-8 h-8 rounded-full bg-charcoal-deep text-soft-lime">
+          <span class="material-symbols-outlined text-[18px]" aria-hidden="true">school</span>
+        </span>
+        <span class="font-headline text-headline-sm text-charcoal-deep" data-design-text-token="headline-sm">전공한시간</span>
+      </a>
+
+      <nav aria-label="주요 메뉴" class="hidden md:flex items-center gap-8">
+        <a href="../courses/Courses.html" aria-current="page" class="font-label text-label-md text-charcoal-deep underline decoration-soft-lime decoration-2 underline-offset-8 transition-colors duration-state-change" data-design-text-token="label-md">수업찾기</a>
+        <a href="#matching" class="font-label text-label-md text-text-muted hover:text-charcoal-deep transition-colors duration-state-change" data-design-text-token="label-md">학습 요청서</a>
+        <a href="#tutor" class="font-label text-label-md text-text-muted hover:text-charcoal-deep transition-colors duration-state-change" data-design-text-token="label-md">튜터 등록</a>
+      </nav>
+
+      <div class="flex items-center gap-2.5">
+        <button data-component-id="button-secondary" data-component-type="button" data-component-variant="secondary" type="button" class="hidden sm:inline-flex items-center justify-center min-h-[40px] px-5 py-2 rounded-full bg-surface-white text-charcoal-deep border border-border-strong hover:bg-surface-ivory focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-charcoal-deep transition-colors duration-state-change ease-state-change">
+          <span class="font-label text-label-md" data-design-text-token="label-md">로그인</span>
+        </button>
+
+        <button data-component-id="button-primary" data-component-type="button" data-component-variant="primary" type="button" class="inline-flex items-center justify-center min-h-[40px] px-5 py-2 rounded-full bg-charcoal-deep text-on-primary hover:bg-soft-lime hover:text-charcoal-deep focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-charcoal-deep transition-colors duration-state-change ease-state-change">
+          <span class="font-label text-label-md" data-design-text-token="label-md">시작하기</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main id="top" class="flex-1 w-full max-w-max-width mx-auto px-margin-mobile lg:px-margin py-8 lg:py-12">
+    <div class="grid grid-cols-1 lg:grid-cols-[1fr_320px] gap-8 lg:gap-10 items-start">
+
+      <!-- LEFT FLEXIBLE MAIN COLUMN -->
+      <div class="min-w-0 flex flex-col gap-8">
+
+        <!-- 1. Breadcrumb / Back Link + Chips -->
+        <div class="flex flex-wrap items-center gap-3">
+          <a href="../courses/Courses.html" class="inline-flex items-center gap-1.5 min-h-[40px] pr-3 rounded-full font-label text-label-md text-primary-olive hover:text-charcoal-deep transition-colors duration-state-change" data-design-text-token="label-md">
+            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">arrow_back</span>
+            <span>수업 찾기</span>
+          </a>
+          <span class="text-border-strong" aria-hidden="true">/</span>
+          <span class="inline-flex items-center px-3 py-1 rounded-full bg-soft-lime text-charcoal-deep font-label text-label-sm" data-design-text-token="label-sm">IT·SW</span>
+          <span class="inline-flex items-center px-3 py-1 rounded-full bg-surface-ivory border border-border-subtle text-text-muted font-label text-label-sm" data-design-text-token="label-sm">1:1 오프라인 대면</span>
+        </div>
+
+        <!-- 2. H1 & One-Line Lead -->
+        <header class="flex flex-col gap-3">
+          <h1 class="font-headline text-display-lg-mobile lg:text-display-lg text-charcoal-deep text-balance" data-design-text-token="display-lg">
+            자료구조 시험 대비 1:1 튜터링
+          </h1>
+          <p class="font-body text-body-lg text-text-muted max-w-prose text-pretty" data-design-text-token="body-lg">
+            자료구조 시험 전 범위를 기출 중심으로 정리하는 1:1 수업이에요.
+          </p>
+        </header>
+
+        <!-- 3. Tutor Trust Card (White Pebble Card) -->
+        <section aria-label="전공 튜터 정보" class="p-6 rounded-lg bg-surface-white border border-border-subtle shadow-[0_4px_12px_rgba(18,19,22,0.04)] flex flex-col sm:flex-row items-start sm:items-center gap-5">
+          <div class="inline-flex items-center justify-center w-14 h-14 rounded-full bg-charcoal-deep text-soft-lime shrink-0">
+            <span class="font-headline text-headline-md" data-design-text-token="headline-md">박</span>
+          </div>
+
+          <div class="flex-1 flex flex-col gap-2">
+            <div class="flex flex-wrap items-center gap-2">
+              <h2 class="font-headline text-headline-sm text-charcoal-deep" data-design-text-token="headline-sm">박민서 전공 튜터</h2>
+              <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-positive-bg border border-positive-border text-positive-text font-label text-label-sm" data-design-text-token="label-sm">
+                <span class="material-symbols-outlined text-[14px]" aria-hidden="true">verified</span>
+                재학 인증
+              </span>
+              <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-soft-lime border border-lime-border text-charcoal-deep font-label text-label-sm" data-design-text-token="label-sm">
+                <span class="material-symbols-outlined text-[14px] text-primary-olive" aria-hidden="true">workspace_premium</span>
+                펠로우 · 상위 5%
+              </span>
+              <a href="#season-info" class="font-label text-label-sm text-primary-olive hover:text-charcoal-deep underline underline-offset-4 transition-colors" data-design-text-token="label-sm">
+                왜 이 등급인지
+              </a>
+            </div>
+            <p class="font-body text-body-md text-text-muted" data-design-text-token="body-md">
+              부산대학교 컴퓨터공학전공 재학 중 · 자료구조 조교 경험
+            </p>
+          </div>
+        </section>
+
+        <!-- 4. '이런 걸 배워요' Curriculum Card (White/Ivory surface, 24px radius) -->
+        <section aria-labelledby="curriculum-heading" class="p-6 lg:p-8 rounded-lg bg-surface-white border border-border-subtle shadow-[0_4px_12px_rgba(18,19,22,0.04)] flex flex-col gap-5">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <h2 id="curriculum-heading" class="font-headline text-headline-md text-charcoal-deep" data-design-text-token="headline-md">이런 걸 배워요</h2>
+            <span class="font-label text-label-sm text-primary-olive" data-design-text-token="label-sm">주차별 핵심 커리큘럼</span>
+          </div>
+
+          <ol class="flex flex-col gap-3">
+            <li class="flex flex-wrap items-center justify-between gap-3 p-4 rounded-md bg-surface-ivory">
+              <div class="flex items-center gap-3">
+                <span class="font-label text-label-md text-primary-olive shrink-0" data-design-text-token="label-md">1주차</span>
+                <span class="font-body text-body-md text-charcoal-deep" data-design-text-token="body-md">배열·연결 리스트와 시간 복잡도 분석</span>
+              </div>
+              <span class="px-3 py-1 rounded-full bg-soft-lime text-charcoal-deep font-label text-label-sm shrink-0" data-design-text-token="label-sm">기초</span>
+            </li>
+
+            <li class="flex flex-wrap items-center justify-between gap-3 p-4 rounded-md bg-surface-ivory">
+              <div class="flex items-center gap-3">
+                <span class="font-label text-label-md text-primary-olive shrink-0" data-design-text-token="label-md">2주차</span>
+                <span class="font-body text-body-md text-charcoal-deep" data-design-text-token="body-md">스택·큐·덱 문제 풀이</span>
+              </div>
+              <span class="px-3 py-1 rounded-full bg-soft-lime text-charcoal-deep font-label text-label-sm shrink-0" data-design-text-token="label-sm">문제 풀이</span>
+            </li>
+
+            <li class="flex flex-wrap items-center justify-between gap-3 p-4 rounded-md bg-surface-ivory">
+              <div class="flex items-center gap-3">
+                <span class="font-label text-label-md text-primary-olive shrink-0" data-design-text-token="label-md">3주차</span>
+                <span class="font-body text-body-md text-charcoal-deep" data-design-text-token="body-md">트리·힙과 우선순위 큐</span>
+              </div>
+              <span class="px-3 py-1 rounded-full bg-soft-lime text-charcoal-deep font-label text-label-sm shrink-0" data-design-text-token="label-sm">핵심</span>
+            </li>
+
+            <li class="flex flex-wrap items-center justify-between gap-3 p-4 rounded-md bg-surface-ivory">
+              <div class="flex items-center gap-3">
+                <span class="font-label text-label-md text-primary-olive shrink-0" data-design-text-token="label-md">4주차</span>
+                <span class="font-body text-body-md text-charcoal-deep" data-design-text-token="body-md">그래프 탐색(DFS/BFS)과 기출 풀이</span>
+              </div>
+              <span class="px-3 py-1 rounded-full bg-soft-lime text-charcoal-deep font-label text-label-sm shrink-0" data-design-text-token="label-sm">기출 풀이</span>
+            </li>
+          </ol>
+        </section>
+
+        <!-- 5. Two-Column Info Cards: '추천 대상' & '준비물' -->
+        <section aria-label="추천 대상 및 준비물" class="grid grid-cols-1 sm:grid-cols-2 gap-6 items-stretch">
+          <article class="p-6 rounded-lg bg-surface-white border border-border-subtle shadow-[0_1px_3px_rgba(18,19,22,0.04)] flex flex-col gap-4">
+            <div class="flex items-center gap-2.5">
+              <span class="inline-flex items-center justify-center w-9 h-9 rounded-full bg-surface-ivory text-charcoal-deep">
+                <span class="material-symbols-outlined text-[18px]" aria-hidden="true">check_circle</span>
+              </span>
+              <h2 class="font-headline text-headline-sm text-charcoal-deep" data-design-text-token="headline-sm">추천 대상</h2>
+            </div>
+            <ul class="flex flex-col gap-2.5">
+              <li class="flex items-start gap-2 font-body text-body-md text-text-main" data-design-text-token="body-md">
+                <span class="material-symbols-outlined text-[18px] text-primary-olive mt-1 shrink-0" aria-hidden="true">check</span>
+                <span>자료구조 중간·기말을 준비하는 부산대 1~2학년</span>
+              </li>
+              <li class="flex items-start gap-2 font-body text-body-md text-text-main" data-design-text-token="body-md">
+                <span class="material-symbols-outlined text-[18px] text-primary-olive mt-1 shrink-0" aria-hidden="true">check</span>
+                <span>C 기초 문법을 아는 분</span>
+              </li>
+            </ul>
+          </article>
+
+          <article class="p-6 rounded-lg bg-surface-white border border-border-subtle shadow-[0_1px_3px_rgba(18,19,22,0.04)] flex flex-col gap-4">
+            <div class="flex items-center gap-2.5">
+              <span class="inline-flex items-center justify-center w-9 h-9 rounded-full bg-surface-ivory text-charcoal-deep">
+                <span class="material-symbols-outlined text-[18px]" aria-hidden="true">laptop_mac</span>
+              </span>
+              <h2 class="font-headline text-headline-sm text-charcoal-deep" data-design-text-token="headline-sm">준비물</h2>
+            </div>
+            <ul class="flex flex-col gap-2.5">
+              <li class="flex items-start gap-2 font-body text-body-md text-text-main" data-design-text-token="body-md">
+                <span class="material-symbols-outlined text-[18px] text-primary-olive mt-1 shrink-0" aria-hidden="true">check</span>
+                <span>노트북</span>
+              </li>
+              <li class="flex items-start gap-2 font-body text-body-md text-text-main" data-design-text-token="body-md">
+                <span class="material-symbols-outlined text-[18px] text-primary-olive mt-1 shrink-0" aria-hidden="true">check</span>
+                <span>이전 학기 기출 프린트</span>
+              </li>
+            </ul>
+          </article>
+        </section>
+
+        <!-- 6. '수업 기본 정보' List -->
+        <section aria-labelledby="basic-info-heading" class="p-6 lg:p-8 rounded-lg bg-surface-white border border-border-subtle shadow-[0_1px_3px_rgba(18,19,22,0.04)] flex flex-col gap-5">
+          <h2 id="basic-info-heading" class="font-headline text-headline-md text-charcoal-deep" data-design-text-token="headline-md">수업 기본 정보</h2>
+          <dl class="divide-y divide-border-subtle">
+            <div class="py-3.5 flex flex-wrap items-center justify-between gap-2">
+              <dt class="flex items-center gap-2 font-body text-body-md text-text-muted" data-design-text-token="body-md">
+                <span class="material-symbols-outlined text-[18px]" aria-hidden="true">schedule</span>
+                <span>수업 시간</span>
+              </dt>
+              <dd class="font-label text-label-lg text-charcoal-deep" data-design-text-token="label-lg">60분 (협의 가능)</dd>
+            </div>
+
+            <div class="py-3.5 flex flex-wrap items-center justify-between gap-2">
+              <dt class="flex items-center gap-2 font-body text-body-md text-text-muted" data-design-text-token="body-md">
+                <span class="material-symbols-outlined text-[18px]" aria-hidden="true">calendar_today</span>
+                <span>가능 시간</span>
+              </dt>
+              <dd class="font-label text-label-lg text-charcoal-deep" data-design-text-token="label-lg">화·목 18:00~21:00</dd>
+            </div>
+
+            <div class="py-3.5 flex flex-wrap items-center justify-between gap-2">
+              <dt class="flex items-center gap-2 font-body text-body-md text-text-muted" data-design-text-token="body-md">
+                <span class="material-symbols-outlined text-[18px]" aria-hidden="true">location_on</span>
+                <span>수업 장소</span>
+              </dt>
+              <dd class="font-label text-label-lg text-charcoal-deep" data-design-text-token="label-lg">부산대역 스터디룸</dd>
+            </div>
+
+            <div class="py-3.5 flex flex-wrap items-center justify-between gap-2">
+              <dt class="flex items-center gap-2 font-body text-body-md text-text-muted" data-design-text-token="body-md">
+                <span class="material-symbols-outlined text-[18px]" aria-hidden="true">person</span>
+                <span>수업 형태</span>
+              </dt>
+              <dd class="font-label text-label-lg text-charcoal-deep" data-design-text-token="label-lg">1:1 오프라인 대면</dd>
+            </div>
+          </dl>
+        </section>
+
+        <!-- 7. '후기' Section with Honest Empty State -->
+        <section aria-labelledby="reviews-heading" class="p-6 lg:p-8 rounded-lg bg-surface-ivory border border-border-subtle flex flex-col gap-4">
+          <h2 id="reviews-heading" class="font-headline text-headline-md text-charcoal-deep" data-design-text-token="headline-md">후기</h2>
+          <div class="py-6 flex flex-col items-center text-center gap-2">
+            <span class="inline-flex items-center justify-center w-11 h-11 rounded-full bg-surface-white border border-border-subtle text-text-muted mb-1">
+              <span class="material-symbols-outlined text-[20px]" aria-hidden="true">chat_bubble_outline</span>
+            </span>
+            <p class="font-headline text-headline-sm text-charcoal-deep" data-design-text-token="headline-sm">아직 등록된 후기가 없어요</p>
+            <p class="font-body text-body-md text-text-muted" data-design-text-token="body-md">첫 수업 후 후기를 남겨 보세요.</p>
+          </div>
+        </section>
+
+      </div>
+
+      <!-- RIGHT STICKY SUMMARY CARD (320px, sticky top 80px on desktop, in-flow on mobile) -->
+      <aside aria-label="수업 신청 요약" class="w-full lg:w-[320px] lg:sticky lg:top-20">
+        <!-- COMPONENT: card-elevated -->
+        <article data-component-id="card-elevated" data-component-type="card" data-component-variant="elevated" class="p-6 rounded-lg bg-surface-white border border-border-subtle shadow-[0_4px_12px_rgba(18,19,22,0.04)] flex flex-col gap-5">
+          <header class="flex flex-col gap-1.5 pb-4 border-b border-border-subtle">
+            <span class="font-label text-label-sm text-primary-olive" data-design-text-token="label-sm">희망 수업료</span>
+            <span class="font-headline text-headline-lg text-charcoal-deep tabular-nums" data-design-text-token="headline-lg">총 28,000원</span>
+            <div class="flex items-center gap-1.5 pt-1 font-label text-label-sm text-primary-olive" data-design-text-token="label-sm">
+              <span class="material-symbols-outlined text-[14px]" aria-hidden="true">lock</span>
+              <span>에스크로 보관 · 완료 확인 후 정산</span>
+            </div>
+          </header>
+
+          <div class="flex flex-col gap-2.5">
+            <div class="flex items-center gap-2 font-body text-body-sm text-text-main" data-design-text-token="body-sm">
+              <span class="material-symbols-outlined text-[18px] text-primary-olive" aria-hidden="true">schedule</span>
+              <span>총 60분 · 1:1 오프라인 대면</span>
+            </div>
+            <div class="flex items-center gap-2 font-body text-body-sm text-text-main" data-design-text-token="body-sm">
+              <span class="material-symbols-outlined text-[18px] text-primary-olive" aria-hidden="true">location_on</span>
+              <span>생활권: 부산대역·장전동</span>
+            </div>
+          </div>
+
+          <div class="flex flex-col gap-2.5 pt-1">
+            <!-- COMPONENT: button-primary -->
+            <button data-component-id="button-primary" data-component-type="button" data-component-variant="primary" type="button" class="inline-flex items-center justify-center min-h-[44px] w-full px-6 py-3.5 rounded-full bg-charcoal-deep text-on-primary hover:bg-soft-lime hover:text-charcoal-deep focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-charcoal-deep transition-colors duration-state-change ease-state-change">
+              <span class="font-label text-label-md" data-design-text-token="label-md">전공자에게 수업 협의하기</span>
+            </button>
+
+            <!-- COMPONENT: button-secondary -->
+            <button data-component-id="button-secondary" data-component-type="button" data-component-variant="secondary" type="button" class="inline-flex items-center justify-center min-h-[44px] w-full px-6 py-3 rounded-full bg-surface-white text-charcoal-deep border-[1.5px] border-border-strong hover:bg-surface-ivory focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-charcoal-deep transition-colors duration-state-change ease-state-change">
+              <span class="font-label text-label-md" data-design-text-token="label-md">가격 제안하기</span>
+            </button>
+          </div>
+
+          <div class="pt-2 border-t border-border-subtle flex justify-center">
+            <a href="../tutor-profile/TutorProfile.html" class="inline-flex items-center gap-1 min-h-[40px] font-label text-label-md text-primary-olive hover:text-charcoal-deep transition-colors" data-design-text-token="label-md">
+              <span>전공 튜터 프로필 보기</span>
+              <span class="material-symbols-outlined text-[18px]" aria-hidden="true">arrow_forward</span>
+            </a>
+          </div>
+        </article>
+      </aside>
+
+    </div>
+  </main>
+
+  <!-- Shared Footer -->
+  <footer class="border-t border-border-subtle bg-surface-cream mt-8">
+    <div class="max-w-max-width mx-auto px-margin-mobile lg:px-margin py-8 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+      <div class="flex flex-wrap items-center gap-3">
+        <span class="font-headline text-headline-sm text-charcoal-deep" data-design-text-token="headline-sm">전공한시간</span>
+        <span class="text-border-strong" aria-hidden="true">|</span>
+        <span class="font-body text-body-sm text-text-muted" data-design-text-token="body-sm">부산대학교 정문~부산대역 생활권</span>
+      </div>
+
+      <nav aria-label="푸터 메뉴" class="flex flex-wrap items-center gap-3 font-label text-label-sm text-primary-olive">
+        <a href="../courses/Courses.html" class="hover:text-charcoal-deep transition-colors" data-design-text-token="label-sm">수업찾기</a>
+        <span class="text-border-strong" aria-hidden="true">·</span>
+        <a href="#matching" class="hover:text-charcoal-deep transition-colors" data-design-text-token="label-sm">학습 요청서</a>
+        <span class="text-border-strong" aria-hidden="true">·</span>
+        <a href="#tutor" class="hover:text-charcoal-deep transition-colors" data-design-text-token="label-sm">튜터 등록</a>
+      </nav>
+    </div>
+  </footer>
+
+
+
+</body></html>
