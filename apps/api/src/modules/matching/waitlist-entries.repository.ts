@@ -2,6 +2,7 @@ import { Injectable } from "@nestjs/common";
 import { ResettableForTest } from "../../common/resettable";
 import { DomainError } from "../../common/errors";
 import { TimeWindow } from "../course/course.types";
+import type { WaitlistEntriesRepositoryPort } from "./waitlist-entries.repository.port";
 
 export type WaitlistStatus = "open" | "notified" | "matched" | "expired" | "withdrawn";
 const ACTIVE_STATUSES: WaitlistStatus[] = ["open", "notified"];
@@ -51,7 +52,9 @@ const SEED_WAITLIST_ENTRIES: WaitlistEntryRecord[] = [
 ];
 
 @Injectable()
-export class WaitlistEntriesRepository implements ResettableForTest {
+export class WaitlistEntriesRepository
+  implements WaitlistEntriesRepositoryPort, ResettableForTest
+{
   private records = new Map<string, WaitlistEntryRecord>();
   private seq = 1000;
 
@@ -66,7 +69,11 @@ export class WaitlistEntriesRepository implements ResettableForTest {
 
   /** 같은 학습자가 같은 학습 요청에 이미 활성(open/notified) 대기 신청이 있으면
    * 그 레코드를 그대로 반환한다(중복 신청 처리). */
-  create(learningRequestId: string, learnerId: string, input: CreateWaitlistInput): { record: WaitlistEntryRecord; isNew: boolean } {
+  async create(
+    learningRequestId: string,
+    learnerId: string,
+    input: CreateWaitlistInput,
+  ): Promise<{ record: WaitlistEntryRecord; isNew: boolean }> {
     const existing = [...this.records.values()].find(
       (r) => r.learningRequestId === learningRequestId && r.learnerId === learnerId && ACTIVE_STATUSES.includes(r.status),
     );
@@ -89,11 +96,11 @@ export class WaitlistEntriesRepository implements ResettableForTest {
     return { record, isNew: true };
   }
 
-  findById(id: string): WaitlistEntryRecord | undefined {
+  async findById(id: string): Promise<WaitlistEntryRecord | undefined> {
     return this.records.get(id);
   }
 
-  withdraw(id: string, learnerId: string): WaitlistEntryRecord {
+  async withdraw(id: string, learnerId: string): Promise<WaitlistEntryRecord> {
     const record = this.records.get(id);
     if (!record) throw new DomainError("NOT_FOUND", "대기 신청을 찾을 수 없습니다.");
     if (record.learnerId !== learnerId) {
@@ -103,11 +110,11 @@ export class WaitlistEntriesRepository implements ResettableForTest {
     return record;
   }
 
-  listByLearner(learnerId: string): WaitlistEntryRecord[] {
+  async listByLearner(learnerId: string): Promise<WaitlistEntryRecord[]> {
     return [...this.records.values()].filter((r) => r.learnerId === learnerId);
   }
 
-  listForAdmin(status?: string): WaitlistEntryRecord[] {
+  async listForAdmin(status?: string): Promise<WaitlistEntryRecord[]> {
     const all = [...this.records.values()];
     return status ? all.filter((r) => r.status === status) : all;
   }

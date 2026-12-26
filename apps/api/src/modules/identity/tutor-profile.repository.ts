@@ -1,13 +1,12 @@
 import { Injectable } from "@nestjs/common";
 import { ResettableForTest } from "../../common/resettable";
+import type {
+  TutorProfileRecord,
+  TutorProfileRepositoryPort,
+  UpsertTutorProfileRecordInput,
+} from "./tutor-profile.repository.port";
 
-export interface TutorProfileRecord {
-  userId: string;
-  selfReportedSchool: string | null;
-  selfReportedMajor: string | null;
-  selfReportedCareer: Array<{ label: string; verified?: boolean }>;
-  updatedAt: string;
-}
+export type { TutorProfileRecord };
 
 /**
  * 교육자 자기기재 프로필(tutor_profiles) 인메모리 저장소 (openapi.yaml
@@ -47,7 +46,7 @@ const SEED_PROFILES: TutorProfileRecord[] = [
 ];
 
 @Injectable()
-export class TutorProfileRepository implements ResettableForTest {
+export class TutorProfileRepository implements TutorProfileRepositoryPort, ResettableForTest {
   private profiles = new Map<string, TutorProfileRecord>();
 
   constructor() {
@@ -58,10 +57,10 @@ export class TutorProfileRepository implements ResettableForTest {
     this.profiles = new Map(SEED_PROFILES.map((p): [string, TutorProfileRecord] => [p.userId, structuredClone(p)]));
   }
 
-  upsert(
+  async upsert(
     userId: string,
-    input: { selfReportedSchool?: string; selfReportedMajor?: string; selfReportedCareer?: Array<{ label: string; verified?: boolean }> },
-  ): TutorProfileRecord {
+    input: UpsertTutorProfileRecordInput,
+  ): Promise<TutorProfileRecord> {
     const existing = this.profiles.get(userId);
     const record: TutorProfileRecord = {
       userId,
@@ -74,7 +73,7 @@ export class TutorProfileRepository implements ResettableForTest {
     return record;
   }
 
-  findByUserId(userId: string): TutorProfileRecord | undefined {
+  async findByUserId(userId: string): Promise<TutorProfileRecord | undefined> {
     return this.profiles.get(userId);
   }
 }

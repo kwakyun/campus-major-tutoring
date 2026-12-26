@@ -68,22 +68,22 @@ export class BadgeLedgerService {
    * B1 경계 준수: 타 모듈 repository를 직접 import하지 않고
    * export된 AdminService / BookingService / ReviewsService만 통해 예약·후기를 수집한다.
    */
-  private collectLiveActivities(): {
+  private async collectLiveActivities(): Promise<{
     bookings: SeasonBookingActivity[];
     reviews: SeasonReviewActivity[];
-  } {
+  }> {
     const bookingsById = new Map<string, BookingRecord>();
 
     // 1) AdminService.listBookings()
     if (this.adminService) {
-      for (const b of this.adminService.listBookings()) {
+      for (const b of await this.adminService.listBookings()) {
         bookingsById.set(b.id, b);
       }
     }
 
     // 2) ReviewsService.listAllForAdmin() + BookingService.getBookingForReview()
     const rawReviews: ReviewRecord[] = this.reviewsService
-      ? this.reviewsService.listAllForAdmin()
+      ? await this.reviewsService.listAllForAdmin()
       : [];
 
     const discoveredUserIds = new Set<string>();
@@ -91,7 +91,7 @@ export class BadgeLedgerService {
       discoveredUserIds.add(review.tutorId);
       discoveredUserIds.add(review.learnerId);
       if (this.bookingService && !bookingsById.has(review.bookingId)) {
-        const linked = this.bookingService.getBookingForReview(review.bookingId);
+        const linked = await this.bookingService.getBookingForReview(review.bookingId);
         if (linked) {
           bookingsById.set(linked.id, linked);
         }
@@ -100,14 +100,14 @@ export class BadgeLedgerService {
 
     // 3) AdminService.listCourses()로 모든 튜터 ID 수집 후 BookingService.listBookingsByUser() 호출
     if (this.adminService) {
-      for (const course of this.adminService.listCourses()) {
+      for (const course of await this.adminService.listCourses()) {
         discoveredUserIds.add(course.tutorId);
       }
     }
 
     if (this.bookingService) {
       for (const userId of discoveredUserIds) {
-        for (const booking of this.bookingService.listBookingsByUser(userId)) {
+        for (const booking of await this.bookingService.listBookingsByUser(userId)) {
           bookingsById.set(booking.id, booking);
         }
       }
@@ -230,11 +230,11 @@ export class BadgeLedgerService {
   /**
    * 운영자 API(ops.badge_admin): POST /admin/seasons/{seasonId}/snapshot
    */
-  computeAndSaveSnapshot(
+  async computeAndSaveSnapshot(
     seasonId: string,
     actorId: string,
     options: ComputeSnapshotRequestOptions = {},
-  ): SeasonSnapshotResponse {
+  ): Promise<SeasonSnapshotResponse> {
     parseSeasonDefinition(seasonId);
 
     if (options.rehearsal !== undefined && typeof options.rehearsal !== "boolean") {
@@ -244,7 +244,7 @@ export class BadgeLedgerService {
     const live =
       options.activitiesOverride !== undefined
         ? { bookings: [...options.activitiesOverride], reviews: [...(options.reviewsOverride ?? [])] }
-        : this.collectLiveActivities();
+        : await this.collectLiveActivities();
 
     const bundle = computeSeasonSnapshot({
       seasonId,

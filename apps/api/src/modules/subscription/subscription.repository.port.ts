@@ -21,8 +21,8 @@ export interface SubscriptionRecord {
  * 튜터 월구독 저장소 포트 (`tutor_subscriptions` 테이블 대응).
  */
 export interface SubscriptionRepositoryPort {
-  findByTutorId(tutorId: string): SubscriptionRecord | undefined;
-  save(record: SubscriptionRecord): SubscriptionRecord;
+  findByTutorId(tutorId: string): Promise<SubscriptionRecord | undefined>;
+  save(record: SubscriptionRecord): Promise<SubscriptionRecord>;
 }
 
 export const SUBSCRIPTION_REPOSITORY = Symbol("SUBSCRIPTION_REPOSITORY");

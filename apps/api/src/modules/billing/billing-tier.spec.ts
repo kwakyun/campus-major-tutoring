@@ -72,22 +72,22 @@ describe("Tutor Tier Policy & Billing Fee Discount", () => {
     expect(goldFees.tutorPayoutAmount).toBe(28500);
   });
 
-  it("automatically applies tutor tier discount in BillingService based on captured count and reviews", () => {
+  it("automatically applies tutor tier discount in BillingService based on captured count and reviews", async () => {
     const billingRepo = new InMemoryBillingRepository();
     const reviewRepo = new InMemoryReviewRepository();
     const billing = new BillingService(billingRepo, new TestEscrowPaymentGateway(), reviewRepo);
 
     // Seed 3 captured obligations & 1 review >= 4.0 -> bronze (1300 bps)
     for (let i = 1; i <= 3; i += 1) {
-      billing.createPaymentObligation({
+      await billing.createPaymentObligation({
         bookingId: `bk-${i}`,
         learnerId: `learner-${i}`,
         tutorId: "tutor-tier-1",
         agreedPriceAmount: 30000,
       });
-      billing.markCaptured(`bk-${i}`);
+      await billing.markCaptured(`bk-${i}`);
     }
-    reviewRepo.create({
+    await reviewRepo.create({
       bookingId: "bk-1",
       courseId: "course-1",
       tutorId: "tutor-tier-1",
@@ -99,7 +99,7 @@ describe("Tutor Tier Policy & Billing Fee Discount", () => {
       isHidden: false,
     });
 
-    const bronzeObligation = billing.createPaymentObligation({
+    const bronzeObligation = await billing.createPaymentObligation({
       bookingId: "bk-4",
       learnerId: "learner-4",
       tutorId: "tutor-tier-1",
@@ -112,7 +112,7 @@ describe("Tutor Tier Policy & Billing Fee Discount", () => {
     expect(bronzeObligation.educatorFeeAmount).toBe(3900);
     expect(bronzeObligation.tutorPayoutAmount).toBe(26100);
 
-    const summary = billing.getTutorSettlements("tutor-tier-1");
+    const summary = await billing.getTutorSettlements("tutor-tier-1");
     expect(summary.tier).toBe("bronze");
     expect(summary.tierLabel).toBe("브론즈");
     expect(summary.baseFeeBps).toBe(1500);
@@ -124,7 +124,7 @@ describe("Tutor Tier Policy & Billing Fee Discount", () => {
     expect(summary.nextTier?.tier).toBe("silver");
   });
 
-  it("delegates GET /tutor/tier and GET /tutor/settlements consistently across all 4 tiers", () => {
+  it("delegates GET /tutor/tier and GET /tutor/settlements consistently across all 4 tiers", async () => {
     const billingRepo = new InMemoryBillingRepository();
     const reviewRepo = new InMemoryReviewRepository();
     const billing = new BillingService(billingRepo, new TestEscrowPaymentGateway(), reviewRepo);
@@ -141,20 +141,20 @@ describe("Tutor Tier Policy & Billing Fee Discount", () => {
     const tutorUser = { userId: "tutor-gold-path", roles: ["tutor"] } as never;
 
     // 1. Standard (0 completed)
-    expect(profileController.getMyTier(tutorUser).effectiveFeeBps).toBe(1500);
-    expect(settlementController.getMySettlements(tutorUser).effectiveFeeBps).toBe(1500);
+    expect((await profileController.getMyTier(tutorUser)).effectiveFeeBps).toBe(1500);
+    expect((await settlementController.getMySettlements(tutorUser)).effectiveFeeBps).toBe(1500);
 
     // 2. Seed 25 captured lessons + 4.8 rating -> Gold (500 bps)
     for (let i = 1; i <= 25; i += 1) {
-      billing.createPaymentObligation({
+      await billing.createPaymentObligation({
         bookingId: `gold-bk-${i}`,
         learnerId: `learner-${i}`,
         tutorId: "tutor-gold-path",
         agreedPriceAmount: 30000,
       });
-      billing.markCaptured(`gold-bk-${i}`);
+      await billing.markCaptured(`gold-bk-${i}`);
     }
-    reviewRepo.create({
+    await reviewRepo.create({
       bookingId: "gold-bk-1",
       courseId: "course-1",
       tutorId: "tutor-gold-path",
@@ -166,14 +166,14 @@ describe("Tutor Tier Policy & Billing Fee Discount", () => {
       isHidden: false,
     });
 
-    const goldTier = profileController.getMyTier(tutorUser);
+    const goldTier = await profileController.getMyTier(tutorUser);
     expect(goldTier.tier).toBe("gold");
     expect(goldTier.baseFeeBps).toBe(1500);
     expect(goldTier.discountBps).toBe(1000);
     expect(goldTier.effectiveFeeBps).toBe(500);
     expect(goldTier.nextTier).toBeNull();
 
-    const goldSettlements = settlementController.getMySettlements(tutorUser);
+    const goldSettlements = await settlementController.getMySettlements(tutorUser);
     expect(goldSettlements.tier).toBe("gold");
     expect(goldSettlements.discountBps).toBe(1000);
     expect(goldSettlements.effectiveFeeBps).toBe(500);

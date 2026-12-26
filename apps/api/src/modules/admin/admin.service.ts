@@ -36,18 +36,28 @@ export class AdminService {
     private readonly matching: MatchingService,
   ) {}
 
-  getOverview(): AdminOverview {
-    const pendingVerificationsCount = this.verifications.listAllForAdmin("pending").length;
-    const pendingCoursesCount = this.courses.listCoursesForAdmin("pending_review").length;
-    const openLearningRequestsCount = this.matching.listRequestsForAdmin("open").length;
+  async getOverview(): Promise<AdminOverview> {
+    const [
+      pendingVerifications,
+      pendingCourses,
+      openLearningRequests,
+      allBookings,
+      allReviews,
+    ] = await Promise.all([
+      this.verifications.listAllForAdmin("pending"),
+      this.courses.listCoursesForAdmin("pending_review"),
+      this.matching.listRequestsForAdmin("open"),
+      this.listBookings(),
+      this.reviews.listAllForAdmin(),
+    ]);
 
-    const allBookings = this.listBookings();
+    const pendingVerificationsCount = pendingVerifications.length;
+    const pendingCoursesCount = pendingCourses.length;
+    const openLearningRequestsCount = openLearningRequests.length;
     const activeBookingsCount = allBookings.filter(
       (b) => b.status === "pending_payment" || b.status === "confirmed",
     ).length;
     const disputedBookingsCount = 0;
-
-    const allReviews = this.reviews.listAllForAdmin();
     const totalReviewsCount = allReviews.length;
     const hiddenReviewsCount = allReviews.filter((r) => r.isHidden).length;
 
@@ -62,7 +72,7 @@ export class AdminService {
     };
   }
 
-  listVerifications(status?: VerificationStatus): VerificationRecord[] {
+  async listVerifications(status?: VerificationStatus): Promise<VerificationRecord[]> {
     return this.verifications.listAllForAdmin(status);
   }
 
@@ -73,7 +83,7 @@ export class AdminService {
     rejectionReason?: string,
   ): Promise<VerificationRecord> {
     const updated = await this.verifications.reviewVerification(id, reviewerId, decision, rejectionReason);
-    this.audits.record({
+    await this.audits.record({
       actionType: "verification_review",
       targetId: id,
       reviewerId,
@@ -83,16 +93,16 @@ export class AdminService {
     return updated;
   }
 
-  listCourses(status?: CourseStatus): CourseRecord[] {
+  async listCourses(status?: CourseStatus): Promise<CourseRecord[]> {
     return this.courses.listCoursesForAdmin(status);
   }
 
-  reviewCourse(
+  async reviewCourse(
     id: string,
     reviewerId: string,
     decision: "published" | "unpublished",
     reason?: string,
-  ): CourseRecord {
+  ): Promise<CourseRecord> {
     if (decision !== "published" && decision !== "unpublished") {
       throw new DomainError("VALIDATION_ERROR", "수업 심사 결정은 published 또는 unpublished여야 합니다.");
     }
@@ -102,8 +112,12 @@ export class AdminService {
     }
 
     const mappedDecision = decision === "published" ? "approve" : "reject";
-    const updated = this.courses.adminReviewCourse(id, mappedDecision, trimmedReason || undefined);
-    this.audits.record({
+    const updated = await this.courses.adminReviewCourse(
+      id,
+      mappedDecision,
+      trimmedReason || undefined,
+    );
+    await this.audits.record({
       actionType: "course_review",
       targetId: id,
       reviewerId,
@@ -113,33 +127,35 @@ export class AdminService {
     return updated;
   }
 
-  listBookings(status?: string): BookingRecord[] {
+  async listBookings(status?: string): Promise<BookingRecord[]> {
     const maybeAdminLister = (
-      this.bookings as unknown as { listAllForAdmin?: (statusFilter?: string) => BookingRecord[] }
+      this.bookings as unknown as {
+        listAllForAdmin?: (statusFilter?: string) => BookingRecord[] | Promise<BookingRecord[]>;
+      }
     ).listAllForAdmin;
     if (typeof maybeAdminLister === "function") {
-      return maybeAdminLister.call(this.bookings, status);
+      return await maybeAdminLister.call(this.bookings, status);
     }
     return [];
   }
 
-  listReviews(isHidden?: boolean): ReviewRecord[] {
-    const all = this.reviews.listAllForAdmin();
+  async listReviews(isHidden?: boolean): Promise<ReviewRecord[]> {
+    const all = await this.reviews.listAllForAdmin();
     if (isHidden === undefined) return all;
     return all.filter((r) => r.isHidden === isHidden);
   }
 
-  setReviewVisibility(
+  async setReviewVisibility(
     id: string,
     reviewerId: string,
     isHidden: boolean,
     reason?: string,
-  ): ReviewRecord {
+  ): Promise<ReviewRecord> {
     if (typeof isHidden !== "boolean") {
       throw new DomainError("VALIDATION_ERROR", "isHidden은 boolean이어야 합니다.");
     }
-    const updated = this.reviews.setVisibilityForAdmin(id, isHidden);
-    this.audits.record({
+    const updated = await this.reviews.setVisibilityForAdmin(id, isHidden);
+    await this.audits.record({
       actionType: "review_moderation",
       targetId: id,
       reviewerId,
@@ -149,7 +165,7 @@ export class AdminService {
     return updated;
   }
 
-  listAuditLogs(): AdminAuditRecord[] {
+  async listAuditLogs(): Promise<AdminAuditRecord[]> {
     return this.audits.listAll();
   }
 }

@@ -29,36 +29,41 @@ export class BillingService {
       | Pick<ReviewsService, "getTutorReviewStats">,
   ) {}
 
-  getCapturedCountByTutor(tutorId: string): number {
-    return this.repo
-      .listObligationsByTutorId(tutorId)
-      .filter((ob) => ob.status === "captured").length;
+  async getCapturedCountByTutor(tutorId: string): Promise<number> {
+    const obligations = await this.repo.listObligationsByTutorId(tutorId);
+    return obligations.filter((ob) => ob.status === "captured").length;
   }
 
-  private getTutorAverageRating(tutorId: string): number | null {
+  private async getTutorAverageRating(tutorId: string): Promise<number | null> {
     if (!this.reviewsOrRepo) return null;
     if ("getTutorReviewStats" in this.reviewsOrRepo) {
-      return this.reviewsOrRepo.getTutorReviewStats(tutorId).averageRating;
+      return (await this.reviewsOrRepo.getTutorReviewStats(tutorId)).averageRating;
     }
-    const items = this.reviewsOrRepo.listByTutor(tutorId, false);
+    const items = await this.reviewsOrRepo.listByTutor(tutorId, false);
     if (items.length === 0) return null;
     const sum = items.reduce((acc, r) => acc + r.rating, 0);
     return Math.round((sum / items.length) * 10) / 10;
   }
 
-  getTutorTierSummary(tutorId: string): TutorTierSummary {
+  async getTutorTierSummary(tutorId: string): Promise<TutorTierSummary> {
+    const [completedCount, averageRating] = await Promise.all([
+      this.getCapturedCountByTutor(tutorId),
+      this.getTutorAverageRating(tutorId),
+    ]);
     return evaluateTutorTier({
       tutorId,
-      completedCount: this.getCapturedCountByTutor(tutorId),
-      averageRating: this.getTutorAverageRating(tutorId),
+      completedCount,
+      averageRating,
     });
   }
 
   /**
    * 예약 생성 시 원자적으로 호출되는 납부 의무 생성 인터페이스
    */
-  createPaymentObligation(input: CreatePaymentObligationInput): PaymentObligationRecord {
-    const tierSummary = this.getTutorTierSummary(input.tutorId);
+  async createPaymentObligation(
+    input: CreatePaymentObligationInput,
+  ): Promise<PaymentObligationRecord> {
+    const tierSummary = await this.getTutorTierSummary(input.tutorId);
     const hasExplicitFeeBps = input.educatorFeeBps !== undefined;
 
     const fees = hasExplicitFeeBps
@@ -101,7 +106,7 @@ export class BillingService {
       updatedAt: now,
     };
 
-    this.repo.saveObligation(record);
+    await this.repo.saveObligation(record);
     this.logger.log(
       `[PaymentObligationCreated] Booking ${input.bookingId} (${tierSummary.tier}, ${effectiveFeeBps}bps) -> Total ₩${record.totalAmount} (Fee ₩${record.educatorFeeAmount}, Payout ₩${record.tutorPayoutAmount})`,
     );
@@ -109,11 +114,13 @@ export class BillingService {
     return record;
   }
 
-  getObligationByBooking(bookingId: string): PaymentObligationRecord | undefined {
+  async getObligationByBooking(bookingId: string): Promise<PaymentObligationRecord | undefined> {
     return this.repo.findObligationByBookingId(bookingId);
   }
 
-  getLatestTransactionByBooking(bookingId: string): PaymentTransactionRecord | undefined {
+  async getLatestTransactionByBooking(
+    bookingId: string,
+  ): Promise<PaymentTransactionRecord | undefined> {
     return this.repo.findLatestTransactionByBookingId(bookingId);
   }
 
@@ -126,12 +133,12 @@ export class BillingService {
     paymentMethod: PaymentMethod;
     idempotencyKey: string;
   }): Promise<{ obligation: PaymentObligationRecord; transaction: PaymentTransactionRecord }> {
-    const ob = this.repo.findObligationByBookingId(input.bookingId);
+    const ob = await this.repo.findObligationByBookingId(input.bookingId);
     if (!ob) {
       throw new DomainError("NOT_FOUND", "해당 예약의 납부 의무 정보를 찾을 수 없습니다.");
     }
 
-    const existingTx = this.repo.findTransactionByIdempotencyKey(
+    const existingTx = await this.repo.findTransactionByIdempotencyKey(
       input.bookingId,
       input.idempotencyKey,
     );
@@ -140,7 +147,7 @@ export class BillingService {
     }
 
     if (ob.status === "authorized" || ob.status === "captured") {
-      const latest = this.repo.findLatestTransactionByBookingId(input.bookingId);
+      const latest = await this.repo.findLatestTransactionByBookingId(input.bookingId);
       if (latest) {
         return { obligation: ob, transaction: latest };
       }
@@ -167,11 +174,11 @@ export class BillingService {
       updatedAt: authResult.authorizedAt,
     };
 
-    this.repo.saveTransaction(tx);
+    await this.repo.saveTransaction(tx);
 
     ob.status = "authorized";
     ob.updatedAt = authResult.authorizedAt;
-    this.repo.saveObligation(ob);
+    await this.repo.saveObligation(ob);
 
     this.logger.log(
       `[EscrowAuthorized] Booking ${input.bookingId} -> ${tx.receiptNo} (${input.paymentMethod}, ₩${tx.amount})`,
@@ -187,12 +194,12 @@ export class BillingService {
     obligation: PaymentObligationRecord;
     transaction?: PaymentTransactionRecord;
   }> {
-    const ob = this.repo.findObligationByBookingId(bookingId);
+    const ob = await this.repo.findObligationByBookingId(bookingId);
     if (!ob) {
       throw new DomainError("NOT_FOUND", "해당 예약의 납부 의무 정보를 찾을 수 없습니다.");
     }
 
-    const latestTx = this.repo.findLatestTransactionByBookingId(bookingId);
+    const latestTx = await this.repo.findLatestTransactionByBookingId(bookingId);
     if (ob.status === "captured") {
       return { obligation: ob, transaction: latestTx };
     }
@@ -211,12 +218,12 @@ export class BillingService {
 
     ob.status = "captured";
     ob.updatedAt = captureResult.capturedAt;
-    this.repo.saveObligation(ob);
+    await this.repo.saveObligation(ob);
 
     if (latestTx) {
       latestTx.status = "captured";
       latestTx.updatedAt = captureResult.capturedAt;
-      this.repo.saveTransaction(latestTx);
+      await this.repo.saveTransaction(latestTx);
     }
 
     this.logger.log(
@@ -233,16 +240,16 @@ export class BillingService {
     bookingId: string,
     reason?: string,
   ): Promise<{ obligation?: PaymentObligationRecord; transaction?: PaymentTransactionRecord }> {
-    const ob = this.repo.findObligationByBookingId(bookingId);
+    const ob = await this.repo.findObligationByBookingId(bookingId);
     if (!ob) return {};
 
-    const latestTx = this.repo.findLatestTransactionByBookingId(bookingId);
+    const latestTx = await this.repo.findLatestTransactionByBookingId(bookingId);
     const now = new Date().toISOString();
 
     if (ob.status === "pending") {
       ob.status = "cancelled";
       ob.updatedAt = now;
-      this.repo.saveObligation(ob);
+      await this.repo.saveObligation(ob);
       return { obligation: ob, transaction: latestTx };
     }
 
@@ -259,12 +266,12 @@ export class BillingService {
 
     ob.status = "refunded";
     ob.updatedAt = refundResult.refundedAt;
-    this.repo.saveObligation(ob);
+    await this.repo.saveObligation(ob);
 
     if (latestTx) {
       latestTx.status = "refunded";
       latestTx.updatedAt = refundResult.refundedAt;
-      this.repo.saveTransaction(latestTx);
+      await this.repo.saveTransaction(latestTx);
     }
 
     this.logger.log(`[EscrowRefunded] Booking ${bookingId} -> Amount ₩${ob.totalAmount}`);
@@ -274,49 +281,53 @@ export class BillingService {
   /**
    * 튜터 정산 원장 요약 조회 (GET /tutor/settlements)
    */
-  getTutorSettlements(tutorId: string): TutorSettlementSummary {
-    const obligations = this.repo.listObligationsByTutorId(tutorId);
-    const tierSummary = this.getTutorTierSummary(tutorId);
+  async getTutorSettlements(tutorId: string): Promise<TutorSettlementSummary> {
+    const [obligations, tierSummary] = await Promise.all([
+      this.repo.listObligationsByTutorId(tutorId),
+      this.getTutorTierSummary(tutorId),
+    ]);
     let pendingAmount = 0;
     let authorizedEscrowAmount = 0;
     let capturedPayoutAmount = 0;
     let totalPlatformFeeAmount = 0;
 
-    const items: TutorSettlementItem[] = obligations.map((ob) => {
-      const tx = this.repo.findLatestTransactionByBookingId(ob.bookingId);
-      if (ob.status === "pending") {
-        pendingAmount += ob.tutorPayoutAmount;
-      } else if (ob.status === "authorized") {
-        authorizedEscrowAmount += ob.tutorPayoutAmount;
-      } else if (ob.status === "captured") {
-        capturedPayoutAmount += ob.tutorPayoutAmount;
-        totalPlatformFeeAmount += ob.educatorFeeAmount;
-      }
+    const items: TutorSettlementItem[] = await Promise.all(
+      obligations.map(async (ob) => {
+        const tx = await this.repo.findLatestTransactionByBookingId(ob.bookingId);
+        if (ob.status === "pending") {
+          pendingAmount += ob.tutorPayoutAmount;
+        } else if (ob.status === "authorized") {
+          authorizedEscrowAmount += ob.tutorPayoutAmount;
+        } else if (ob.status === "captured") {
+          capturedPayoutAmount += ob.tutorPayoutAmount;
+          totalPlatformFeeAmount += ob.educatorFeeAmount;
+        }
 
-      const itemBaseFeeBps = ob.baseFeeBps ?? BASE_TUTOR_FEE_BPS;
-      const itemEffectiveFeeBps = ob.effectiveFeeBps ?? ob.educatorFeeBps;
-      const itemDiscountBps =
-        ob.discountBps ?? Math.max(0, itemBaseFeeBps - itemEffectiveFeeBps);
+        const itemBaseFeeBps = ob.baseFeeBps ?? BASE_TUTOR_FEE_BPS;
+        const itemEffectiveFeeBps = ob.effectiveFeeBps ?? ob.educatorFeeBps;
+        const itemDiscountBps =
+          ob.discountBps ?? Math.max(0, itemBaseFeeBps - itemEffectiveFeeBps);
 
-      return {
-        obligationId: ob.id,
-        bookingId: ob.bookingId,
-        learnerId: ob.learnerId,
-        totalAmount: ob.totalAmount,
-        educatorFeeBps: ob.educatorFeeBps,
-        educatorFeeAmount: ob.educatorFeeAmount,
-        tutorPayoutAmount: ob.tutorPayoutAmount,
-        tutorTier: ob.tutorTier ?? tierSummary.tier,
-        baseFeeBps: itemBaseFeeBps,
-        discountBps: itemDiscountBps,
-        effectiveFeeBps: itemEffectiveFeeBps,
-        status: ob.status,
-        receiptNo: tx?.receiptNo,
-        paymentMethod: tx?.paymentMethod,
-        createdAt: ob.createdAt,
-        updatedAt: ob.updatedAt,
-      };
-    });
+        return {
+          obligationId: ob.id,
+          bookingId: ob.bookingId,
+          learnerId: ob.learnerId,
+          totalAmount: ob.totalAmount,
+          educatorFeeBps: ob.educatorFeeBps,
+          educatorFeeAmount: ob.educatorFeeAmount,
+          tutorPayoutAmount: ob.tutorPayoutAmount,
+          tutorTier: ob.tutorTier ?? tierSummary.tier,
+          baseFeeBps: itemBaseFeeBps,
+          discountBps: itemDiscountBps,
+          effectiveFeeBps: itemEffectiveFeeBps,
+          status: ob.status,
+          receiptNo: tx?.receiptNo,
+          paymentMethod: tx?.paymentMethod,
+          createdAt: ob.createdAt,
+          updatedAt: ob.updatedAt,
+        };
+      }),
+    );
 
     return {
       tutorId,
@@ -338,21 +349,21 @@ export class BillingService {
     };
   }
 
-  markAuthorized(bookingId: string): PaymentObligationRecord | undefined {
-    const ob = this.repo.findObligationByBookingId(bookingId);
+  async markAuthorized(bookingId: string): Promise<PaymentObligationRecord | undefined> {
+    const ob = await this.repo.findObligationByBookingId(bookingId);
     if (!ob) return undefined;
     ob.status = "authorized";
     ob.updatedAt = new Date().toISOString();
-    this.repo.saveObligation(ob);
+    await this.repo.saveObligation(ob);
     return ob;
   }
 
-  markCaptured(bookingId: string): PaymentObligationRecord | undefined {
-    const ob = this.repo.findObligationByBookingId(bookingId);
+  async markCaptured(bookingId: string): Promise<PaymentObligationRecord | undefined> {
+    const ob = await this.repo.findObligationByBookingId(bookingId);
     if (!ob) return undefined;
     ob.status = "captured";
     ob.updatedAt = new Date().toISOString();
-    this.repo.saveObligation(ob);
+    await this.repo.saveObligation(ob);
     return ob;
   }
 }

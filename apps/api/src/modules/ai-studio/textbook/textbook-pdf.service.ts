@@ -81,9 +81,9 @@ export class TextbookPdfService implements TextbookPdfGeneratorPort {
     if (!user.roles.includes("tutor")) {
       throw new DomainError("FORBIDDEN", "tutor 역할이 필요합니다.");
     }
-    this.subscriptions.requireProPlan(user.userId);
+    await this.subscriptions.requireProPlan(user.userId);
 
-    const course = this.courses.findById(courseId);
+    const course = await this.courses.findById(courseId);
     if (!course) {
       throw new DomainError("NOT_FOUND", "수업을 찾을 수 없습니다.");
     }
@@ -220,8 +220,12 @@ export class TextbookPdfService implements TextbookPdfGeneratorPort {
     }
   }
 
-  getExport(user: SessionUser, courseId: string, exportId: string): TextbookExportView {
-    const record = this.requireOwnedExport(user, courseId, exportId);
+  async getExport(
+    user: SessionUser,
+    courseId: string,
+    exportId: string,
+  ): Promise<TextbookExportView> {
+    const record = await this.requireOwnedExport(user, courseId, exportId);
     return this.exportsRepo.toPublicView(record);
   }
 
@@ -229,12 +233,12 @@ export class TextbookPdfService implements TextbookPdfGeneratorPort {
     return this.exportsRepo.findById(exportId);
   }
 
-  getDownloadFile(
+  async getDownloadFile(
     user: SessionUser,
     courseId: string,
     exportId: string,
-  ): { buffer: Buffer; fileName: string } {
-    const record = this.requireOwnedExport(user, courseId, exportId);
+  ): Promise<{ buffer: Buffer; fileName: string }> {
+    const record = await this.requireOwnedExport(user, courseId, exportId);
     if (record.status !== "ready" || !record.storageKey || !existsSync(record.storageKey)) {
       throw new DomainError(
         "CONDITION_NOT_MET",
@@ -275,16 +279,16 @@ export class TextbookPdfService implements TextbookPdfGeneratorPort {
     };
   }
 
-  private requireOwnedExport(
+  private async requireOwnedExport(
     user: SessionUser,
     courseId: string,
     exportId: string,
-  ): TextbookExportRecord {
+  ): Promise<TextbookExportRecord> {
     if (!user.roles.includes("tutor")) {
       throw new DomainError("FORBIDDEN", "tutor 역할이 필요합니다.");
     }
 
-    const course = this.courses.findById(courseId);
+    const course = await this.courses.findById(courseId);
     if (!course) {
       throw new DomainError("NOT_FOUND", "수업을 찾을 수 없습니다.");
     }

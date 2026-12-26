@@ -142,7 +142,7 @@ describe("V4 W2-B 학습 요청 totalBudgetAmount 단일화 통합 검증", () =
     expect(res.body.code).toBe("VALIDATION_ERROR");
   });
 
-  it("서비스 직접 호출 시 Number.NaN 및 Infinity도 VALIDATION_ERROR로 거부한다", () => {
+  it("서비스 직접 호출 시 Number.NaN 및 Infinity도 VALIDATION_ERROR로 거부한다", async () => {
     const learnerUser = {
       userId: "seed-learner-prep-0001",
       roles: ["learner"],
@@ -151,16 +151,16 @@ describe("V4 W2-B 학습 요청 totalBudgetAmount 단일화 통합 검증", () =
     };
 
     for (const invalid of [Number.NaN, Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY]) {
-      expect(() =>
+      await expect(
         matchingService.createRequest(learnerUser, {
           goal: "NaN/Infinity 검증",
           lifeZoneId: LIFE_ZONE_MAIN,
           totalBudgetAmount: invalid,
         }),
-      ).toThrow(DomainError);
+      ).rejects.toThrow(DomainError);
 
       try {
-        matchingService.createRequest(learnerUser, {
+        await matchingService.createRequest(learnerUser, {
           goal: "NaN/Infinity 검증",
           lifeZoneId: LIFE_ZONE_MAIN,
           totalBudgetAmount: invalid,

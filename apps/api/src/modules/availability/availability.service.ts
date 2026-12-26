@@ -8,7 +8,7 @@ import { TutorAvailabilityRepository } from "./tutor-availability.repository";
 export class AvailabilityService {
   constructor(private readonly repo: TutorAvailabilityRepository) {}
 
-  setMine(user: SessionUser, windows: unknown): TimeWindow[] {
+  async setMine(user: SessionUser, windows: unknown): Promise<TimeWindow[]> {
     if (!user.roles.includes("tutor")) {
       throw new DomainError("FORBIDDEN", "tutor 역할이 필요합니다.");
     }
@@ -18,11 +18,11 @@ export class AvailabilityService {
     return this.repo.setWindows(user.userId, windows as TimeWindow[]);
   }
 
-  getWindows(tutorId: string): TimeWindow[] {
+  async getWindows(tutorId: string): Promise<TimeWindow[]> {
     return this.repo.getWindows(tutorId);
   }
 
-  hasAvailabilityOverlapping(tutorId: string, window: TimeWindow): boolean {
+  async hasAvailabilityOverlapping(tutorId: string, window: TimeWindow): Promise<boolean> {
     return this.repo.hasAvailabilityOverlapping(tutorId, window);
   }
 }

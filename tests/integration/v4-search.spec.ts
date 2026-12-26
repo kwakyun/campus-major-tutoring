@@ -32,7 +32,9 @@ interface PublicCourseDto {
 
 describe("V4 W2-C 검색·필터 개편 통합 검증 (v4-search)", () => {
   let app: INestApplication;
-  let courseService: { listPublic: (filter: Record<string, unknown>) => { items: PublicCourseDto[]; nextCursor: string | null } };
+  let courseService: {
+    listPublic: (filter: Record<string, unknown>) => Promise<{ items: PublicCourseDto[]; nextCursor: string | null }>;
+  };
   let referenceService: {
     listSubjects: () => Array<{ id: string; name: string; category: string }>;
     listCampuses: () => Array<{ id: string; name: string; region: string; lifeZoneIds: string[] }>;
@@ -311,11 +313,11 @@ describe("V4 W2-C 검색·필터 개편 통합 검증 (v4-search)", () => {
       expect(baselineIds).toEqual(sortedCopy);
 
       // 커서 페이지네이션 검증 (limit 2로 분할 조회 시 전체와 일치)
-      const firstPage = courseService.listPublic({ limit: 2 });
+      const firstPage = await courseService.listPublic({ limit: 2 });
       expect(firstPage.items).toHaveLength(2);
       expect(firstPage.nextCursor).toBe(firstPage.items[1].id);
 
-      const secondPage = courseService.listPublic({ limit: 2, cursor: firstPage.nextCursor ?? undefined });
+      const secondPage = await courseService.listPublic({ limit: 2, cursor: firstPage.nextCursor ?? undefined });
       expect(secondPage.items).toHaveLength(2);
       expect(secondPage.items[0].id).not.toBe(firstPage.items[0].id);
       expect(secondPage.items[0].id).not.toBe(firstPage.items[1].id);

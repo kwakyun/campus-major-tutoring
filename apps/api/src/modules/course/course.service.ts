@@ -75,7 +75,7 @@ export class CourseService {
     private readonly idempotency: IdempotencyStore,
   ) {}
 
-  listPublic(filter: ListPublicCoursesFilter) {
+  async listPublic(filter: ListPublicCoursesFilter) {
     const sanitized: ListPublicCoursesFilter = {
       ...filter,
       subjectId: filter.subjectId || undefined,
@@ -94,8 +94,8 @@ export class CourseService {
   }
 
   /** 공개(published) 수업만 돌려준다. 없거나 비공개면 404. */
-  getPublished(id: string): CourseRecord {
-    const record = this.courses.findById(id);
+  async getPublished(id: string): Promise<CourseRecord> {
+    const record = await this.courses.findById(id);
     if (!record || !isPubliclyVisible(record)) {
       throw new DomainError("NOT_FOUND", "수업을 찾을 수 없습니다.");
     }
@@ -103,22 +103,26 @@ export class CourseService {
   }
 
   /** 내부/타 모듈(예: BookingService)용 단건 조회. */
-  findById(id: string): CourseRecord | undefined {
+  async findById(id: string): Promise<CourseRecord | undefined> {
     return this.courses.findById(id);
   }
 
   /** 예약 정원 조회용: 미존재 수업(테스트 더미 등)이나 null인 경우 기본값 1을 반환한다. */
-  getCourseCapacity(courseId: string): number {
-    const cap = this.courses.findById(courseId)?.capacity;
+  async getCourseCapacity(courseId: string): Promise<number> {
+    const cap = (await this.courses.findById(courseId))?.capacity;
     return typeof cap === "number" && Number.isInteger(cap) && cap >= 1 ? cap : 1;
   }
 
-  listMine(user: SessionUser): CourseRecord[] {
+  async listMine(user: SessionUser): Promise<CourseRecord[]> {
     requireTutor(user);
     return this.courses.listByTutor(user.userId);
   }
 
-  create(user: SessionUser, body: CreateCourseInput, idempotencyKey?: string): CourseRecord {
+  async create(
+    user: SessionUser,
+    body: CreateCourseInput,
+    idempotencyKey?: string,
+  ): Promise<CourseRecord> {
     requireTutor(user);
     if (!idempotencyKey) {
       throw new DomainError("VALIDATION_ERROR", "Idempotency-Key 헤더가 필요합니다.");
@@ -145,7 +149,12 @@ export class CourseService {
     }
     this.reference.requireLifeZone(body.lifeZoneId);
 
-    const cached = this.idempotency.checkExisting(user.userId, "createCourse", idempotencyKey, body);
+    const cached = await this.idempotency.checkExistingAsync(
+      user.userId,
+      "createCourse",
+      idempotencyKey,
+      body,
+    );
     if (cached) return cached as CourseRecord;
 
     const capacity = body.capacity ?? 1;
@@ -159,12 +168,12 @@ export class CourseService {
       classFormat,
     };
 
-    const record = this.courses.create(user.userId, normalizedInput);
-    this.idempotency.save(user.userId, "createCourse", idempotencyKey, body, record);
+    const record = await this.courses.create(user.userId, normalizedInput);
+    await this.idempotency.saveAsync(user.userId, "createCourse", idempotencyKey, body, record);
     return record;
   }
 
-  update(user: SessionUser, id: string, body: UpdateCourseInput): CourseRecord {
+  async update(user: SessionUser, id: string, body: UpdateCourseInput): Promise<CourseRecord> {
     requireTutor(user);
     if (body.status === "published") {
       throw new DomainError("FORBIDDEN", "수업 공개 승인은 관리자 심사 후에만 가능합니다.");
@@ -185,7 +194,7 @@ export class CourseService {
       body.lifeZoneId !== undefined ||
       (body.category !== undefined && body.category !== null)
     ) {
-      const current = this.courses.requireOwned(id, user.userId);
+      const current = await this.courses.requireOwned(id, user.userId);
       if (body.subjectId !== undefined) {
         this.reference.requireSubject(body.subjectId);
         patch.category = this.reference.findSubjectById(body.subjectId)?.category ?? body.category ?? null;
@@ -202,51 +211,66 @@ export class CourseService {
     return this.courses.update(id, user.userId, patch);
   }
 
-  cloneVersion(user: SessionUser, courseId: string, clonedFromCourseId: string | null): CurriculumVersionRecord {
+  async cloneVersion(
+    user: SessionUser,
+    courseId: string,
+    clonedFromCourseId: string | null,
+  ): Promise<CurriculumVersionRecord> {
     requireTutor(user);
     return this.courses.cloneVersion(courseId, user.userId, clonedFromCourseId);
   }
 
-  listVersions(user: SessionUser, courseId: string): CurriculumVersionRecord[] {
+  async listVersions(user: SessionUser, courseId: string): Promise<CurriculumVersionRecord[]> {
     requireTutor(user);
-    this.courses.requireOwned(courseId, user.userId);
+    await this.courses.requireOwned(courseId, user.userId);
     return this.courses.listVersions(courseId);
   }
 
   /** Track F(AdminModule) 전용 전체 수업 목록 조회 */
-  listCoursesForAdmin(status?: CourseStatus): CourseRecord[] {
+  async listCoursesForAdmin(status?: CourseStatus): Promise<CourseRecord[]> {
     return this.courses.listAll(status);
   }
 
   /** Track F(AdminModule) 전용 수업 심사 승인/반려 */
-  adminReviewCourse(
+  async adminReviewCourse(
     courseId: string,
     decision: "approve" | "reject",
     reason?: string,
-  ): CourseRecord {
+  ): Promise<CourseRecord> {
     return this.courses.adminReview(courseId, decision, reason);
   }
 
   /** 공개 프로필의 교육 근거(published 수업의 설명·기대 결과). */
-  listTeachingEvidence(tutorId: string): TeachingEvidenceItem[] {
-    return this.courses
-      .listByTutor(tutorId)
+  async listTeachingEvidence(tutorId: string): Promise<TeachingEvidenceItem[]> {
+    const tutorCourses = await this.courses.listByTutor(tutorId);
+    return tutorCourses
       .filter((c) => c.status === "published")
       .map((c) => ({ sampleDescription: c.sampleDescription, expectedOutcome: c.expectedOutcome }));
   }
 
   /** 추천 모듈용 후보 조회: 공개 수업 + 원하는 시간과 가능 시간이 겹치는지. */
-  findCandidates(query: CandidateQuery): Candidate[] {
+  async findCandidates(query: CandidateQuery): Promise<Candidate[]> {
     const excluded = new Set(query.excludeTutorIds ?? []);
-    const { items } = this.courses.listPublic({ subjectId: query.subjectId, lifeZoneId: query.lifeZoneId, limit: 50 });
-    return items
-      .filter((course) => !excluded.has(course.tutorId))
-      .map((course) => {
+    const { items } = await this.courses.listPublic({
+      subjectId: query.subjectId,
+      lifeZoneId: query.lifeZoneId,
+      limit: 50,
+    });
+    const eligible = items.filter((course) => !excluded.has(course.tutorId));
+    return Promise.all(
+      eligible.map(async (course) => {
         if (!query.desiredWindows || query.desiredWindows.length === 0) {
           return { course, timeMatches: null };
         }
-        const timeMatches = query.desiredWindows.some((w) => this.availability.hasAvailabilityOverlapping(course.tutorId, w));
+        let timeMatches = false;
+        for (const w of query.desiredWindows) {
+          if (await this.availability.hasAvailabilityOverlapping(course.tutorId, w)) {
+            timeMatches = true;
+            break;
+          }
+        }
         return { course, timeMatches };
-      });
+      }),
+    );
   }
 }

@@ -11,7 +11,7 @@ export class CoursesController {
   constructor(private readonly courses: CourseService) {}
 
   @Get("courses")
-  listPublic(
+  async listPublic(
     @Query("subject") subjectId?: string,
     @Query("lifeZoneId") lifeZoneId?: string,
     @Query("cursor") cursor?: string,
@@ -32,40 +32,40 @@ export class CoursesController {
   }
 
   @Get("courses/:id")
-  getPublicDetail(@Param("id") id: string) {
+  async getPublicDetail(@Param("id") id: string) {
     return this.courses.getPublished(id);
   }
 
   /** 교육자 본인의 전체 수업 목록(draft 포함). */
   @Get("tutor/courses")
   @UseGuards(SessionGuard)
-  listMine(@CurrentUser() user: SessionUser) {
+  async listMine(@CurrentUser() user: SessionUser) {
     return this.courses.listMine(user);
   }
 
   @Post("tutor/courses")
   @UseGuards(SessionGuard)
-  create(@CurrentUser() user: SessionUser, @Body() body: CreateCourseInput, @Headers("idempotency-key") idempotencyKey?: string) {
+  async create(@CurrentUser() user: SessionUser, @Body() body: CreateCourseInput, @Headers("idempotency-key") idempotencyKey?: string) {
     return this.courses.create(user, body, idempotencyKey);
   }
 
   /** 부분 수정 + 상태 전이(draft/pending_review/published/unpublished). */
   @Patch("tutor/courses/:id")
   @UseGuards(SessionGuard)
-  update(@Param("id") id: string, @CurrentUser() user: SessionUser, @Body() body: UpdateCourseInput) {
+  async update(@Param("id") id: string, @CurrentUser() user: SessionUser, @Body() body: UpdateCourseInput) {
     return this.courses.update(user, id, body);
   }
 
   /** 소유자만 복제할 수 있다. */
   @Post("tutor/courses/:courseId/versions")
   @UseGuards(SessionGuard)
-  cloneVersion(@Param("courseId") courseId: string, @CurrentUser() user: SessionUser, @Body() body: { clonedFromCourseId?: string | null }) {
+  async cloneVersion(@Param("courseId") courseId: string, @CurrentUser() user: SessionUser, @Body() body: { clonedFromCourseId?: string | null }) {
     return this.courses.cloneVersion(user, courseId, body?.clonedFromCourseId ?? null);
   }
 
   @Get("tutor/courses/:courseId/versions")
   @UseGuards(SessionGuard)
-  listVersions(@Param("courseId") courseId: string, @CurrentUser() user: SessionUser) {
+  async listVersions(@Param("courseId") courseId: string, @CurrentUser() user: SessionUser) {
     return this.courses.listVersions(user, courseId);
   }
 }

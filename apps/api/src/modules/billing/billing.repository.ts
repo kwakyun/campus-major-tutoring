@@ -13,21 +13,21 @@ export class InMemoryBillingRepository implements BillingRepositoryPort, Resetta
     this.transactions = [];
   }
 
-  saveObligation(obligation: PaymentObligationRecord): void {
+  async saveObligation(obligation: PaymentObligationRecord): Promise<void> {
     this.obligations.set(obligation.bookingId, obligation);
   }
 
-  findObligationByBookingId(bookingId: string): PaymentObligationRecord | undefined {
+  async findObligationByBookingId(bookingId: string): Promise<PaymentObligationRecord | undefined> {
     return this.obligations.get(bookingId);
   }
 
-  listObligationsByTutorId(tutorId: string): PaymentObligationRecord[] {
+  async listObligationsByTutorId(tutorId: string): Promise<PaymentObligationRecord[]> {
     return [...this.obligations.values()]
       .filter((o) => o.tutorId === tutorId)
       .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
   }
 
-  saveTransaction(tx: PaymentTransactionRecord): void {
+  async saveTransaction(tx: PaymentTransactionRecord): Promise<void> {
     const idx = this.transactions.findIndex((item) => item.id === tx.id);
     if (idx >= 0) {
       this.transactions[idx] = tx;
@@ -36,7 +36,9 @@ export class InMemoryBillingRepository implements BillingRepositoryPort, Resetta
     }
   }
 
-  findLatestTransactionByBookingId(bookingId: string): PaymentTransactionRecord | undefined {
+  async findLatestTransactionByBookingId(
+    bookingId: string,
+  ): Promise<PaymentTransactionRecord | undefined> {
     for (let i = this.transactions.length - 1; i >= 0; i -= 1) {
       if (this.transactions[i].bookingId === bookingId) {
         return this.transactions[i];
@@ -45,16 +47,16 @@ export class InMemoryBillingRepository implements BillingRepositoryPort, Resetta
     return undefined;
   }
 
-  findTransactionByIdempotencyKey(
+  async findTransactionByIdempotencyKey(
     bookingId: string,
     idempotencyKey: string,
-  ): PaymentTransactionRecord | undefined {
+  ): Promise<PaymentTransactionRecord | undefined> {
     return this.transactions.find(
       (tx) => tx.bookingId === bookingId && tx.idempotencyKey === idempotencyKey,
     );
   }
 
-  listTransactionsByBookingId(bookingId: string): PaymentTransactionRecord[] {
+  async listTransactionsByBookingId(bookingId: string): Promise<PaymentTransactionRecord[]> {
     return this.transactions.filter((tx) => tx.bookingId === bookingId);
   }
 }

@@ -34,11 +34,11 @@ export class AdminSeasonsController {
   @Post(":seasonId/snapshot")
   @HttpCode(HttpStatus.OK)
   @RequireBadgeAdminPermission()
-  computeSnapshot(
+  async computeSnapshot(
     @CurrentUser() user: SessionUser,
     @Param("seasonId") seasonId: string,
     @Body() body?: { rehearsal?: boolean; reason?: string },
-  ): SeasonSnapshotResponse {
+  ): Promise<SeasonSnapshotResponse> {
     return this.badgeLedger.computeAndSaveSnapshot(seasonId, user.userId, {
       rehearsal: body?.rehearsal,
       reason: body?.reason,

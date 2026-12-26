@@ -54,7 +54,7 @@ export class InMemoryReviewRepository implements ReviewRepositoryPort, Resettabl
     }
   }
 
-  create(input: CreateReviewRecordInput): ReviewRecord {
+  async create(input: CreateReviewRecordInput): Promise<ReviewRecord> {
     if (this.bookingIds.has(input.bookingId)) {
       throw new DomainError("CONDITION_NOT_MET", "이미 이 예약에 대한 후기를 작성했습니다.");
     }
@@ -71,40 +71,40 @@ export class InMemoryReviewRepository implements ReviewRepositoryPort, Resettabl
     return record;
   }
 
-  findById(id: string): ReviewRecord | undefined {
+  async findById(id: string): Promise<ReviewRecord | undefined> {
     return this.reviews.get(id);
   }
 
-  findByBookingId(bookingId: string): ReviewRecord | undefined {
+  async findByBookingId(bookingId: string): Promise<ReviewRecord | undefined> {
     for (const review of this.reviews.values()) {
       if (review.bookingId === bookingId) return review;
     }
     return undefined;
   }
 
-  listByCourse(courseId: string, includeHidden = false): ReviewRecord[] {
+  async listByCourse(courseId: string, includeHidden = false): Promise<ReviewRecord[]> {
     return [...this.reviews.values()]
       .filter((r) => r.courseId === courseId && (includeHidden || !r.isHidden))
       .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
   }
 
-  listByTutor(tutorId: string, includeHidden = false): ReviewRecord[] {
+  async listByTutor(tutorId: string, includeHidden = false): Promise<ReviewRecord[]> {
     return [...this.reviews.values()]
       .filter((r) => r.tutorId === tutorId && (includeHidden || !r.isHidden))
       .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
   }
 
-  listByLearner(learnerId: string): ReviewRecord[] {
+  async listByLearner(learnerId: string): Promise<ReviewRecord[]> {
     return [...this.reviews.values()]
       .filter((r) => r.learnerId === learnerId)
       .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
   }
 
-  listAllForAdmin(): ReviewRecord[] {
+  async listAllForAdmin(): Promise<ReviewRecord[]> {
     return [...this.reviews.values()].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
   }
 
-  updateVisibility(id: string, isHidden: boolean): ReviewRecord | undefined {
+  async updateVisibility(id: string, isHidden: boolean): Promise<ReviewRecord | undefined> {
     const record = this.reviews.get(id);
     if (!record) return undefined;
     record.isHidden = isHidden;

@@ -38,11 +38,11 @@ export class NegotiationService implements OnModuleInit, ResettableForTest {
   }
 
   /** IMP-05-R2: 예약이 생기면 협의방을 agreed로 바꾸고 시스템 메시지 1개를 남긴다. */
-  onBookingCreated(event: BookingCreatedEvent): void {
+  async onBookingCreated(event: BookingCreatedEvent): Promise<void> {
     if (this.handledEventIds.has(event.eventId)) return;
     this.handledEventIds.add(event.eventId);
-    this.repo.markAgreed(event.conversationId, event.bookingId);
-    this.repo.addMessage(
+    await this.repo.markAgreed(event.conversationId, event.bookingId);
+    await this.repo.addMessage(
       event.conversationId,
       "system",
       "system",
@@ -50,12 +50,15 @@ export class NegotiationService implements OnModuleInit, ResettableForTest {
     );
   }
 
-  createConversation(user: SessionUser, body: CreateConversationInput): ConversationRecord {
+  async createConversation(
+    user: SessionUser,
+    body: CreateConversationInput,
+  ): Promise<ConversationRecord> {
     if (!user.roles.includes("learner")) {
       throw new DomainError("FORBIDDEN", "학습자 계정으로 협의를 시작해주세요.");
     }
-    const course = this.courses.getPublished(body?.courseId);
-    const conv = this.repo.createConversation(
+    const course = await this.courses.getPublished(body?.courseId);
+    const conv = await this.repo.createConversation(
       course.id,
       course.tutorId,
       user.userId,
@@ -63,12 +66,12 @@ export class NegotiationService implements OnModuleInit, ResettableForTest {
       course.learningGoal,
     );
     // 방을 연 학습자는 생성 시점을 읽음으로 기록
-    this.repo.markRead(conv.id, user.userId, conv.updatedAt);
+    await this.repo.markRead(conv.id, user.userId, conv.updatedAt);
     return conv;
   }
 
   async listMine(user: SessionUser): Promise<ConversationSummary[]> {
-    const convs = this.repo.listConversationsByUser(user.userId);
+    const convs = await this.repo.listConversationsByUser(user.userId);
     const summaries = await Promise.all(
       convs.map(async (conv) => {
         const isTutor = conv.tutorId === user.userId;
@@ -86,23 +89,26 @@ export class NegotiationService implements OnModuleInit, ResettableForTest {
         let courseTitle = conv.courseTitle ?? null;
         if (!courseTitle) {
           try {
-            courseTitle = this.courses.getPublished(conv.courseId).learningGoal;
+            courseTitle = (await this.courses.getPublished(conv.courseId)).learningGoal;
           } catch {
             courseTitle = "1:1 전공 수업";
           }
         }
 
-        const messages = this.repo.getMessages(conv.id);
+        const [messages, readState, proposal] = await Promise.all([
+          this.repo.getMessages(conv.id),
+          this.repo.getReadState(conv.id, user.userId),
+          conv.currentProposalId
+            ? this.repo.getProposal(conv.currentProposalId)
+            : Promise.resolve(undefined),
+        ]);
         const lastMsg = messages.length > 0 ? messages[messages.length - 1] : null;
-        const readState = this.repo.getReadState(conv.id, user.userId);
         const lastReadMs = readState ? Date.parse(readState.lastReadAt) : 0;
 
         const unreadCount = messages.filter((m) => {
           if (m.senderId === user.userId) return false;
           return Date.parse(m.createdAt) > lastReadMs;
         }).length;
-
-        const proposal = conv.currentProposalId ? this.repo.getProposal(conv.currentProposalId) : undefined;
 
         return {
           ...conv,
@@ -133,8 +139,8 @@ export class NegotiationService implements OnModuleInit, ResettableForTest {
   }
 
   /** 협의방이 있고 요청자가 당사자인지 확인한다. */
-  requireParticipant(conversationId: string, userId: string): ConversationRecord {
-    const conv = this.repo.getConversation(conversationId);
+  async requireParticipant(conversationId: string, userId: string): Promise<ConversationRecord> {
+    const conv = await this.repo.getConversation(conversationId);
     if (!conv) throw new DomainError("NOT_FOUND", "협의방을 찾을 수 없습니다.");
     if (conv.learnerId !== userId && conv.tutorId !== userId) {
       throw new DomainError("FORBIDDEN", "해당 협의방에 접근할 권한이 없습니다.");
@@ -142,50 +148,72 @@ export class NegotiationService implements OnModuleInit, ResettableForTest {
     return conv;
   }
 
-  getDetail(user: SessionUser, id: string): { conversation: ConversationRecord; currentProposal: ProposalRecord | null } {
-    const conv = this.requireParticipant(id, user.userId);
-    const currentProposal = conv.currentProposalId ? (this.repo.getProposal(conv.currentProposalId) ?? null) : null;
+  async getDetail(
+    user: SessionUser,
+    id: string,
+  ): Promise<{ conversation: ConversationRecord; currentProposal: ProposalRecord | null }> {
+    const conv = await this.requireParticipant(id, user.userId);
+    const currentProposal = conv.currentProposalId
+      ? ((await this.repo.getProposal(conv.currentProposalId)) ?? null)
+      : null;
     return { conversation: conv, currentProposal };
   }
 
-  getMessages(user: SessionUser, id: string): ChatMessageRecord[] {
-    this.requireParticipant(id, user.userId);
+  async getMessages(user: SessionUser, id: string): Promise<ChatMessageRecord[]> {
+    await this.requireParticipant(id, user.userId);
     return this.repo.getMessages(id);
   }
 
-  sendMessage(user: SessionUser, id: string, text: string): ChatMessageRecord {
-    const conv = this.requireParticipant(id, user.userId);
+  async sendMessage(user: SessionUser, id: string, text: string): Promise<ChatMessageRecord> {
+    const conv = await this.requireParticipant(id, user.userId);
     const role = conv.tutorId === user.userId ? "tutor" : "learner";
-    const msg = this.repo.addMessage(id, user.userId, role, text);
-    this.repo.markRead(id, user.userId, msg.createdAt);
+    const msg = await this.repo.addMessage(id, user.userId, role, text);
+    await this.repo.markRead(id, user.userId, msg.createdAt);
     return msg;
   }
 
-  markRead(user: SessionUser, id: string): ChatReadStateRecord {
-    this.requireParticipant(id, user.userId);
+  async markRead(user: SessionUser, id: string): Promise<ChatReadStateRecord> {
+    await this.requireParticipant(id, user.userId);
     return this.repo.markRead(id, user.userId);
   }
 
-  createProposal(user: SessionUser, id: string, body: CreateProposalInput): ProposalRecord {
-    const conv = this.requireParticipant(id, user.userId);
-    const proposal = this.repo.createProposal(id, user.userId, conv.tutorId === user.userId, body);
-    this.repo.markRead(id, user.userId, proposal.createdAt);
+  async createProposal(
+    user: SessionUser,
+    id: string,
+    body: CreateProposalInput,
+  ): Promise<ProposalRecord> {
+    const conv = await this.requireParticipant(id, user.userId);
+    const proposal = await this.repo.createProposal(
+      id,
+      user.userId,
+      conv.tutorId === user.userId,
+      body,
+    );
+    await this.repo.markRead(id, user.userId, proposal.createdAt);
     return proposal;
   }
 
-  agreeProposal(user: SessionUser, id: string, proposalId: string): ProposalRecord {
-    const conv = this.requireParticipant(id, user.userId);
-    const proposal = this.repo.getProposal(proposalId);
+  async agreeProposal(
+    user: SessionUser,
+    id: string,
+    proposalId: string,
+  ): Promise<ProposalRecord> {
+    const conv = await this.requireParticipant(id, user.userId);
+    const proposal = await this.repo.getProposal(proposalId);
     if (!proposal || proposal.conversationId !== id) {
       throw new DomainError("NOT_FOUND", "해당 협의방의 제안서를 찾을 수 없습니다.");
     }
-    const updated = this.repo.agreeProposal(proposalId, user.userId, conv.tutorId === user.userId);
-    this.repo.markRead(id, user.userId);
+    const updated = await this.repo.agreeProposal(
+      proposalId,
+      user.userId,
+      conv.tutorId === user.userId,
+    );
+    await this.repo.markRead(id, user.userId);
     return updated;
   }
 
   /** booking 모듈용 읽기 전용 조회. */
-  findProposal(proposalId: string): ProposalRecord | undefined {
+  async findProposal(proposalId: string): Promise<ProposalRecord | undefined> {
     return this.repo.getProposal(proposalId);
   }
 }

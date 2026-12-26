@@ -2,7 +2,7 @@ import { Injectable, OnModuleInit } from "@nestjs/common";
 import { randomUUID } from "node:crypto";
 import { DomainError } from "../../common/errors";
 import { isUuid, toIsoOrNull, toIsoString, toPgUuid } from "../../common/persistence/pg-id.util";
-import { enqueuePgWrite, flushPgWrites } from "../../common/persistence/pg-write-queue";
+import { flushPgWrites } from "../../common/persistence/pg-write-queue";
 import { PgPoolService } from "../../common/persistence/postgres";
 import type { ResettableForTest } from "../../common/resettable";
 import type {
@@ -109,7 +109,7 @@ export class PgLearningRequestsRepository
     this.records.clear();
   }
 
-  create(learnerId: string, input: CreateLearningRequestInput): LearningRequestRecord {
+  async create(learnerId: string, input: CreateLearningRequestInput): Promise<LearningRequestRecord> {
     const record: LearningRequestRecord = {
       id: randomUUID(),
       learnerId,
@@ -126,24 +126,38 @@ export class PgLearningRequestsRepository
       operatorNote: null,
       createdAt: new Date().toISOString(),
     };
-    this.records.set(record.id, record);
-
-    enqueuePgWrite(this.pool, async () => {
+    if (this.pool.isEnabled()) {
       await this.persistCreate(record);
-    });
-
+    }
+    this.records.set(record.id, record);
     return record;
   }
 
-  findById(id: string): LearningRequestRecord | undefined {
-    return this.records.get(id);
+  async findById(id: string): Promise<LearningRequestRecord | undefined> {
+    if (!this.pool.isEnabled() || !isUuid(id)) {
+      return this.records.get(id);
+    }
+    const { rows } = await this.pool.query<LearningRequestRow>(
+      `SELECT id, learner_id, goal, level, deadline, budget_range_json,
+              total_budget_amount_krw, desired_windows_json, life_zone_id,
+              acquisition_channel, status, matching_failure_reason, operator_note, created_at
+         FROM learning_requests
+        WHERE id = $1
+        LIMIT 1`,
+      [toPgUuid(id)],
+    );
+    const row = rows[0];
+    if (!row) return undefined;
+    const rec = rowToRecord(row);
+    this.records.set(rec.id, rec);
+    return rec;
   }
 
-  requireOwnedOrOperator(
+  async requireOwnedOrOperator(
     id: string,
     user: { userId: string; roles: string[]; operatorPermissions?: string[] },
-  ): LearningRequestRecord {
-    const record = this.records.get(id);
+  ): Promise<LearningRequestRecord> {
+    const record = await this.findById(id);
     if (!record) throw new DomainError("NOT_FOUND", "학습 요청을 찾을 수 없습니다.");
 
     const isOwner = record.learnerId === user.userId;
@@ -155,37 +169,68 @@ export class PgLearningRequestsRepository
     return record;
   }
 
-  listByLearner(learnerId: string): LearningRequestRecord[] {
-    return [...this.records.values()].filter((r) => r.learnerId === learnerId);
+  async listByLearner(learnerId: string): Promise<LearningRequestRecord[]> {
+    if (!this.pool.isEnabled() || !isUuid(learnerId)) {
+      return [...this.records.values()].filter((r) => r.learnerId === learnerId);
+    }
+    const { rows } = await this.pool.query<LearningRequestRow>(
+      `SELECT id, learner_id, goal, level, deadline, budget_range_json,
+              total_budget_amount_krw, desired_windows_json, life_zone_id,
+              acquisition_channel, status, matching_failure_reason, operator_note, created_at
+         FROM learning_requests
+        WHERE learner_id = $1
+        ORDER BY created_at ASC`,
+      [toPgUuid(learnerId)],
+    );
+    return rows.map(rowToRecord);
   }
 
-  listForAdmin(status?: string): LearningRequestRecord[] {
-    const all = [...this.records.values()];
-    return status ? all.filter((r) => r.status === status) : all;
+  async listForAdmin(status?: string): Promise<LearningRequestRecord[]> {
+    if (!this.pool.isEnabled()) {
+      const all = [...this.records.values()];
+      return status ? all.filter((r) => r.status === status) : all;
+    }
+    const { rows } = status
+      ? await this.pool.query<LearningRequestRow>(
+          `SELECT id, learner_id, goal, level, deadline, budget_range_json,
+                  total_budget_amount_krw, desired_windows_json, life_zone_id,
+                  acquisition_channel, status, matching_failure_reason, operator_note, created_at
+             FROM learning_requests
+            WHERE status = $1::learning_request_status
+            ORDER BY created_at ASC`,
+          [status],
+        )
+      : await this.pool.query<LearningRequestRow>(
+          `SELECT id, learner_id, goal, level, deadline, budget_range_json,
+                  total_budget_amount_krw, desired_windows_json, life_zone_id,
+                  acquisition_channel, status, matching_failure_reason, operator_note, created_at
+             FROM learning_requests
+            ORDER BY created_at ASC`,
+        );
+    return rows.map(rowToRecord);
   }
 
-  withdraw(id: string, learnerId: string): LearningRequestRecord {
-    const record = this.records.get(id);
+  async withdraw(id: string, learnerId: string): Promise<LearningRequestRecord> {
+    const record = await this.findById(id);
     if (!record) throw new DomainError("NOT_FOUND", "학습 요청을 찾을 수 없습니다.");
     if (record.learnerId !== learnerId) {
       throw new DomainError("FORBIDDEN", "본인 학습 요청만 철회할 수 있습니다.");
     }
     record.status = "withdrawn";
-
-    enqueuePgWrite(this.pool, async () => {
+    if (this.pool.isEnabled()) {
       await this.persistStatus(record);
-    });
-
+    }
+    this.records.set(record.id, record);
     return record;
   }
 
-  assist(
+  async assist(
     id: string,
     nextStatus: LearningRequestStatus,
     reason: MatchingFailureReason | null,
     note: string | null,
-  ): LearningRequestRecord {
-    const record = this.records.get(id);
+  ): Promise<LearningRequestRecord> {
+    const record = await this.findById(id);
     if (!record) throw new DomainError("NOT_FOUND", "학습 요청을 찾을 수 없습니다.");
 
     if (nextStatus === "waitlisted" || nextStatus === "expired") {
@@ -199,11 +244,10 @@ export class PgLearningRequestsRepository
     record.status = nextStatus;
     record.matchingFailureReason = reason;
     record.operatorNote = note;
-
-    enqueuePgWrite(this.pool, async () => {
+    if (this.pool.isEnabled()) {
       await this.persistStatus(record);
-    });
-
+    }
+    this.records.set(record.id, record);
     return record;
   }
 
@@ -257,26 +301,10 @@ export class PgLearningRequestsRepository
     learnerId: string,
     input: CreateLearningRequestInput,
   ): Promise<LearningRequestRecord> {
-    const rec = this.create(learnerId, input);
-    await this.waitForPendingWrites();
-    return rec;
+    return this.create(learnerId, input);
   }
 
   async findByIdAsync(id: string): Promise<LearningRequestRecord | undefined> {
-    if (!isUuid(id)) return this.records.get(id);
-    const { rows } = await this.pool.query<LearningRequestRow>(
-      `SELECT id, learner_id, goal, level, deadline, budget_range_json,
-              total_budget_amount_krw, desired_windows_json, life_zone_id,
-              acquisition_channel, status, matching_failure_reason, operator_note, created_at
-         FROM learning_requests
-        WHERE id = $1
-        LIMIT 1`,
-      [id],
-    );
-    const row = rows[0];
-    if (!row) return undefined;
-    const rec = rowToRecord(row);
-    this.records.set(rec.id, rec);
-    return rec;
+    return this.findById(id);
   }
 }

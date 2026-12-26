@@ -36,7 +36,10 @@ export class MatchingService {
     private readonly reference: ReferenceService,
   ) {}
 
-  createRequest(user: SessionUser, body: CreateLearningRequestInput): LearningRequestRecord {
+  async createRequest(
+    user: SessionUser,
+    body: CreateLearningRequestInput,
+  ): Promise<LearningRequestRecord> {
     requireLearner(user);
     if (!body?.goal || !body?.lifeZoneId) {
       throw new DomainError("VALIDATION_ERROR", "goal·lifeZoneId는 필수입니다.");
@@ -51,43 +54,52 @@ export class MatchingService {
     });
   }
 
-  listMine(user: SessionUser): LearningRequestRecord[] {
+  async listMine(user: SessionUser): Promise<LearningRequestRecord[]> {
     requireLearner(user);
     return this.learningRequests.listByLearner(user.userId);
   }
 
-  getRequest(user: SessionUser, id: string): LearningRequestRecord {
+  async getRequest(user: SessionUser, id: string): Promise<LearningRequestRecord> {
     return this.learningRequests.requireOwnedOrOperator(id, user);
   }
 
-  withdrawRequest(user: SessionUser, id: string): LearningRequestRecord {
+  async withdrawRequest(user: SessionUser, id: string): Promise<LearningRequestRecord> {
     return this.learningRequests.withdraw(id, user.userId);
   }
 
   /** 조건에 맞는 교육자가 없을 때 대기 신청. 같은 요청에 활성 대기 신청이 있으면 기존 레코드를 돌려준다. */
-  registerWaitlist(user: SessionUser, id: string, body: CreateWaitlistInput): WaitlistEntryRecord & { isNew: boolean } {
-    const request = this.learningRequests.requireOwnedOrOperator(id, user);
+  async registerWaitlist(
+    user: SessionUser,
+    id: string,
+    body: CreateWaitlistInput,
+  ): Promise<WaitlistEntryRecord & { isNew: boolean }> {
+    const request = await this.learningRequests.requireOwnedOrOperator(id, user);
     if (request.learnerId !== user.userId) {
       throw new DomainError("FORBIDDEN", "본인 학습 요청에만 대기 신청을 등록할 수 있습니다.");
     }
-    const { record, isNew } = this.waitlist.create(id, user.userId, body ?? {});
+    const { record, isNew } = await this.waitlist.create(id, user.userId, body ?? {});
     return { ...record, isNew };
   }
 
-  withdrawWaitlist(user: SessionUser, waitlistId: string): WaitlistEntryRecord {
+  async withdrawWaitlist(user: SessionUser, waitlistId: string): Promise<WaitlistEntryRecord> {
     return this.waitlist.withdraw(waitlistId, user.userId);
   }
 
-  listRequestsForAdmin(status?: string): LearningRequestRecord[] {
+  async listRequestsForAdmin(status?: string): Promise<LearningRequestRecord[]> {
     return this.learningRequests.listForAdmin(status);
   }
 
-  listWaitlistForAdmin(status?: string): WaitlistEntryRecord[] {
+  async listWaitlistForAdmin(status?: string): Promise<WaitlistEntryRecord[]> {
     return this.waitlist.listForAdmin(status);
   }
 
   /** 운영자 보조: 상태 전이와 사유·메모만 기록한다(허위 매칭 금지). */
-  assist(id: string, status: LearningRequestStatus, reason: MatchingFailureReason | null, note: string | null) {
+  async assist(
+    id: string,
+    status: LearningRequestStatus,
+    reason: MatchingFailureReason | null,
+    note: string | null,
+  ): Promise<LearningRequestRecord> {
     return this.learningRequests.assist(id, status, reason, note);
   }
 }

@@ -6,15 +6,19 @@ export const BOOKING_REPOSITORY = Symbol("BOOKING_REPOSITORY");
  * 예약(bookings) 및 튜터 시간 점유(time_slot_occupations) 저장소 포트.
  */
 export interface BookingRepositoryPort {
-  save(booking: BookingRecord): void;
-  findById(id: string): BookingRecord | undefined;
+  save(booking: BookingRecord): Promise<void>;
+  findById(id: string): Promise<BookingRecord | undefined>;
   findByConversationAndProposal(
     conversationId: string,
     proposalId: string,
-  ): BookingRecord | undefined;
-  listByUser(userId: string): BookingRecord[];
-  listAll(): BookingRecord[];
-  listOccupationsByTutor(tutorId: string): TimeSlotOccupation[];
-  addOccupation(occupation: TimeSlotOccupation): void;
-  releaseOccupationByBooking(bookingId: string): void;
+  ): Promise<BookingRecord | undefined>;
+  listByUser(userId: string): Promise<BookingRecord[]>;
+  listAll(): Promise<BookingRecord[]>;
+  listOccupationsByTutor(tutorId: string): Promise<TimeSlotOccupation[]>;
+  addOccupation(occupation: TimeSlotOccupation): Promise<void>;
+  releaseOccupationByBooking(bookingId: string): Promise<void>;
+  reserveSlotAndSaveBooking?(
+    booking: BookingRecord,
+    capacityOverride?: number,
+  ): Promise<{ booking: BookingRecord; occupation: TimeSlotOccupation }>;
 }

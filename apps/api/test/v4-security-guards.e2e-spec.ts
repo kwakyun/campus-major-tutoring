@@ -400,7 +400,7 @@ describe("V4 최종 W3 보안·프라이버시·거버넌스 가드 E2E", () => 
       .expect(200);
     const badgeAdminCookie = extractSessionCookie(loginRes.headers["set-cookie"]);
 
-    badgeLedgerService.computeAndSaveSnapshot("2027-S2", badgeAdmin.userId, {
+    await badgeLedgerService.computeAndSaveSnapshot("2027-S2", badgeAdmin.userId, {
       rehearsal: true,
       activitiesOverride: [],
     });
@@ -528,7 +528,7 @@ describe("V4 최종 W3 보안·프라이버시·거버넌스 가드 E2E", () => 
       });
     }
 
-    badgeLedgerService.computeAndSaveSnapshot("2027-W", "sec-admin", {
+    await badgeLedgerService.computeAndSaveSnapshot("2027-W", "sec-admin", {
       rehearsal: false,
       activitiesOverride: activities,
     });
@@ -548,7 +548,7 @@ describe("V4 최종 W3 보안·프라이버시·거버넌스 가드 E2E", () => 
     expect(settlementsRes.body.discountBps).toBe(0);
     expect(settlementsRes.body.effectiveFeeBps).toBe(1500);
 
-    const obligation = billingService.createPaymentObligation({
+    const obligation = await billingService.createPaymentObligation({
       bookingId: "bk-fee-non-coupled-check",
       learnerId: "learner-fee-check",
       tutorId,
@@ -573,7 +573,7 @@ describe("V4 최종 W3 보안·프라이버시·거버넌스 가드 E2E", () => 
       completedAt: "2028-04-10T10:00:00.000Z",
     }));
 
-    const shadowSnap = badgeLedgerService.computeAndSaveSnapshot("2028-S1", "sec-admin", {
+    const shadowSnap = await badgeLedgerService.computeAndSaveSnapshot("2028-S1", "sec-admin", {
       rehearsal: false,
       activitiesOverride: underThreshold,
     });
@@ -595,7 +595,7 @@ describe("V4 최종 W3 보안·프라이버시·거버넌스 가드 E2E", () => 
       completedAt: "2028-10-10T10:00:00.000Z",
     }));
 
-    badgeLedgerService.computeAndSaveSnapshot("2028-S2", "sec-admin", {
+    await badgeLedgerService.computeAndSaveSnapshot("2028-S2", "sec-admin", {
       rehearsal: false,
       activitiesOverride: active30,
     });

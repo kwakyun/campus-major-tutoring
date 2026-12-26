@@ -22,11 +22,11 @@ export interface BookingCreatedEvent extends DomainEvent {
   agreedPriceAmount: number;
 }
 
-type Handler<E extends DomainEvent> = (event: E) => void;
+type Handler<E extends DomainEvent> = (event: E) => void | Promise<void>;
 
 /**
- * 프로세스 내 동기 이벤트 버스.
- * IMP-05-R3: 발행자가 응답하기 전에 구독자 처리가 끝나도록 동기로 호출한다.
+ * 프로세스 내 순차 비동기 이벤트 버스.
+ * IMP-05-R3: 발행자가 응답하기 전에 모든 구독자 처리가 끝나도록 순차 await한다.
  * IMP-05-R7: M0~M2는 같은 트랜잭션에서 처리하고, M3에서 아웃박스 패턴으로 교체한다.
  */
 @Injectable()
@@ -39,9 +39,9 @@ export class DomainEventBus {
     this.handlers.set(eventType, list);
   }
 
-  publish<E extends DomainEvent>(event: E): void {
+  async publish<E extends DomainEvent>(event: E): Promise<void> {
     for (const handler of this.handlers.get(event.eventType) ?? []) {
-      handler(event);
+      await handler(event);
     }
   }
 }

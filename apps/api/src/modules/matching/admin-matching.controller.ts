@@ -12,19 +12,19 @@ export class AdminMatchingController {
 
   @Get("learning-requests")
   @RequireOperatorPermission("ops.matching")
-  listLearningRequests(@Query("status") status?: string) {
+  async listLearningRequests(@Query("status") status?: string) {
     return this.matching.listRequestsForAdmin(status);
   }
 
   @Get("waitlist-entries")
   @RequireOperatorPermission("ops.matching")
-  listWaitlistEntries(@Query("status") status?: string) {
+  async listWaitlistEntries(@Query("status") status?: string) {
     return this.matching.listWaitlistForAdmin(status);
   }
 
   @Post("learning-requests/:id/assist")
   @RequireOperatorPermission("ops.matching")
-  assist(
+  async assist(
     @Param("id") id: string,
     @Body() body: { status: LearningRequestStatus; reason?: MatchingFailureReason | null; note?: string | null },
   ) {

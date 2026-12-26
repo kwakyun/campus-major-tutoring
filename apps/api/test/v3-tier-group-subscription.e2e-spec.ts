@@ -47,16 +47,16 @@ async function registerUser(
   };
 }
 
-function seedCompletedHistory(
+async function seedCompletedHistory(
   billingRepo: BillingRepositoryPort,
   reviewRepo: ReviewRepositoryPort,
   params: { tutorId: string; startIndex: number; count: number; rating: number; prefix: string },
-): void {
+): Promise<void> {
   const now = new Date().toISOString();
   for (let i = params.startIndex; i < params.startIndex + params.count; i += 1) {
     const bookingId = `${params.prefix}-bk-${i}`;
     const learnerId = `${params.prefix}-learner-${i}`;
-    billingRepo.saveObligation({
+    await billingRepo.saveObligation({
       id: `${params.prefix}-ob-${i}`,
       bookingId,
       learnerId,
@@ -71,7 +71,7 @@ function seedCompletedHistory(
       createdAt: now,
       updatedAt: now,
     });
-    reviewRepo.create({
+    await reviewRepo.create({
       bookingId,
       courseId: `${params.prefix}-course`,
       tutorId: params.tutorId,
@@ -130,7 +130,7 @@ describe("V3 비즈니스 모델 & UX 통합 E2E (등급 감면 · 1:N 그룹 ·
     expect(standardTier.body.effectiveFeeBps).toBe(1500);
 
     // 2) 브론즈 승급 (3건, 평균 평점 4.2 >= 4.0): 1300 bps (-2%p)
-    seedCompletedHistory(billingRepo, reviewRepo, {
+    await seedCompletedHistory(billingRepo, reviewRepo, {
       tutorId: tutor.userId,
       startIndex: 1,
       count: 3,
@@ -146,7 +146,7 @@ describe("V3 비즈니스 모델 & UX 통합 E2E (등급 감면 · 1:N 그룹 ·
     expect(bronzeTier.body.effectiveFeeBps).toBe(1300);
 
     // 3) 실버 승급 (총 10건, 평균 평점 4.7 >= 4.3): 1000 bps (-5%p 누적)
-    seedCompletedHistory(billingRepo, reviewRepo, {
+    await seedCompletedHistory(billingRepo, reviewRepo, {
       tutorId: tutor.userId,
       startIndex: 4,
       count: 7,
@@ -162,7 +162,7 @@ describe("V3 비즈니스 모델 & UX 통합 E2E (등급 감면 · 1:N 그룹 ·
     expect(silverTier.body.effectiveFeeBps).toBe(1000);
 
     // 4) 골드 승급 (총 25건, 평균 평점 >= 4.6): 500 bps (-10%p 누적 = 최종 5% 수수료)
-    seedCompletedHistory(billingRepo, reviewRepo, {
+    await seedCompletedHistory(billingRepo, reviewRepo, {
       tutorId: tutor.userId,
       startIndex: 11,
       count: 15,

@@ -117,19 +117,19 @@ describe.skipIf(!DATABASE_URL)("PG 통합: 인증·세션·프로필·신원확�
     expect(await sessionRepo1.isRevoked(revokedSessionId)).toBe(true);
 
     // 5. 튜터 자기기재 프로필 저장 + 신원확인 신청/승인 (evidenceKey 문자열만 저장)
-    profileRepo1.upsert(tutorReg.user.userId, {
+    await profileRepo1.upsert(tutorReg.user.userId, {
       selfReportedSchool: "부산대학교",
       selfReportedMajor: "컴퓨터공학과",
       selfReportedCareer: [{ label: "알고리즘 TA 1년", verified: false }],
     });
     await profileRepo1.flush();
 
-    const verification = verificationRepo1.create(
+    const verification = await verificationRepo1.create(
       tutorReg.user.userId,
       "school_enrollment",
       `private-evidence/enrollment-${suffix}.pdf`,
     );
-    verificationRepo1.updateReview(verification.id, reviewer.userId, "verified", null);
+    await verificationRepo1.updateReview(verification.id, reviewer.userId, "verified", null);
     await verificationRepo1.flush();
     await userRepo1.updateVerificationStatus(tutorReg.user.userId, "verified");
 
@@ -158,14 +158,14 @@ describe.skipIf(!DATABASE_URL)("PG 통합: 인증·세션·프로필·신원확�
 
       expect(await sessionRepo2.isRevoked(revokedSessionId)).toBe(true);
 
-      const loadedProfile = profileRepo2.findByUserId(tutorReg.user.userId);
+      const loadedProfile = await profileRepo2.findByUserId(tutorReg.user.userId);
       expect(loadedProfile?.selfReportedSchool).toBe("부산대학교");
       expect(loadedProfile?.selfReportedMajor).toBe("컴퓨터공학과");
       expect(loadedProfile?.selfReportedCareer).toEqual([
         { label: "알고리즘 TA 1년", verified: false },
       ]);
 
-      const loadedVerification = verificationRepo2.findById(verification.id);
+      const loadedVerification = await verificationRepo2.findById(verification.id);
       expect(loadedVerification?.status).toBe("verified");
       expect(loadedVerification?.evidenceKey).toBe(`private-evidence/enrollment-${suffix}.pdf`);
       expect(loadedVerification?.reviewedBy).toBe(reviewer.userId);

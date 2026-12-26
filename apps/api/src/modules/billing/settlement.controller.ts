@@ -13,7 +13,7 @@ export class SettlementController {
 
   @Get()
   @RequireRoles("tutor")
-  getMySettlements(@CurrentUser() user: SessionUser): TutorSettlementSummary {
+  async getMySettlements(@CurrentUser() user: SessionUser): Promise<TutorSettlementSummary> {
     return this.billing.getTutorSettlements(user.userId);
   }
 }

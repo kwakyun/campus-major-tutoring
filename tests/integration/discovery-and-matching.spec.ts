@@ -431,7 +431,7 @@ describe("S04 탐색·권한·추천 통합 검증 (S04-T04)", () => {
 
     it("verified_status가 'verified'인 증빙만 verificationBadges에 노출된다", async () => {
       // verificationsRepo에 verified 상태 증빙 하나 등록
-      const record = verificationsRepo.create("seed-tutor-0001", "major", "evidence/major.pdf");
+      const record = await verificationsRepo.create("seed-tutor-0001", "major", "evidence/major.pdf");
       record.status = "verified";
 
       const res = await request(app.getHttpServer())
@@ -463,8 +463,8 @@ describe("S04 탐색·권한·추천 통합 검증 (S04-T04)", () => {
   // 4. 후보 조회 서비스 (CandidateQueryService) 및 규칙 검증 (SRC-08, SRC-10)
   // =========================================================================
   describe("4. 후보 조회 서비스 (CandidateQueryService) 및 기본 추천 규칙 (SRC-08, SRC-10)", () => {
-    it("과목과 생활권이 일치하는 published 수업을 정상 반환한다", () => {
-      const candidates = candidateQueryService.findCandidates({
+    it("과목과 생활권이 일치하는 published 수업을 정상 반환한다", async () => {
+      const candidates = await candidateQueryService.findCandidates({
         subjectId: SUBJECT_ECONOMICS,
         lifeZoneId: LIFE_ZONE_MAIN,
       });
@@ -475,8 +475,8 @@ describe("S04 탐색·권한·추천 통합 검증 (S04-T04)", () => {
       expect(target?.timeMatches).toBeNull(); // desiredWindows 미지정 시 null
     });
 
-    it("신규 등록된 수업(평가/리뷰 없음)도 평점 0점으로 배제되지 않고 후보에 포함된다 (SRC-10 콜드스타트)", () => {
-      const candidates = candidateQueryService.findCandidates({
+    it("신규 등록된 수업(평가/리뷰 없음)도 평점 0점으로 배제되지 않고 후보에 포함된다 (SRC-10 콜드스타트)", async () => {
+      const candidates = await candidateQueryService.findCandidates({
         subjectId: SUBJECT_ECONOMICS,
         lifeZoneId: LIFE_ZONE_MAIN,
       });
@@ -486,8 +486,8 @@ describe("S04 탐색·권한·추천 통합 검증 (S04-T04)", () => {
       expect(newCourse?.course.status).toBe("published");
     });
 
-    it("생활권(lifeZoneId)이 다르면 후보에서 엄격하게 제외된다 (조건 임의 완화 금지)", () => {
-      const candidates = candidateQueryService.findCandidates({
+    it("생활권(lifeZoneId)이 다르면 후보에서 엄격하게 제외된다 (조건 임의 완화 금지)", async () => {
+      const candidates = await candidateQueryService.findCandidates({
         subjectId: SUBJECT_ECONOMICS,
         lifeZoneId: INVALID_LIFE_ZONE,
       });
@@ -496,16 +496,16 @@ describe("S04 탐색·권한·추천 통합 검증 (S04-T04)", () => {
       expect(found).toBeUndefined();
     });
 
-    it("학교 소속(schoolAffiliation)이 달라도 생활권이 일치하면 배제되지 않는다 (SRC-08)", () => {
-      const candidates = candidateQueryService.findCandidates({
+    it("학교 소속(schoolAffiliation)이 달라도 생활권이 일치하면 배제되지 않는다 (SRC-08)", async () => {
+      const candidates = await candidateQueryService.findCandidates({
         lifeZoneId: LIFE_ZONE_MAIN,
       });
 
       expect(candidates.length).toBeGreaterThanOrEqual(1);
     });
 
-    it("학습자 희망 시간과 교육자 가능 시간이 일치하면 timeMatches: true를 반환한다", () => {
-      const candidates = candidateQueryService.findCandidates({
+    it("학습자 희망 시간과 교육자 가능 시간이 일치하면 timeMatches: true를 반환한다", async () => {
+      const candidates = await candidateQueryService.findCandidates({
         subjectId: SUBJECT_ECONOMICS,
         lifeZoneId: LIFE_ZONE_MAIN,
         desiredWindows: [
@@ -517,8 +517,8 @@ describe("S04 탐색·권한·추천 통합 검증 (S04-T04)", () => {
       expect(match?.timeMatches).toBe(true);
     });
 
-    it("희망 시간이 불일치해도 조건을 바꾸지 않고 timeMatches: false로 반환한다 (대안 경로 근거)", () => {
-      const candidates = candidateQueryService.findCandidates({
+    it("희망 시간이 불일치해도 조건을 바꾸지 않고 timeMatches: false로 반환한다 (대안 경로 근거)", async () => {
+      const candidates = await candidateQueryService.findCandidates({
         subjectId: SUBJECT_ECONOMICS,
         lifeZoneId: LIFE_ZONE_MAIN,
         desiredWindows: [
@@ -530,8 +530,8 @@ describe("S04 탐색·권한·추천 통합 검증 (S04-T04)", () => {
       expect(match?.timeMatches).toBe(false);
     });
 
-    it("차단된 교육자(excludeTutorIds)는 후보 목록에서 제외된다", () => {
-      const candidates = candidateQueryService.findCandidates({
+    it("차단된 교육자(excludeTutorIds)는 후보 목록에서 제외된다", async () => {
+      const candidates = await candidateQueryService.findCandidates({
         subjectId: SUBJECT_ECONOMICS,
         lifeZoneId: LIFE_ZONE_MAIN,
         excludeTutorIds: ["seed-tutor-0001"],
@@ -755,7 +755,7 @@ describe("S04 탐색·권한·추천 통합 검증 (S04-T04)", () => {
     });
 
     it("대기 신청 및 학습 요청은 예약(bookings)이나 결제를 일절 생성하지 않는다 (구조적 격리)", async () => {
-      const waitlistRecord = waitlistRepo.findById(waitlistId);
+      const waitlistRecord = await waitlistRepo.findById(waitlistId);
       expect(waitlistRecord).toBeDefined();
       expect((waitlistRecord as any).bookingId).toBeUndefined();
       expect((waitlistRecord as any).paymentObligationId).toBeUndefined();

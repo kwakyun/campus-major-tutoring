@@ -15,7 +15,7 @@ export class AdminAuditRepository implements AdminAuditRepositoryPort, Resettabl
     this.records.length = 0;
   }
 
-  record(input: CreateAdminAuditInput): AdminAuditRecord {
+  async record(input: CreateAdminAuditInput): Promise<AdminAuditRecord> {
     const entry: AdminAuditRecord = {
       id: `audit-${randomUUID().slice(0, 8)}`,
       actionType: input.actionType,
@@ -29,11 +29,11 @@ export class AdminAuditRepository implements AdminAuditRepositoryPort, Resettabl
     return entry;
   }
 
-  listAll(): AdminAuditRecord[] {
+  async listAll(): Promise<AdminAuditRecord[]> {
     return [...this.records];
   }
 
-  listByTarget(targetId: string): AdminAuditRecord[] {
+  async listByTarget(targetId: string): Promise<AdminAuditRecord[]> {
     return this.records.filter((r) => r.targetId === targetId);
   }
 }

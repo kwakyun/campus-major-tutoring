@@ -22,14 +22,14 @@ export class DemandInsightsController {
 
   @Get("demand-insights")
   @UseGuards(SessionGuard)
-  getDemandInsights(
+  async getDemandInsights(
     @CurrentUser() user: SessionUser,
     @Query("lifeZoneId") lifeZoneId?: string,
-  ): DemandInsightList {
+  ): Promise<DemandInsightList> {
     if (!user.roles.includes("tutor")) {
       throw new DomainError("FORBIDDEN", "tutor 역할이 필요합니다.");
     }
-    this.subscriptions.requireProPlan(user.userId);
+    await this.subscriptions.requireProPlan(user.userId);
     return this.demandInsights.getInsights(lifeZoneId);
   }
 }

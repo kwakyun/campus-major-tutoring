@@ -2,7 +2,7 @@ import { Injectable, OnModuleInit } from "@nestjs/common";
 import { createHash, randomUUID } from "node:crypto";
 import { DomainError } from "../../common/errors";
 import { isPgErrorCode, isUuid, toIsoString, toPgUuid } from "../../common/persistence/pg-id.util";
-import { enqueuePgWrite, flushPgWrites } from "../../common/persistence/pg-write-queue";
+import { flushPgWrites } from "../../common/persistence/pg-write-queue";
 import { PgPoolService } from "../../common/persistence/postgres";
 import type { ResettableForTest } from "../../common/resettable";
 import type { NegotiationRepositoryPort } from "./negotiation.repository.port";
@@ -66,20 +66,6 @@ type ReadStateRow = {
   conversation_id: string;
   user_id: string;
   last_read_at: Date | string;
-}
-
-function toPgProposalStatus(status: ProposalStatus): PgProposalStatus {
-  switch (status) {
-    case "agreed":
-      return "ACCEPTED";
-    case "superseded":
-      return "SUPERSEDED";
-    case "rejected":
-      return "EXPIRED";
-    case "proposed":
-    default:
-      return "ACTIVE";
-  }
 }
 
 function fromPgProposalStatus(status: PgProposalStatus): ProposalStatus {
@@ -292,39 +278,94 @@ export class PgNegotiationRepository
     this.readStates.clear();
   }
 
-  markAgreed(conversationId: string, bookingId?: string): void {
+  async markAgreed(conversationId: string, bookingId?: string): Promise<void> {
+    const updatedAt = new Date().toISOString();
     const conv = this.conversations.get(conversationId);
-    if (!conv) return;
-    conv.status = "agreed";
-    if (bookingId) {
-      conv.bookingId = bookingId;
+    if (conv) {
+      conv.status = "agreed";
+      if (bookingId) {
+        conv.bookingId = bookingId;
+      }
+      conv.updatedAt = updatedAt;
     }
-    conv.updatedAt = new Date().toISOString();
 
-    enqueuePgWrite(this.pool, async () => {
+    if (this.pool.isEnabled()) {
       await this.pool.query(
         `UPDATE conversations
             SET status = 'agreed',
                 booking_id = COALESCE($2, booking_id),
                 updated_at = $3
           WHERE id = $1`,
-        [toPgUuid(conversationId), bookingId ? toPgUuid(bookingId) : null, conv.updatedAt],
+        [toPgUuid(conversationId), bookingId ? toPgUuid(bookingId) : null, updatedAt],
       );
-    });
+    }
   }
 
-  createConversation(
+  async createConversation(
     courseId: string,
     tutorId: string,
     learnerId: string,
     learningRequestId?: string,
     courseTitle?: string,
-  ): ConversationRecord {
+  ): Promise<ConversationRecord> {
     if (tutorId === learnerId) {
       throw new DomainError(
         "SELF_DEALING_NOT_ALLOWED",
         "자기 자신의 개설 수업과는 협의하거나 거래할 수 없습니다.",
       );
+    }
+
+    if (this.pool.isEnabled()) {
+      const pgCourseId = toPgUuid(courseId);
+      const pgLearnerId = toPgUuid(learnerId);
+      const existingRes = await this.pool.query<ConversationRow>(
+        `SELECT id, course_id, course_title, learning_request_id, tutor_id, learner_id,
+                current_proposal_id, current_version, booking_id, status, created_at, updated_at
+           FROM conversations
+          WHERE course_id = $1 AND learner_id = $2 AND status <> 'closed'
+          LIMIT 1`,
+        [pgCourseId, pgLearnerId],
+      );
+      if (existingRes.rows[0]) {
+        const existing = rowToConversation(existingRes.rows[0]);
+        if (courseTitle && !existing.courseTitle) {
+          existing.courseTitle = courseTitle;
+        }
+        this.conversations.set(existing.id, existing);
+        return existing;
+      }
+
+      const id = randomUUID();
+      const now = new Date().toISOString();
+      const conv: ConversationRecord = {
+        id,
+        courseId,
+        courseTitle,
+        learningRequestId,
+        tutorId,
+        learnerId,
+        currentVersion: 0,
+        status: "active",
+        createdAt: now,
+        updatedAt: now,
+      };
+      const welcomeMsg: ChatMessageRecord = {
+        id: randomUUID(),
+        conversationId: id,
+        senderId: "system",
+        senderRole: "system",
+        text: "협의방이 생성되었습니다. 수업 일정, 장소, 학습 범위 등을 협의하고 최종 제안서에 합의해주세요.",
+        createdAt: now,
+      };
+
+      await this.pool.withTransaction(async () => {
+        await this.persistConversation(conv);
+        await this.persistMessage(welcomeMsg);
+      });
+
+      this.conversations.set(id, conv);
+      this.messagesByConversation.set(id, [welcomeMsg]);
+      return conv;
     }
 
     for (const conv of this.conversations.values()) {
@@ -353,42 +394,65 @@ export class PgNegotiationRepository
 
     this.conversations.set(id, conv);
     this.messagesByConversation.set(id, []);
-
-    enqueuePgWrite(this.pool, async () => {
-      await this.persistConversation(conv);
-    });
-
-    this.addMessage(
+    await this.addMessage(
       id,
       "system",
       "system",
       "협의방이 생성되었습니다. 수업 일정, 장소, 학습 범위 등을 협의하고 최종 제안서에 합의해주세요.",
     );
-
     return conv;
   }
 
-  getConversation(id: string): ConversationRecord | undefined {
-    return this.conversations.get(id);
-  }
-
-  listConversationsByUser(userId: string): ConversationRecord[] {
-    return [...this.conversations.values()].filter(
-      (c) => c.learnerId === userId || c.tutorId === userId,
+  async getConversation(id: string): Promise<ConversationRecord | undefined> {
+    if (!this.pool.isEnabled()) {
+      return this.conversations.get(id);
+    }
+    const { rows } = await this.pool.query<ConversationRow>(
+      `SELECT id, course_id, course_title, learning_request_id, tutor_id, learner_id,
+              current_proposal_id, current_version, booking_id, status, created_at, updated_at
+         FROM conversations
+        WHERE id = $1
+        LIMIT 1`,
+      [toPgUuid(id)],
     );
+    const row = rows[0];
+    if (!row) return undefined;
+    const conv = rowToConversation(row);
+    this.conversations.set(conv.id, conv);
+    return conv;
   }
 
-  addMessage(
+  async listConversationsByUser(userId: string): Promise<ConversationRecord[]> {
+    if (!this.pool.isEnabled()) {
+      return [...this.conversations.values()].filter(
+        (c) => c.learnerId === userId || c.tutorId === userId,
+      );
+    }
+    const { rows } = await this.pool.query<ConversationRow>(
+      `SELECT id, course_id, course_title, learning_request_id, tutor_id, learner_id,
+              current_proposal_id, current_version, booking_id, status, created_at, updated_at
+         FROM conversations
+        WHERE learner_id = $1 OR tutor_id = $1
+        ORDER BY created_at ASC`,
+      [toPgUuid(userId)],
+    );
+    const items = rows.map(rowToConversation);
+    for (const conv of items) {
+      this.conversations.set(conv.id, conv);
+    }
+    return items;
+  }
+
+  async addMessage(
     conversationId: string,
     senderId: string,
     senderRole: "learner" | "tutor" | "system",
     text: string,
     proposalId?: string,
-  ): ChatMessageRecord {
+  ): Promise<ChatMessageRecord> {
     if (typeof text !== "string" || !text.trim() || text.length > 5000) {
       throw new DomainError("VALIDATION_ERROR", "메시지는 1~5000자로 입력해주세요.");
     }
-    const list = this.messagesByConversation.get(conversationId) ?? [];
     const now = new Date().toISOString();
     const msg: ChatMessageRecord = {
       id: randomUUID(),
@@ -399,6 +463,12 @@ export class PgNegotiationRepository
       proposalId,
       createdAt: now,
     };
+
+    if (this.pool.isEnabled()) {
+      await this.persistMessage(msg);
+    }
+
+    const list = this.messagesByConversation.get(conversationId) ?? [];
     list.push(msg);
     this.messagesByConversation.set(conversationId, list);
 
@@ -407,23 +477,35 @@ export class PgNegotiationRepository
       conv.updatedAt = now;
     }
 
-    enqueuePgWrite(this.pool, async () => {
-      await this.persistMessage(msg);
-    });
-
     return msg;
   }
 
-  getMessages(conversationId: string): ChatMessageRecord[] {
-    return this.messagesByConversation.get(conversationId) ?? [];
+  async getMessages(conversationId: string): Promise<ChatMessageRecord[]> {
+    if (!this.pool.isEnabled()) {
+      return this.messagesByConversation.get(conversationId) ?? [];
+    }
+    const { rows } = await this.pool.query<MessageRow>(
+      `SELECT id, conversation_id, sender_id, sender_role, text, proposal_id, created_at
+         FROM messages
+        WHERE conversation_id = $1
+        ORDER BY created_at ASC`,
+      [toPgUuid(conversationId)],
+    );
+    const items = rows.map(rowToMessage);
+    this.messagesByConversation.set(conversationId, items);
+    return items;
   }
 
-  createProposal(
+  async createProposal(
     conversationId: string,
     proposedBy: string,
     isTutor: boolean,
     input: CreateProposalInput,
-  ): ProposalRecord {
+  ): Promise<ProposalRecord> {
+    if (this.pool.isEnabled()) {
+      return this.createProposalPg(conversationId, proposedBy, isTutor, input);
+    }
+
     const conv = this.conversations.get(conversationId);
     if (!conv) {
       throw new DomainError("NOT_FOUND", "해당 협의방을 찾을 수 없습니다.");
@@ -473,11 +555,7 @@ export class PgNegotiationRepository
     conv.currentProposalId = proposalId;
     conv.updatedAt = now;
 
-    enqueuePgWrite(this.pool, async () => {
-      await this.persistCreateProposal(conv, proposal);
-    });
-
-    this.addMessage(
+    await this.addMessage(
       conversationId,
       proposedBy,
       isTutor ? "tutor" : "learner",
@@ -488,11 +566,36 @@ export class PgNegotiationRepository
     return proposal;
   }
 
-  getProposal(proposalId: string): ProposalRecord | undefined {
-    return this.proposals.get(proposalId);
+  async getProposal(proposalId: string): Promise<ProposalRecord | undefined> {
+    if (!this.pool.isEnabled()) {
+      return this.proposals.get(proposalId);
+    }
+    const { rows } = await this.pool.query<ProposalRow>(
+      `SELECT id, conversation_id, version, proposer_id, status, terms_json,
+              agreed_by_learner, agreed_by_tutor, scheduled_start, scheduled_end,
+              total_minutes, location, agreed_price_amount, learning_goal,
+              unit_breakdown_json, created_at
+         FROM proposals
+        WHERE id = $1
+        LIMIT 1`,
+      [toPgUuid(proposalId)],
+    );
+    const row = rows[0];
+    if (!row) return undefined;
+    const prop = rowToProposal(row);
+    this.proposals.set(prop.id, prop);
+    return prop;
   }
 
-  agreeProposal(proposalId: string, userId: string, isTutor: boolean): ProposalRecord {
+  async agreeProposal(
+    proposalId: string,
+    userId: string,
+    isTutor: boolean,
+  ): Promise<ProposalRecord> {
+    if (this.pool.isEnabled()) {
+      return this.agreeProposalPg(proposalId, userId, isTutor);
+    }
+
     const proposal = this.proposals.get(proposalId);
     if (!proposal) {
       throw new DomainError("NOT_FOUND", "해당 제안서를 찾을 수 없습니다.");
@@ -523,12 +626,8 @@ export class PgNegotiationRepository
       proposal.status = "agreed";
     }
 
-    enqueuePgWrite(this.pool, async () => {
-      await this.persistProposalState(proposal);
-    });
-
     if (proposal.status === "agreed") {
-      this.addMessage(
+      await this.addMessage(
         conv.id,
         "system",
         "system",
@@ -536,7 +635,7 @@ export class PgNegotiationRepository
         proposal.id,
       );
     } else {
-      this.addMessage(
+      await this.addMessage(
         conv.id,
         userId,
         isTutor ? "tutor" : "learner",
@@ -548,20 +647,19 @@ export class PgNegotiationRepository
     return proposal;
   }
 
-  markRead(
+  async markRead(
     conversationId: string,
     userId: string,
     readAt: string = new Date().toISOString(),
-  ): ChatReadStateRecord {
+  ): Promise<ChatReadStateRecord> {
     const key = `${conversationId}:${userId}`;
     const record: ChatReadStateRecord = {
       conversationId,
       userId,
       lastReadAt: readAt,
     };
-    this.readStates.set(key, record);
 
-    enqueuePgWrite(this.pool, async () => {
+    if (this.pool.isEnabled()) {
       await this.pool.query(
         `INSERT INTO chat_read_states (conversation_id, user_id, last_read_at, updated_at)
          VALUES ($1, $2, $3, now())
@@ -569,13 +667,35 @@ export class PgNegotiationRepository
          DO UPDATE SET last_read_at = EXCLUDED.last_read_at, updated_at = now()`,
         [toPgUuid(conversationId), toPgUuid(userId), readAt],
       );
-    });
+    }
 
+    this.readStates.set(key, record);
     return record;
   }
 
-  getReadState(conversationId: string, userId: string): ChatReadStateRecord | undefined {
-    return this.readStates.get(`${conversationId}:${userId}`);
+  async getReadState(
+    conversationId: string,
+    userId: string,
+  ): Promise<ChatReadStateRecord | undefined> {
+    if (!this.pool.isEnabled()) {
+      return this.readStates.get(`${conversationId}:${userId}`);
+    }
+    const { rows } = await this.pool.query<ReadStateRow>(
+      `SELECT conversation_id, user_id, last_read_at
+         FROM chat_read_states
+        WHERE conversation_id = $1 AND user_id = $2
+        LIMIT 1`,
+      [toPgUuid(conversationId), toPgUuid(userId)],
+    );
+    const row = rows[0];
+    if (!row) return undefined;
+    const state: ChatReadStateRecord = {
+      conversationId: row.conversation_id,
+      userId: row.user_id,
+      lastReadAt: toIsoString(row.last_read_at),
+    };
+    this.readStates.set(`${state.conversationId}:${state.userId}`, state);
+    return state;
   }
 
   private async persistConversation(conv: ConversationRecord): Promise<void> {
@@ -622,92 +742,7 @@ export class PgNegotiationRepository
     );
   }
 
-  private async persistCreateProposal(
-    conv: ConversationRecord,
-    proposal: ProposalRecord,
-  ): Promise<void> {
-    const termsJson: Record<string, unknown> = {
-      scheduledStart: proposal.scheduledStart,
-      scheduledEnd: proposal.scheduledEnd,
-      totalMinutes: proposal.totalMinutes,
-      location: proposal.location,
-      agreedPriceAmount: proposal.agreedPriceAmount,
-      learningGoal: proposal.learningGoal,
-      unitBreakdown: proposal.unitBreakdown,
-    };
-    const termsHash = computeTermsHash(termsJson);
-    const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString();
-
-    await this.pool.withTransaction(async () => {
-      await this.pool.query(
-        `UPDATE proposals
-            SET status = 'SUPERSEDED'::proposal_status
-          WHERE conversation_id = $1 AND status = 'ACTIVE'::proposal_status`,
-        [toPgUuid(conv.id)],
-      );
-
-      await this.pool.query(
-        `INSERT INTO proposals (
-           id, conversation_id, version, proposer_id, status, terms_hash, terms_json,
-           expires_at, agreed_by_learner, agreed_by_tutor, scheduled_start, scheduled_end,
-           total_minutes, location, agreed_price_amount, learning_goal, unit_breakdown_json,
-           created_at
-         ) VALUES (
-           $1, $2, $3, $4, $5::proposal_status, $6, $7::jsonb,
-           $8, $9, $10, $11, $12,
-           $13, $14, $15, $16, $17::jsonb,
-           $18
-         )`,
-        [
-          toPgUuid(proposal.id),
-          toPgUuid(proposal.conversationId),
-          proposal.version,
-          toPgUuid(proposal.proposedBy),
-          toPgProposalStatus(proposal.status),
-          termsHash,
-          JSON.stringify(termsJson),
-          expiresAt,
-          proposal.agreedByLearner,
-          proposal.agreedByTutor,
-          proposal.scheduledStart,
-          proposal.scheduledEnd,
-          proposal.totalMinutes,
-          proposal.location,
-          proposal.agreedPriceAmount,
-          proposal.learningGoal,
-          JSON.stringify(proposal.unitBreakdown),
-          proposal.createdAt,
-        ],
-      );
-
-      await this.pool.query(
-        `UPDATE conversations
-            SET current_proposal_id = $2,
-                current_version = $3,
-                updated_at = $4
-          WHERE id = $1`,
-        [toPgUuid(conv.id), toPgUuid(proposal.id), proposal.version, proposal.createdAt],
-      );
-    });
-  }
-
-  private async persistProposalState(proposal: ProposalRecord): Promise<void> {
-    await this.pool.query(
-      `UPDATE proposals
-          SET agreed_by_learner = $2,
-              agreed_by_tutor = $3,
-              status = $4::proposal_status
-        WHERE id = $1`,
-      [
-        toPgUuid(proposal.id),
-        proposal.agreedByLearner,
-        proposal.agreedByTutor,
-        toPgProposalStatus(proposal.status),
-      ],
-    );
-  }
-
-  /** 네이티브 async PG 협의방 생성. */
+  /** 네이티브 async PG 협의방 생성 별칭 (기존 테스트 호환). */
   async createConversationAsync(
     courseId: string,
     tutorId: string,
@@ -715,38 +750,13 @@ export class PgNegotiationRepository
     learningRequestId?: string,
     courseTitle?: string,
   ): Promise<ConversationRecord> {
-    if (tutorId === learnerId) {
-      throw new DomainError(
-        "SELF_DEALING_NOT_ALLOWED",
-        "자기 자신의 개설 수업과는 협의하거나 거래할 수 없습니다.",
-      );
-    }
-
-    const pgCourseId = toPgUuid(courseId);
-    const pgLearnerId = toPgUuid(learnerId);
-    const existingRes = await this.pool.query<ConversationRow>(
-      `SELECT id, course_id, course_title, learning_request_id, tutor_id, learner_id,
-              current_proposal_id, current_version, booking_id, status, created_at, updated_at
-         FROM conversations
-        WHERE course_id = $1 AND learner_id = $2 AND status <> 'closed'
-        LIMIT 1`,
-      [pgCourseId, pgLearnerId],
-    );
-    if (existingRes.rows[0]) {
-      const existing = rowToConversation(existingRes.rows[0]);
-      this.conversations.set(existing.id, existing);
-      return existing;
-    }
-
-    const conv = this.createConversation(courseId, tutorId, learnerId, learningRequestId, courseTitle);
-    await this.waitForPendingWrites();
-    return conv;
+    return this.createConversation(courseId, tutorId, learnerId, learningRequestId, courseTitle);
   }
 
   /**
    * 네이티브 async PG 제안서 생성 (대화방 행 잠금 FOR UPDATE로 이전 ACTIVE 제안을 원자적 SUPERSEDED 전이).
    */
-  async createProposalAsync(
+  private async createProposalPg(
     conversationId: string,
     proposedBy: string,
     isTutor: boolean,
@@ -903,7 +913,7 @@ export class PgNegotiationRepository
    * conversations/proposals 행을 FOR UPDATE로 잠그고, 이미 ACCEPTED(agreed)된 제안의
    * 중복 수락은 409 CONDITION_NOT_MET로 거절해 동시 수락 시 정확히 1건만 AGREED가 된다.
    */
-  async agreeProposalAsync(
+  private async agreeProposalPg(
     proposalId: string,
     userId: string,
     isTutor: boolean,
@@ -1022,30 +1032,28 @@ export class PgNegotiationRepository
     }
   }
 
+  async createProposalAsync(
+    conversationId: string,
+    proposedBy: string,
+    isTutor: boolean,
+    input: CreateProposalInput,
+  ): Promise<ProposalRecord> {
+    return this.createProposal(conversationId, proposedBy, isTutor, input);
+  }
+
+  async agreeProposalAsync(
+    proposalId: string,
+    userId: string,
+    isTutor: boolean,
+  ): Promise<ProposalRecord> {
+    return this.agreeProposal(proposalId, userId, isTutor);
+  }
+
   async getProposalAsync(proposalId: string): Promise<ProposalRecord | undefined> {
-    if (!isUuid(proposalId)) return undefined;
-    const { rows } = await this.pool.query<ProposalRow>(
-      `SELECT id, conversation_id, version, proposer_id, status, terms_json,
-              agreed_by_learner, agreed_by_tutor, scheduled_start, scheduled_end,
-              total_minutes, location, agreed_price_amount, learning_goal,
-              unit_breakdown_json, created_at
-         FROM proposals
-        WHERE id = $1
-        LIMIT 1`,
-      [proposalId],
-    );
-    return rows[0] ? rowToProposal(rows[0]) : undefined;
+    return this.getProposal(proposalId);
   }
 
   async getMessagesAsync(conversationId: string): Promise<ChatMessageRecord[]> {
-    if (!isUuid(conversationId)) return [];
-    const { rows } = await this.pool.query<MessageRow>(
-      `SELECT id, conversation_id, sender_id, sender_role, text, proposal_id, created_at
-         FROM messages
-        WHERE conversation_id = $1
-        ORDER BY created_at ASC`,
-      [conversationId],
-    );
-    return rows.map(rowToMessage);
+    return this.getMessages(conversationId);
   }
 }

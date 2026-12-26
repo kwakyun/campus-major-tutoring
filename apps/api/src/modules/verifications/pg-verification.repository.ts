@@ -1,7 +1,7 @@
 import { Injectable, OnModuleInit } from "@nestjs/common";
 import { randomUUID } from "node:crypto";
 import { isUuid, toIsoOrNull, toIsoString, toPgUuid } from "../../common/persistence/pg-id.util";
-import { enqueuePgWrite, flushPgWrites } from "../../common/persistence/pg-write-queue";
+import { flushPgWrites } from "../../common/persistence/pg-write-queue";
 import { PgPoolService } from "../../common/persistence/postgres";
 import type { ResettableForTest } from "../../common/resettable";
 import type {
@@ -21,7 +21,7 @@ type VerificationRow = {
   reviewed_at: Date | string | null;
   rejection_reason: string | null;
   created_at: Date | string;
-}
+};
 
 function rowToRecord(row: VerificationRow): VerificationRecord {
   return {
@@ -82,7 +82,11 @@ export class PgVerificationRepository
     this.records.clear();
   }
 
-  create(userId: string, type: VerificationType, evidenceKey: string): VerificationRecord {
+  async create(
+    userId: string,
+    type: VerificationType,
+    evidenceKey: string,
+  ): Promise<VerificationRecord> {
     const record: VerificationRecord = {
       id: randomUUID(),
       userId,
@@ -94,47 +98,117 @@ export class PgVerificationRepository
       rejectionReason: null,
       createdAt: new Date().toISOString(),
     };
-    this.records.set(record.id, record);
-
-    enqueuePgWrite(this.pool, async () => {
+    if (this.pool.isEnabled()) {
       await this.persistCreate(record);
-    });
-
+    }
+    this.records.set(record.id, record);
     return record;
   }
 
-  listByUser(userId: string): VerificationRecord[] {
-    return [...this.records.values()].filter((r) => r.userId === userId);
+  async listByUser(userId: string): Promise<VerificationRecord[]> {
+    if (!this.pool.isEnabled()) {
+      return [...this.records.values()].filter((r) => r.userId === userId);
+    }
+    if (!isUuid(userId)) {
+      return [...this.records.values()].filter((r) => r.userId === userId);
+    }
+    const { rows } = await this.pool.query<VerificationRow>(
+      `SELECT id, user_id, type, status, evidence_key, reviewed_by,
+              reviewed_at, rejection_reason, created_at
+         FROM verifications
+        WHERE user_id = $1
+        ORDER BY created_at ASC`,
+      [toPgUuid(userId)],
+    );
+    const items = rows.map(rowToRecord);
+    for (const rec of items) {
+      this.records.set(rec.id, rec);
+    }
+    return items;
   }
 
-  findById(id: string): VerificationRecord | undefined {
-    return this.records.get(id);
+  async findById(id: string): Promise<VerificationRecord | undefined> {
+    if (!this.pool.isEnabled() || !isUuid(id)) {
+      return this.records.get(id);
+    }
+    const { rows } = await this.pool.query<VerificationRow>(
+      `SELECT id, user_id, type, status, evidence_key, reviewed_by,
+              reviewed_at, rejection_reason, created_at
+         FROM verifications
+        WHERE id = $1
+        LIMIT 1`,
+      [toPgUuid(id)],
+    );
+    const row = rows[0];
+    if (!row) return undefined;
+    const rec = rowToRecord(row);
+    this.records.set(rec.id, rec);
+    return rec;
   }
 
-  listAll(status?: VerificationStatus): VerificationRecord[] {
-    const all = [...this.records.values()];
-    return status ? all.filter((r) => r.status === status) : all;
+  async listAll(status?: VerificationStatus): Promise<VerificationRecord[]> {
+    if (!this.pool.isEnabled()) {
+      const all = [...this.records.values()];
+      return status ? all.filter((r) => r.status === status) : all;
+    }
+    const { rows } = status
+      ? await this.pool.query<VerificationRow>(
+          `SELECT id, user_id, type, status, evidence_key, reviewed_by,
+                  reviewed_at, rejection_reason, created_at
+             FROM verifications
+            WHERE status = $1::verification_status
+            ORDER BY created_at ASC`,
+          [status],
+        )
+      : await this.pool.query<VerificationRow>(
+          `SELECT id, user_id, type, status, evidence_key, reviewed_by,
+                  reviewed_at, rejection_reason, created_at
+             FROM verifications
+            ORDER BY created_at ASC`,
+        );
+    const items = rows.map(rowToRecord);
+    for (const rec of items) {
+      this.records.set(rec.id, rec);
+    }
+    return items;
   }
 
-  updateReview(
+  async updateReview(
     id: string,
     reviewerId: string,
     decision: "verified" | "rejected",
     rejectionReason?: string | null,
-  ): VerificationRecord | undefined {
-    const record = this.records.get(id);
-    if (!record) return undefined;
+  ): Promise<VerificationRecord | undefined> {
+    const reviewedAt = new Date().toISOString();
+    const resolvedReason = decision === "rejected" ? (rejectionReason ?? null) : null;
 
-    record.status = decision;
-    record.reviewedBy = reviewerId;
-    record.reviewedAt = new Date().toISOString();
-    record.rejectionReason = decision === "rejected" ? (rejectionReason ?? null) : null;
+    if (!this.pool.isEnabled()) {
+      const record = this.records.get(id);
+      if (!record) return undefined;
+      record.status = decision;
+      record.reviewedBy = reviewerId;
+      record.reviewedAt = reviewedAt;
+      record.rejectionReason = resolvedReason;
+      return record;
+    }
 
-    enqueuePgWrite(this.pool, async () => {
-      await this.persistReview(record);
-    });
-
-    return record;
+    if (!isUuid(id)) return undefined;
+    const { rows } = await this.pool.query<VerificationRow>(
+      `UPDATE verifications
+          SET status = $2::verification_status,
+              reviewed_by = $3,
+              reviewed_at = $4,
+              rejection_reason = $5
+        WHERE id = $1
+        RETURNING id, user_id, type, status, evidence_key, reviewed_by,
+                  reviewed_at, rejection_reason, created_at`,
+      [toPgUuid(id), decision, toPgUuid(reviewerId), reviewedAt, resolvedReason],
+    );
+    const row = rows[0];
+    if (!row) return undefined;
+    const rec = rowToRecord(row);
+    this.records.set(rec.id, rec);
+    return rec;
   }
 
   private async persistCreate(record: VerificationRecord): Promise<void> {
@@ -156,69 +230,20 @@ export class PgVerificationRepository
     );
   }
 
-  private async persistReview(record: VerificationRecord): Promise<void> {
-    await this.pool.query(
-      `UPDATE verifications
-          SET status = $2::verification_status,
-              reviewed_by = $3,
-              reviewed_at = $4,
-              rejection_reason = $5
-        WHERE id = $1`,
-      [
-        toPgUuid(record.id),
-        record.status,
-        record.reviewedBy ? toPgUuid(record.reviewedBy) : null,
-        record.reviewedAt ?? new Date().toISOString(),
-        record.rejectionReason,
-      ],
-    );
-  }
-
   async createAsync(
     userId: string,
     type: VerificationType,
     evidenceKey: string,
   ): Promise<VerificationRecord> {
-    const record: VerificationRecord = {
-      id: randomUUID(),
-      userId,
-      type,
-      status: "pending",
-      evidenceKey,
-      reviewedBy: null,
-      reviewedAt: null,
-      rejectionReason: null,
-      createdAt: new Date().toISOString(),
-    };
-    await this.persistCreate(record);
-    this.records.set(record.id, record);
-    return record;
+    return this.create(userId, type, evidenceKey);
   }
 
   async listByUserAsync(userId: string): Promise<VerificationRecord[]> {
-    if (!isUuid(userId)) return [];
-    const { rows } = await this.pool.query<VerificationRow>(
-      `SELECT id, user_id, type, status, evidence_key, reviewed_by,
-              reviewed_at, rejection_reason, created_at
-         FROM verifications
-        WHERE user_id = $1
-        ORDER BY created_at ASC`,
-      [userId],
-    );
-    return rows.map(rowToRecord);
+    return this.listByUser(userId);
   }
 
   async findByIdAsync(id: string): Promise<VerificationRecord | undefined> {
-    if (!isUuid(id)) return undefined;
-    const { rows } = await this.pool.query<VerificationRow>(
-      `SELECT id, user_id, type, status, evidence_key, reviewed_by,
-              reviewed_at, rejection_reason, created_at
-         FROM verifications
-        WHERE id = $1
-        LIMIT 1`,
-      [id],
-    );
-    return rows[0] ? rowToRecord(rows[0]) : undefined;
+    return this.findById(id);
   }
 
   async updateReviewAsync(
@@ -227,24 +252,6 @@ export class PgVerificationRepository
     decision: "verified" | "rejected",
     rejectionReason?: string | null,
   ): Promise<VerificationRecord | undefined> {
-    if (!isUuid(id)) return undefined;
-    const reviewedAt = new Date().toISOString();
-    const resolvedReason = decision === "rejected" ? (rejectionReason ?? null) : null;
-    const { rows } = await this.pool.query<VerificationRow>(
-      `UPDATE verifications
-          SET status = $2::verification_status,
-              reviewed_by = $3,
-              reviewed_at = $4,
-              rejection_reason = $5
-        WHERE id = $1
-        RETURNING id, user_id, type, status, evidence_key, reviewed_by,
-                  reviewed_at, rejection_reason, created_at`,
-      [id, decision, toPgUuid(reviewerId), reviewedAt, resolvedReason],
-    );
-    const row = rows[0];
-    if (!row) return undefined;
-    const rec = rowToRecord(row);
-    this.records.set(rec.id, rec);
-    return rec;
+    return this.updateReview(id, reviewerId, decision, rejectionReason);
   }
 }

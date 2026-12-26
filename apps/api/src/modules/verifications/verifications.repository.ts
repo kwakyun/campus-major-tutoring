@@ -40,7 +40,7 @@ export class VerificationsRepository implements VerificationRepositoryPort, Rese
     }
   }
 
-  create(userId: string, type: VerificationType, evidenceKey: string): VerificationRecord {
+  async create(userId: string, type: VerificationType, evidenceKey: string): Promise<VerificationRecord> {
     const record: VerificationRecord = {
       id: `verification-${this.seq++}`,
       userId,
@@ -56,25 +56,25 @@ export class VerificationsRepository implements VerificationRepositoryPort, Rese
     return record;
   }
 
-  listByUser(userId: string): VerificationRecord[] {
+  async listByUser(userId: string): Promise<VerificationRecord[]> {
     return this.records.filter((r) => r.userId === userId);
   }
 
-  findById(id: string): VerificationRecord | undefined {
+  async findById(id: string): Promise<VerificationRecord | undefined> {
     return this.records.find((r) => r.id === id);
   }
 
-  listAll(status?: VerificationStatus): VerificationRecord[] {
+  async listAll(status?: VerificationStatus): Promise<VerificationRecord[]> {
     if (!status) return [...this.records];
     return this.records.filter((r) => r.status === status);
   }
 
-  updateReview(
+  async updateReview(
     id: string,
     reviewerId: string,
     decision: "verified" | "rejected",
     rejectionReason?: string | null,
-  ): VerificationRecord | undefined {
+  ): Promise<VerificationRecord | undefined> {
     const record = this.records.find((r) => r.id === id);
     if (!record) return undefined;
 

@@ -553,7 +553,7 @@ describe("V4 최종 W3 전 구간 통합 E2E (탐색·예약·결제·후기 / A
       }
     }
 
-    const activeSnapshot = badgeLedgerService.computeAndSaveSnapshot("2027-S1", badgeAdmin.userId, {
+    const activeSnapshot = await badgeLedgerService.computeAndSaveSnapshot("2027-S1", badgeAdmin.userId, {
       rehearsal: false,
       reason: "W3 32명 활성 시즌 통합 검증",
       activitiesOverride: activeActivities,

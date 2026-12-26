@@ -2,7 +2,7 @@ import { Injectable, OnModuleInit } from "@nestjs/common";
 import { randomUUID } from "node:crypto";
 import { DomainError } from "../../common/errors";
 import { isPgErrorCode, toIsoOrNull, toIsoString, toPgUuid } from "../../common/persistence/pg-id.util";
-import { enqueuePgWrite, flushPgWrites } from "../../common/persistence/pg-write-queue";
+import { flushPgWrites } from "../../common/persistence/pg-write-queue";
 import { PgPoolService } from "../../common/persistence/postgres";
 import type { ResettableForTest } from "../../common/resettable";
 import type { PaymentMethod } from "../billing/billing.types";
@@ -202,62 +202,137 @@ export class PgBookingRepository
     this.occupations = [];
   }
 
-  save(booking: BookingRecord): void {
-    this.bookings.set(booking.id, { ...booking });
+  async save(booking: BookingRecord): Promise<void> {
     const snapshot = { ...booking };
-
-    enqueuePgWrite(this.pool, async () => {
+    if (this.pool.isEnabled()) {
       await this.persistSaveBooking(snapshot);
-    });
+    }
+    this.bookings.set(snapshot.id, snapshot);
   }
 
-  findById(id: string): BookingRecord | undefined {
-    return this.bookings.get(id);
+  async findById(id: string): Promise<BookingRecord | undefined> {
+    if (!this.pool.isEnabled()) {
+      return this.bookings.get(id);
+    }
+    const { rows } = await this.pool.query<BookingRow>(
+      `SELECT id, external_id, accepted_proposal_id, conversation_id, course_id,
+              tutor_id, learner_id, scheduled_start, scheduled_end, total_minutes,
+              location, agreed_price_amount, learning_goal, status, payment_method,
+              receipt_no, paid_at, completed_at, canceled_at, cancel_reason,
+              freelancer_notice_accepted, terms_snapshot_json, created_at, updated_at
+         FROM bookings
+        WHERE id = $1 OR external_id = $2
+        LIMIT 1`,
+      [toPgUuid(id), id],
+    );
+    const row = rows[0];
+    if (!row) return undefined;
+    const rec = rowToBooking(row);
+    this.bookings.set(rec.id, rec);
+    return rec;
   }
 
-  findByConversationAndProposal(
+  async findByConversationAndProposal(
     conversationId: string,
     proposalId: string,
-  ): BookingRecord | undefined {
-    for (const b of this.bookings.values()) {
-      if (b.conversationId === conversationId && b.proposalId === proposalId) return b;
+  ): Promise<BookingRecord | undefined> {
+    if (!this.pool.isEnabled()) {
+      for (const b of this.bookings.values()) {
+        if (b.conversationId === conversationId && b.proposalId === proposalId) return b;
+      }
+      return undefined;
     }
-    return undefined;
-  }
-
-  listByUser(userId: string): BookingRecord[] {
-    return [...this.bookings.values()]
-      .filter((b) => b.learnerId === userId || b.tutorId === userId)
-      .sort((a, b) => new Date(a.scheduledStart).getTime() - new Date(b.scheduledStart).getTime());
-  }
-
-  listAll(): BookingRecord[] {
-    return [...this.bookings.values()].sort(
-      (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
+    const { rows } = await this.pool.query<BookingRow>(
+      `SELECT id, external_id, accepted_proposal_id, conversation_id, course_id,
+              tutor_id, learner_id, scheduled_start, scheduled_end, total_minutes,
+              location, agreed_price_amount, learning_goal, status, payment_method,
+              receipt_no, paid_at, completed_at, canceled_at, cancel_reason,
+              freelancer_notice_accepted, terms_snapshot_json, created_at, updated_at
+         FROM bookings
+        WHERE conversation_id = $1 AND accepted_proposal_id = $2
+        LIMIT 1`,
+      [toPgUuid(conversationId), toPgUuid(proposalId)],
     );
+    const row = rows[0];
+    if (!row) return undefined;
+    const rec = rowToBooking(row);
+    this.bookings.set(rec.id, rec);
+    return rec;
   }
 
-  listOccupationsByTutor(tutorId: string): TimeSlotOccupation[] {
-    return this.occupations.filter((o) => o.tutorId === tutorId);
+  async listByUser(userId: string): Promise<BookingRecord[]> {
+    if (!this.pool.isEnabled()) {
+      return [...this.bookings.values()]
+        .filter((b) => b.learnerId === userId || b.tutorId === userId)
+        .sort((a, b) => new Date(a.scheduledStart).getTime() - new Date(b.scheduledStart).getTime());
+    }
+    const pgUserId = toPgUuid(userId);
+    const { rows } = await this.pool.query<BookingRow>(
+      `SELECT id, external_id, accepted_proposal_id, conversation_id, course_id,
+              tutor_id, learner_id, scheduled_start, scheduled_end, total_minutes,
+              location, agreed_price_amount, learning_goal, status, payment_method,
+              receipt_no, paid_at, completed_at, canceled_at, cancel_reason,
+              freelancer_notice_accepted, terms_snapshot_json, created_at, updated_at
+         FROM bookings
+        WHERE learner_id = $1 OR tutor_id = $1
+        ORDER BY scheduled_start ASC`,
+      [pgUserId],
+    );
+    const items = rows.map(rowToBooking);
+    for (const rec of items) {
+      this.bookings.set(rec.id, rec);
+    }
+    return items;
   }
 
-  addOccupation(occupation: TimeSlotOccupation): void {
-    this.occupations.push({ ...occupation });
+  async listAll(): Promise<BookingRecord[]> {
+    if (!this.pool.isEnabled()) {
+      return [...this.bookings.values()].sort(
+        (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
+      );
+    }
+    const { rows } = await this.pool.query<BookingRow>(
+      `SELECT id, external_id, accepted_proposal_id, conversation_id, course_id,
+              tutor_id, learner_id, scheduled_start, scheduled_end, total_minutes,
+              location, agreed_price_amount, learning_goal, status, payment_method,
+              receipt_no, paid_at, completed_at, canceled_at, cancel_reason,
+              freelancer_notice_accepted, terms_snapshot_json, created_at, updated_at
+         FROM bookings
+        ORDER BY created_at DESC`,
+    );
+    return rows.map(rowToBooking);
+  }
+
+  async listOccupationsByTutor(tutorId: string): Promise<TimeSlotOccupation[]> {
+    if (!this.pool.isEnabled()) {
+      return this.occupations.filter((o) => o.tutorId === tutorId);
+    }
+    const { rows } = await this.pool.query<HoldRow>(
+      `SELECT id, external_id, tutor_id, course_id, learner_id, booking_id,
+              booking_external_id, start_at, end_at, start_raw, end_raw
+         FROM booking_time_holds
+        WHERE tutor_id = $1
+        ORDER BY start_at ASC`,
+      [toPgUuid(tutorId)],
+    );
+    return rows.map(rowToOccupation);
+  }
+
+  async addOccupation(occupation: TimeSlotOccupation): Promise<void> {
     const snapshot = { ...occupation };
-
-    enqueuePgWrite(this.pool, async () => {
+    if (this.pool.isEnabled()) {
       await this.persistAddOccupation(snapshot);
-    });
+    }
+    this.occupations.push(snapshot);
   }
 
-  releaseOccupationByBooking(bookingId: string): void {
-    this.occupations = this.occupations.filter((o) => o.bookingId !== bookingId);
-
-    enqueuePgWrite(this.pool, async () => {
+  async releaseOccupationByBooking(bookingId: string): Promise<void> {
+    if (this.pool.isEnabled()) {
       await this.pool.query(`DELETE FROM booking_time_holds WHERE booking_id = $1`, [
         toPgUuid(bookingId),
       ]);
-    });
+    }
+    this.occupations = this.occupations.filter((o) => o.bookingId !== bookingId);
   }
 
   private async persistSaveBooking(booking: BookingRecord): Promise<void> {
@@ -360,19 +435,71 @@ export class PgBookingRepository
    * 동일 튜터의 동시 예약 요청을 pg_advisory_xact_lock으로 직렬화하고,
    * 1:N 정원·동일 학생 중복·타 수업 시간 충돌을 DB 레벨에서 원자적으로 검증·기록한다.
    */
-  async reserveSlotAndSaveBookingAsync(
+  async reserveSlotAndSaveBooking(
     booking: BookingRecord,
     capacityOverride?: number,
   ): Promise<{ booking: BookingRecord; occupation: TimeSlotOccupation }> {
+    const requestedStartMs = new Date(booking.scheduledStart).getTime();
+    const requestedEndMs = new Date(booking.scheduledEnd).getTime();
+
+    if (!this.pool.isEnabled()) {
+      const capacity = capacityOverride ?? 1;
+      const tutorOccupations = this.occupations.filter((o) => o.tutorId === booking.tutorId);
+      const sameSlot: TimeSlotOccupation[] = [];
+      const otherHolds: TimeSlotOccupation[] = [];
+      for (const occ of tutorOccupations) {
+        const startMs = Date.parse(occ.start);
+        const endMs = Date.parse(occ.end);
+        if (
+          occ.courseId === booking.courseId &&
+          startMs === requestedStartMs &&
+          endMs === requestedEndMs
+        ) {
+          sameSlot.push(occ);
+        } else {
+          otherHolds.push(occ);
+        }
+      }
+      const hasOtherConflict = otherHolds.some((occ) => {
+        const startMs = Date.parse(occ.start);
+        const endMs = Date.parse(occ.end);
+        return startMs < requestedEndMs && requestedStartMs < endMs;
+      });
+      if (hasOtherConflict) {
+        throw new DomainError(
+          "SCHEDULE_CONFLICT",
+          "교육자의 해당 시간대에 이미 다른 예약이 확정되어 있어 시간을 점유할 수 없습니다.",
+        );
+      }
+      if (sameSlot.some((occ) => occ.learnerId === booking.learnerId)) {
+        throw new DomainError("CONDITION_NOT_MET", "이미 해당 회차에 예약한 학습자입니다.");
+      }
+      if (capacity <= 1 && sameSlot.length >= 1) {
+        throw new DomainError(
+          "SCHEDULE_CONFLICT",
+          "교육자의 해당 시간대에 이미 다른 예약이 확정되어 있어 시간을 점유할 수 없습니다.",
+        );
+      }
+      if (sameSlot.length >= capacity) {
+        throw new DomainError("CONDITION_NOT_MET", `수업 정원(${capacity}명)이 모두 마감되었습니다.`);
+      }
+      const occupation: TimeSlotOccupation = {
+        id: randomUUID(),
+        tutorId: booking.tutorId,
+        courseId: booking.courseId,
+        learnerId: booking.learnerId,
+        bookingId: booking.id,
+        start: booking.scheduledStart,
+        end: booking.scheduledEnd,
+      };
+      this.bookings.set(booking.id, { ...booking });
+      this.occupations.push(occupation);
+      return { booking: { ...booking }, occupation };
+    }
+
     const pgTutorId = toPgUuid(booking.tutorId);
     const pgCourseId = toPgUuid(booking.courseId);
     const pgLearnerId = toPgUuid(booking.learnerId);
-    const requestedInterval = {
-      startAt: new Date(booking.scheduledStart),
-      endAt: new Date(booking.scheduledEnd),
-    };
-    const requestedStartMs = requestedInterval.startAt.getTime();
-    const requestedEndMs = requestedInterval.endAt.getTime();
 
     try {
       return await this.pool.withTransaction(async () => {
@@ -461,35 +588,23 @@ export class PgBookingRepository
     }
   }
 
+  async reserveSlotAndSaveBookingAsync(
+    booking: BookingRecord,
+    capacityOverride?: number,
+  ): Promise<{ booking: BookingRecord; occupation: TimeSlotOccupation }> {
+    return this.reserveSlotAndSaveBooking(booking, capacityOverride);
+  }
+
   async findByIdAsync(id: string): Promise<BookingRecord | undefined> {
-    const { rows } = await this.pool.query<BookingRow>(
-      `SELECT id, external_id, accepted_proposal_id, conversation_id, course_id,
-              tutor_id, learner_id, scheduled_start, scheduled_end, total_minutes,
-              location, agreed_price_amount, learning_goal, status, payment_method,
-              receipt_no, paid_at, completed_at, canceled_at, cancel_reason,
-              freelancer_notice_accepted, terms_snapshot_json, created_at, updated_at
-         FROM bookings
-        WHERE id = $1 OR external_id = $2
-        LIMIT 1`,
-      [toPgUuid(id), id],
-    );
-    const row = rows[0];
-    if (!row) return undefined;
-    const rec = rowToBooking(row);
-    this.bookings.set(rec.id, rec);
-    return rec;
+    return this.findById(id);
   }
 
   async saveAsync(booking: BookingRecord): Promise<BookingRecord> {
-    await this.persistSaveBooking(booking);
-    this.bookings.set(booking.id, { ...booking });
+    await this.save(booking);
     return { ...booking };
   }
 
   async releaseOccupationByBookingAsync(bookingId: string): Promise<void> {
-    await this.pool.query(`DELETE FROM booking_time_holds WHERE booking_id = $1`, [
-      toPgUuid(bookingId),
-    ]);
-    this.occupations = this.occupations.filter((o) => o.bookingId !== bookingId);
+    await this.releaseOccupationByBooking(bookingId);
   }
 }
