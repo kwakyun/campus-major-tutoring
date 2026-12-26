@@ -173,10 +173,10 @@ function ChatRoomPageContent() {
   if (!authLoading && !user) {
     return (
       <div className="cmt-empty-state" style={{ marginTop: "40px" }}>
-        <h2 style={{ fontSize: "1.2rem", fontWeight: 800, color: "var(--charcoal-deep)", margin: 0 }}>
+        <h2 style={{ fontSize: "1.2rem", fontWeight: 700, color: "var(--ink)", margin: 0 }}>
           로그인이 필요합니다
         </h2>
-        <p style={{ color: "var(--text-muted)", fontSize: "0.92rem", margin: 0 }}>
+        <p style={{ color: "var(--ink-2)", fontSize: "0.92rem", margin: 0 }}>
           1:1 협의방에 입장하려면 먼저 로그인해주세요.
         </p>
         <Link href={`/login?next=${encodeURIComponent(`/chat/${chatId}`)}`}>
@@ -188,7 +188,7 @@ function ChatRoomPageContent() {
 
   if (isLoading) {
     return (
-      <div style={{ padding: "60px 0", textAlign: "center", color: "var(--text-muted)" }}>
+      <div style={{ padding: "60px 0", textAlign: "center", color: "var(--ink-2)" }}>
         협의방 대화와 제안서를 불러오는 중입니다...
       </div>
     );
@@ -227,7 +227,7 @@ function ChatRoomPageContent() {
           justifyContent: "space-between",
           gap: "12px",
           paddingBottom: "16px",
-          borderBottom: "1px solid var(--border-subtle)",
+          borderBottom: "1px solid var(--line)",
           flexWrap: "wrap",
         }}
       >
@@ -235,8 +235,8 @@ function ChatRoomPageContent() {
           <Link
             href="/chat"
             style={{
-              background: "var(--bg-ivory)",
-              color: "var(--charcoal-deep)",
+              background: "var(--surface-subtle)",
+              color: "var(--ink)",
               width: "36px",
               height: "36px",
               borderRadius: "50%",
@@ -255,22 +255,22 @@ function ChatRoomPageContent() {
 
           <div>
             <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
-              <span style={{ fontSize: "1rem", fontWeight: 800, color: "var(--charcoal-deep)" }}>
+              <span style={{ fontSize: "1rem", fontWeight: 700, color: "var(--ink)" }}>
                 {counterpartName}
               </span>
               {!isTutor && <VerificationBadges badges={tutorBadges} />}
               {!isTutor && <FreelancerNotice variant="badge" />}
             </div>
             <div style={{ display: "flex", alignItems: "center", gap: "6px", marginTop: "2px" }}>
-              <span style={{ fontSize: "0.8rem", color: "var(--text-muted)", fontWeight: 600 }}>
+              <span style={{ fontSize: "0.8rem", color: "var(--ink-2)", fontWeight: 600 }}>
                 {conversation?.courseTitle ?? "1:1 전공 협의"}
               </span>
-              <span style={{ color: "var(--text-dim)" }}>·</span>
+              <span style={{ color: "var(--ink-3)" }}>·</span>
               <span
                 style={{
                   fontSize: "0.78rem",
-                  fontWeight: 700,
-                  color: isAgreed ? "var(--tone-positive-text)" : "var(--primary-olive)",
+                  fontWeight: 600,
+                  color: isAgreed ? "var(--positive)" : "var(--accent)",
                 }}
               >
                 {conversation?.status === "agreed"
@@ -320,8 +320,8 @@ function ChatRoomPageContent() {
                 key={m.id}
                 style={{
                   alignSelf: "center",
-                  background: "var(--bg-ivory)",
-                  color: "var(--text-muted)",
+                  background: "var(--surface-subtle)",
+                  color: "var(--ink-2)",
                   padding: "6px 14px",
                   borderRadius: "var(--radius-full)",
                   fontSize: "0.8rem",
@@ -345,7 +345,7 @@ function ChatRoomPageContent() {
                 gap: "4px",
               }}
             >
-              <span style={{ fontSize: "0.75rem", color: "var(--text-muted)", padding: "0 4px", fontWeight: 600 }}>
+              <span style={{ fontSize: "0.75rem", color: "var(--ink-2)", padding: "0 4px", fontWeight: 600 }}>
                 {isMe ? "나" : m.senderRole === "tutor" ? "튜터" : "학습자"}
               </span>
               <div
@@ -353,15 +353,15 @@ function ChatRoomPageContent() {
                   maxWidth: "75%",
                   padding: "10px 16px",
                   borderRadius: isMe ? "16px 16px 4px 16px" : "16px 16px 16px 4px",
-                  background: isMe ? "var(--charcoal-deep)" : "var(--bg-surface)",
-                  color: isMe ? "var(--bg-surface)" : "var(--charcoal-deep)",
+                  background: isMe ? "var(--ink)" : "var(--surface)",
+                  color: isMe ? "var(--bg)" : "var(--ink)",
                   boxShadow: "var(--shadow-xs)",
-                  border: isMe ? "none" : "1px solid var(--border-subtle)",
+                  border: isMe ? "none" : "1px solid var(--line)",
                 }}
               >
                 <p style={{ margin: 0, fontSize: "0.94rem", lineHeight: 1.55 }}>{m.text}</p>
               </div>
-              <span style={{ fontSize: "0.75rem", color: "var(--text-dim)", padding: "0 4px" }}>
+              <span style={{ fontSize: "0.75rem", color: "var(--ink-3)", padding: "0 4px" }}>
                 {new Date(m.createdAt).toLocaleTimeString("ko-KR", { hour: "2-digit", minute: "2-digit" })}
               </span>
             </div>
@@ -383,8 +383,8 @@ function ChatRoomPageContent() {
             style={{
               margin: "12px 0",
               padding: "20px",
-              background: "var(--charcoal-deep)",
-              color: "var(--bg-surface)",
+              background: "var(--ink)",
+              color: "var(--bg)",
               borderRadius: "var(--radius-lg)",
               boxShadow: "var(--shadow-md)",
             }}
@@ -395,12 +395,12 @@ function ChatRoomPageContent() {
                   display: "inline-flex",
                   alignItems: "center",
                   gap: "6px",
-                  background: "var(--electric-chartreuse)",
-                  color: "var(--charcoal-deep)",
+                  background: "var(--brand-soft)",
+                  color: "var(--ink)",
                   padding: "4px 12px",
                   borderRadius: "var(--radius-full)",
                   fontSize: "0.78rem",
-                  fontWeight: 800,
+                  fontWeight: 700,
                 }}
               >
                 <span className="material-symbols-outlined" style={{ fontSize: "16px" }}>
@@ -415,7 +415,7 @@ function ChatRoomPageContent() {
               />
             </div>
 
-            <h3 style={{ fontSize: "1.125rem", fontWeight: 800, color: "var(--bg-surface)", marginBottom: "12px" }}>
+            <h3 style={{ fontSize: "1.125rem", fontWeight: 700, color: "var(--bg)", marginBottom: "12px" }}>
               {currentProposal.learningGoal}
             </h3>
 
@@ -445,9 +445,9 @@ function ChatRoomPageContent() {
               </div>
 
               <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", fontSize: "0.875rem" }}>
-                <span style={{ color: "rgba(255,255,255,0.82)" }}>수업료 (학습자 수수료 0원)</span>
-                <span style={{ fontWeight: 800, fontSize: "1.1rem", color: "var(--electric-chartreuse)" }}>
-                  ₩{currentProposal.agreedPriceAmount.toLocaleString()}원
+                <span style={{ color: "rgba(255,255,255,0.82)" }}>총 수업료 (학습자 수수료 0원)</span>
+                <span style={{ fontWeight: 700, fontSize: "1.1rem", color: "var(--brand-soft)", fontVariantNumeric: "tabular-nums" }}>
+                  총 {currentProposal.agreedPriceAmount.toLocaleString()}원
                 </span>
               </div>
 
@@ -480,11 +480,11 @@ function ChatRoomPageContent() {
                       minWidth: "200px",
                       padding: "12px 16px",
                       borderRadius: "var(--radius-full)",
-                      background: "var(--electric-chartreuse)",
-                      color: "var(--charcoal-deep)",
+                      background: "var(--brand-soft)",
+                      color: "var(--ink)",
                       border: "none",
                       fontSize: "0.9rem",
-                      fontWeight: 800,
+                      fontWeight: 700,
                       cursor: isSubmitting ? "wait" : "pointer",
                     }}
                   >
@@ -499,7 +499,7 @@ function ChatRoomPageContent() {
                       background: "rgba(255,255,255,0.12)",
                       color: "rgba(255,255,255,0.9)",
                       fontSize: "0.875rem",
-                      fontWeight: 700,
+                      fontWeight: 600,
                       textAlign: "center",
                     }}
                   >
@@ -514,9 +514,9 @@ function ChatRoomPageContent() {
                       padding: "12px 18px",
                       borderRadius: "var(--radius-full)",
                       border: "1px solid rgba(255,255,255,0.3)",
-                      color: "var(--bg-surface)",
+                      color: "var(--bg)",
                       fontSize: "0.875rem",
-                      fontWeight: 700,
+                      fontWeight: 600,
                       textAlign: "center",
                     }}
                   >
@@ -533,9 +533,9 @@ function ChatRoomPageContent() {
                       flex: 1,
                       padding: "12px 18px",
                       borderRadius: "var(--radius-full)",
-                      background: "var(--electric-chartreuse)",
-                      color: "var(--charcoal-deep)",
-                      fontWeight: 800,
+                      background: "var(--brand-soft)",
+                      color: "var(--ink)",
+                      fontWeight: 700,
                       fontSize: "0.92rem",
                       textAlign: "center",
                     }}
@@ -550,8 +550,8 @@ function ChatRoomPageContent() {
                       padding: "12px 18px",
                       borderRadius: "var(--radius-full)",
                       background: "rgba(255,255,255,0.14)",
-                      color: "var(--bg-surface)",
-                      fontWeight: 700,
+                      color: "var(--bg)",
+                      fontWeight: 600,
                       fontSize: "0.9rem",
                       textAlign: "center",
                     }}
@@ -569,11 +569,11 @@ function ChatRoomPageContent() {
                   width: "100%",
                   padding: "13px 18px",
                   borderRadius: "var(--radius-full)",
-                  background: "var(--electric-chartreuse)",
-                  color: "var(--charcoal-deep)",
+                  background: "var(--brand-soft)",
+                  color: "var(--ink)",
                   border: "none",
                   fontSize: "0.92rem",
-                  fontWeight: 800,
+                  fontWeight: 700,
                   cursor: isSubmitting ? "wait" : "pointer",
                   display: "flex",
                   alignItems: "center",
@@ -594,7 +594,7 @@ function ChatRoomPageContent() {
                   background: "rgba(255,255,255,0.12)",
                   color: "rgba(255,255,255,0.92)",
                   fontSize: "0.875rem",
-                  fontWeight: 700,
+                  fontWeight: 600,
                   textAlign: "center",
                 }}
               >
@@ -615,7 +615,7 @@ function ChatRoomPageContent() {
           alignItems: "center",
           gap: "8px",
           paddingTop: "12px",
-          borderTop: "1px solid var(--border-subtle)",
+          borderTop: "1px solid var(--line)",
         }}
       >
         <input
@@ -628,11 +628,11 @@ function ChatRoomPageContent() {
             flex: 1,
             padding: "12px 16px",
             borderRadius: "var(--radius-full)",
-            border: "1px solid var(--border-subtle)",
+            border: "1px solid var(--line-strong)",
             outline: "none",
             fontSize: "0.95rem",
-            background: "var(--bg-surface)",
-            color: "var(--charcoal-deep)",
+            background: "var(--surface)",
+            color: "var(--ink)",
           }}
         />
         <button
@@ -642,8 +642,8 @@ function ChatRoomPageContent() {
             width: "44px",
             height: "44px",
             borderRadius: "50%",
-            background: "var(--charcoal-deep)",
-            color: "var(--electric-chartreuse)",
+            background: "var(--ink)",
+            color: "var(--brand-soft)",
             border: "none",
             display: "flex",
             alignItems: "center",
