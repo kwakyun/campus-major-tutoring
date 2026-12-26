@@ -39,6 +39,8 @@ export default defineConfig({
         PAYMENT_MODE: "fake",
         AI_PROVIDER_MODE: "disabled",
         SEASON_ANCHOR_MODE: "off",
+        COMPLETION_ANCHOR_MODE: "off",
+        STORAGE_MODE: "local",
       },
     },
     {
