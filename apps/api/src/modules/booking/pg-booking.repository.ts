@@ -330,6 +330,33 @@ export class PgBookingRepository
     this.occupations.push(snapshot);
   }
 
+  async updateOccupationByBooking(bookingId: string, start: string, end: string): Promise<void> {
+    if (this.pool.isEnabled()) {
+      await this.pool.query(
+        `UPDATE booking_time_holds
+            SET start_at = $2,
+                end_at = $3,
+                start_raw = $4,
+                end_raw = $5
+          WHERE booking_id = $1 OR booking_external_id = $6`,
+        [
+          toPgUuid(bookingId),
+          new Date(start).toISOString(),
+          new Date(end).toISOString(),
+          start,
+          end,
+          bookingId,
+        ],
+      );
+    }
+    for (const occ of this.occupations) {
+      if (occ.bookingId === bookingId) {
+        occ.start = start;
+        occ.end = end;
+      }
+    }
+  }
+
   async releaseOccupationByBooking(bookingId: string): Promise<void> {
     if (this.pool.isEnabled()) {
       await this.pool.query(`DELETE FROM booking_time_holds WHERE booking_id = $1`, [
@@ -373,6 +400,11 @@ export class PgBookingRepository
        ON CONFLICT (id)
        DO UPDATE SET
          status = EXCLUDED.status,
+         terms_snapshot_json = EXCLUDED.terms_snapshot_json,
+         scheduled_start = EXCLUDED.scheduled_start,
+         scheduled_end = EXCLUDED.scheduled_end,
+         total_minutes = EXCLUDED.total_minutes,
+         location = EXCLUDED.location,
          payment_method = EXCLUDED.payment_method,
          receipt_no = EXCLUDED.receipt_no,
          paid_at = EXCLUDED.paid_at,

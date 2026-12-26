@@ -52,6 +52,15 @@ export class BookingRepository implements BookingRepositoryPort, ResettableForTe
     this.occupations.push(occupation);
   }
 
+  async updateOccupationByBooking(bookingId: string, start: string, end: string): Promise<void> {
+    for (const occ of this.occupations) {
+      if (occ.bookingId === bookingId) {
+        occ.start = start;
+        occ.end = end;
+      }
+    }
+  }
+
   async releaseOccupationByBooking(bookingId: string): Promise<void> {
     this.occupations = this.occupations.filter((o) => o.bookingId !== bookingId);
   }
