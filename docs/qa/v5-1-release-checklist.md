@@ -5,24 +5,26 @@
 
 ---
 
-## 1. PR 머지 순서 및 CI 확인 (리포 소유자 실행)
+## 1. PR 머지 현황 및 CI 확인 (2026-12-26 기준)
 
-병렬 6트랙(`V5-A`~`V5-F`)은 파일 소유권 교집합이 0건이므로 V5-0 머지 후 순서 무관하게 머지할 수 있다. 최종 통합 검증 PR(`V5-INT`)은 모든 Wave 2 PR이 머지된 뒤 마지막에 머지한다.
+V5.1 구현은 모두 `main`에 반영됐다. V5-A~F와 V5-INT는 `kwakyun/v5-0-contract-freeze`에 먼저 머지된 뒤 릴리스 PR #26으로 `main`에 들어갔다.
 
-- [ ] **0단계 (선행)**: 스테이징 패키징 PR(#15 / #16 등 선행 PR) 상태 확인 및 머지
-- [ ] **1단계 (Wave 1)**: `V5-0` (`kwakyun/v5-0-contract-freeze`) PR의 CI 4개 잡(`verify`, `db-schema`, `browser-e2e`, `contracts`) 전부 **green** 확인 후 머지
-- [ ] **2단계 (Wave 2 — 순서 무관 6개)**:
-  - [ ] `V5-A` (`kwakyun/v5-a-design-system-home`) — CI green 확인 후 머지
-  - [ ] `V5-B` (`kwakyun/v5-b-discovery-search-copy`) — CI green 확인 후 머지
-  - [ ] `V5-C` (`kwakyun/v5-c-trust-safety-checkin`) — CI green (`0011` 마이그레이션 2회 멱등 포함) 확인 후 머지
-  - [ ] `V5-D` (`kwakyun/v5-d-learning-room-storage`) — CI green (`0012` 마이그레이션 2회 멱등 포함) 확인 후 머지
-  - [ ] `V5-E` (`kwakyun/v5-e-season-badge-naming`) — CI green 확인 후 머지
-  - [ ] `V5-F` (`kwakyun/v5-f-tutor-center-screens`) — CI green 확인 후 머지
-- [ ] **3단계 (Wave 3 — 최종)**: `V5-INT` (`kwakyun/v5-int-integration-guards`) PR 생성·CI 4개 잡(특히 `db-schema` PostgreSQL 16 + `browser-e2e` 14개) 전부 **green** 확인 후 머지:
-  ```bash
-  gh pr checks <V5_INT_PR_NUMBER>
-  gh pr merge <V5_INT_PR_NUMBER> --merge
-  ```
+| 단계 | PR | 반영 위치 | 상태 |
+|---|---|---|---|
+| 선행 | #15 스테이징 패키징 · #16 QA·Foundry CI · #17 v5.1 문서 | `main` | 머지 완료 |
+| Wave 1 | #18 `V5-0` 계약 동결 | `main` | 머지 완료 |
+| Wave 2 | #19 `V5-E` · #20 `V5-B` · #21 `V5-A` · #22 `V5-C` · #23 `V5-F` · #24 `V5-D` | `kwakyun/v5-0-contract-freeze` | 머지 완료 |
+| Wave 3 | #25 `V5-INT` 통합 검증 | `kwakyun/v5-0-contract-freeze` | 머지 완료 |
+| 릴리스 | #26 V5.1 통합분 (#19~#25) | `main` (`7c2f7d6`) | 머지 완료 |
+
+#26 머지 후 `main`에서 `CI`(run `51956204382`, `verify`·`db-schema`·`browser-e2e`·`staging-packaging`)와 `Foundry Contracts CI`(run `51956204397`)가 모두 성공했다.
+
+남은 후속 PR (리포 소유자가 CI green 확인 후 머지, 순서 무관):
+
+- [ ] `W6-A` (`kwakyun/w6-a-foundry-ci-completion-anchor`) — Foundry CI에 `completion-anchor` 추가
+- [ ] `W6-B` (`kwakyun/w6-b-staging-compose-v5-1`) — 스테이징 Compose에 V5.1 환경변수 전달
+- [ ] `W6-C` (`kwakyun/w6-c-staging-secret-guards`) — staging/production 시크릿 폴백 차단
+- [ ] `W6-D` (`kwakyun/w6-d-release-docs-refresh`) — 릴리스 문서 현행화
 
 ---
 
