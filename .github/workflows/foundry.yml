@@ -1,0 +1,51 @@
+name: Foundry Contracts CI
+
+on:
+  pull_request:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: foundry-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  foundry-test:
+    name: Foundry Contract Tests (season-anchor & season-sbt)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
+
+      - name: Install Foundry
+        env:
+          FOUNDRY_DIR: ${{ runner.temp }}/.foundry
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          curl -fsSL https://foundry.paradigm.xyz | bash
+          FOUNDRY_BIN="${FOUNDRY_DIR}/bin"
+          if [ ! -x "${FOUNDRY_BIN}/foundryup" ] && [ -x "${XDG_CONFIG_HOME:-$HOME/.config}/.foundry/bin/foundryup" ]; then
+            FOUNDRY_BIN="${XDG_CONFIG_HOME:-$HOME/.config}/.foundry/bin"
+          elif [ ! -x "${FOUNDRY_BIN}/foundryup" ] && [ -x "${HOME}/.foundry/bin/foundryup" ]; then
+            FOUNDRY_BIN="${HOME}/.foundry/bin"
+          fi
+          echo "${FOUNDRY_BIN}" >> "$GITHUB_PATH"
+          "${FOUNDRY_BIN}/foundryup"
+
+      - name: Verify Foundry version
+        run: forge --version
+
+      - name: Test contracts/season-anchor
+        working-directory: contracts/season-anchor
+        run: forge test -vv
+
+      - name: Test contracts/season-sbt
+        working-directory: contracts/season-sbt
+        run: forge test -vv
