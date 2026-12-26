@@ -16,7 +16,7 @@ concurrency:
 
 jobs:
   foundry-test:
-    name: Foundry Contract Tests (season-anchor & season-sbt)
+    name: Foundry Contract Tests (season-anchor · season-sbt · completion-anchor)
     runs-on: ubuntu-latest
     timeout-minutes: 15
 
@@ -48,4 +48,8 @@ jobs:
 
       - name: Test contracts/season-sbt
         working-directory: contracts/season-sbt
+        run: forge test -vv
+
+      - name: Test contracts/completion-anchor
+        working-directory: contracts/completion-anchor
         run: forge test -vv

@@ -1,0 +1,93 @@
+spec: w6-orchestration-graph
+verified_at_kst: '2026-12-26 22:05'
+baseline:
+  main_sha: 048e6438bad5f15dfe10e5c2520259b10abe9281
+  main_merged_pr: 18
+  integration_branch: kwakyun/v5-0-contract-freeze
+  integration_branch_sha: d4b345c4083862da692a53c8279f0c2144999bdd
+  merge_base_sha: 84709eecc
+  merge_tree: clean
+  merge_tree_tree: bb206729ce9f6cd4b9eaa746eaa7a1033ab39e5c
+  main_ci: success
+  open_prs: 0
+skipped:
+  reason: 이미 머지 완료 — 이번 라운드에서 다시 지시하지 않는다
+  merged_to_main:
+    - PR #1 ~ #18 (V4 W0~W4·T5, #15 스테이징 패키징, #16 QA·Foundry CI, #17 v5.1 문서, #18 V5-0 계약 동결)
+  merged_to_integration_branch:
+    - PR #19 (V5-E)
+    - PR #20 (V5-B)
+    - PR #21 (V5-A)
+    - PR #22 (V5-C)
+    - PR #23 (V5-F)
+    - PR #24 (V5-D)
+    - PR #25 (V5-INT)
+out_of_scope:
+  - 푸시 알림 발송
+  - 스케줄러·배치 (/internal/jobs/run planned)
+  - 아카이브 보존 기간 자동 삭제·콜드 전환
+  - KaTeX 수식 렌더링
+  - 'openapi x-status: planned 14개 operation'
+  - 원격 브랜치 정리
+nodes:
+  - id: R0
+    track: v5-1-release-merge
+    mode: sequential
+    depends_on: []
+    branch: kwakyun/v5-0-contract-freeze
+    pr_base: main
+    makes_commits: false
+  - id: W6-A
+    track: w6-a-foundry-ci-completion-anchor
+    mode: parallel
+    depends_on: [R0]
+    branch: kwakyun/w6-a-foundry-ci-completion-anchor
+    pr_base: main
+  - id: W6-B
+    track: w6-b-staging-compose-v5-1
+    mode: parallel
+    depends_on: [R0]
+    branch: kwakyun/w6-b-staging-compose-v5-1
+    pr_base: main
+  - id: W6-C
+    track: w6-c-staging-secret-guards
+    mode: parallel
+    depends_on: [R0]
+    branch: kwakyun/w6-c-staging-secret-guards
+    pr_base: main
+  - id: W6-D
+    track: w6-d-release-docs-refresh
+    mode: parallel
+    depends_on: [R0]
+    branch: kwakyun/w6-d-release-docs-refresh
+    pr_base: main
+edges:
+  - [R0, W6-A]
+  - [R0, W6-B]
+  - [R0, W6-C]
+  - [R0, W6-D]
+parallel_groups:
+  - wave: 1
+    nodes: [R0]
+    mode: sequential
+    note: 기존 브랜치 kwakyun/v5-0-contract-freeze → main PR만. 커밋·브랜치 생성 0.
+  - wave: 2
+    nodes: [W6-A, W6-B, W6-C, W6-D]
+    mode: parallel
+    worktree_each: true
+    ownership_overlap_required: 0
+    starts_after: R0 merged to main
+human_only:
+  - H1 PR 머지(R0 → W6-A~D) + 머지 후 main CI 확인
+  - H2 Cloudflare R2 비공개 버킷·토큰·R2_* env
+  - H3 Base Sepolia(84532) 배포·앵커 (메인넷 8453 금지)
+  - H4 POLICY_* 12종 확정값 · 미결 결정 5개
+  - H5 시크릿 4종 32바이트+ 교체
+  - H6 스테이징 기동 검증
+rules:
+  - PR 하나 = 트랙 하나. 머지는 리포 소유자(사람)만 한다.
+  - R0는 기존 브랜치로 PR만 생성한다. 커밋·rebase·force push 금지.
+  - W6-A~D는 R0가 main에 머지된 뒤 origin/main에서 분기한다.
+  - 각 트랙은 owned_paths만 수정한다. PR 전 git diff --stat으로 확인한다.
+  - 실행하지 않은 검증은 통과로 보고하지 않는다.
+  - package.json·pnpm-lock.yaml 변경 금지(새 의존성 0).
