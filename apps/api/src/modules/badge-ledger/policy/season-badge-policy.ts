@@ -57,6 +57,12 @@ export interface SeasonBadgePolicy {
   };
 }
 
+/**
+ * V1 정책 정의 (policyHash 산출 대상).
+ * - D-V51-4 / AC-E7: 공개 표시 명칭(meta.name · meta.percentileLabel · meta.displayLabel)은
+ *   표시 메타이며 정책 해시 대상이 아니다. 기존 `SEASON_BADGE_POLICY_V1_HASH` 불변을 보장하기 위해
+ *   tiers[].label에는 기존 `meta.label`을 유지한다.
+ */
 export const SEASON_BADGE_POLICY_V1: Readonly<SeasonBadgePolicy> = Object.freeze<SeasonBadgePolicy>({
   version: SEASON_BADGE_POLICY_VERSION,
   activationMinTutors: SEASON_BADGE_ACTIVATION_MIN_TUTORS,

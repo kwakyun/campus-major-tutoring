@@ -342,7 +342,9 @@ describe("V4 W2-F 시즌 배지 원장 E2E (공개 API · ops.badge_admin 권한
     const badge = afterAnchorPublic.body.items[0];
     expect(badge.verified).toBe(true);
     expect(badge.anchorTxHash).toBe(txHash);
-    expect(badge.tierLabel).toBe("시즌 상위 1%");
+    expect(badge.tierName).toBe("마스터");
+    expect(badge.percentileLabel).toBe("상위 1%");
+    expect(badge.tierLabel).toBe("마스터 · 상위 1%");
     expect("walletAddress" in badge).toBe(false);
     expect("wallet" in badge).toBe(false);
     expect("tokenId" in badge).toBe(false);

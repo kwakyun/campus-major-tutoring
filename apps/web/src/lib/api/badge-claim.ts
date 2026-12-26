@@ -1,5 +1,18 @@
 import { apiEndpoint } from "../generated/api-operations";
 import { request } from "./http";
+import {
+  SEASON_BADGE_NAMES,
+  SEASON_BADGE_PERCENTILE_LABELS,
+  type SeasonBadgePercentileLabel,
+  type SeasonBadgeTierName,
+} from "./v5-types";
+
+export {
+  SEASON_BADGE_NAMES,
+  SEASON_BADGE_PERCENTILE_LABELS,
+  type SeasonBadgePercentileLabel,
+  type SeasonBadgeTierName,
+};
 
 export type SeasonSummaryStatus = "planned" | "open" | "closed" | "snapshot" | "anchored";
 export type SeasonActivationStatus = "shadow" | "active";
@@ -27,6 +40,8 @@ export interface SeasonBadgeItem {
   seasonId: string;
   seasonLabel: string;
   tierCode: SeasonBadgeTierCode;
+  tierName?: SeasonBadgeTierName;
+  percentileLabel?: SeasonBadgePercentileLabel;
   tierLabel: string;
   rankPercentile: number | null;
   completedCount: number;
@@ -41,9 +56,18 @@ export interface SeasonBadgeList {
 }
 
 export const SEASON_BADGE_DISCLAIMER =
-  "이번 시즌 활동량 기준 상대 순위이며, 교육 품질 점수가 아닙니다.";
+  "이번 시즌 활동량 기준 상대 순위이며, 교육 품질 점수가 아닙니다. 수수료 감면이나 금전적 혜택과는 연동되지 않습니다.";
 
 export const SEASON_BADGE_INACTIVE_LABEL = "이번 시즌 활동 대기";
+
+export function formatSeasonBadgeDisplayLabel(
+  badge: Pick<SeasonBadgeItem, "tierName" | "percentileLabel" | "tierLabel">,
+): string {
+  if (badge.tierName && badge.percentileLabel) {
+    return `${badge.tierName} · ${badge.percentileLabel}`;
+  }
+  return badge.tierLabel;
+}
 
 export function formatShortVerificationCode(code: string | null): string | null {
   if (!code) return null;
