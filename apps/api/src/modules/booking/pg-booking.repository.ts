@@ -68,6 +68,8 @@ function toPgBookingStatus(status: BookingStatus): PgBookingStatus {
       return "COMPLETED";
     case "canceled":
       return "CANCELED";
+    case "disputed":
+      return "DISPUTED";
     case "pending_payment":
     default:
       return "PAYMENT_PENDING";
@@ -85,6 +87,8 @@ function fromPgBookingStatus(status: PgBookingStatus): BookingStatus {
     case "CANCELED":
     case "EXPIRED":
       return "canceled";
+    case "DISPUTED":
+      return "disputed";
     case "PAYMENT_PENDING":
     default:
       return "pending_payment";

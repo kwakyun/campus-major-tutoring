@@ -97,7 +97,8 @@ ON CONFLICT DO NOTHING;
 
 INSERT INTO operator_permissions (user_id, permission) VALUES
   ('00000000-0000-0000-0000-000000000404', 'ops.verification_review'),
-  ('00000000-0000-0000-0000-000000000404', 'ops.matching')
+  ('00000000-0000-0000-0000-000000000404', 'ops.matching'),
+  ('00000000-0000-0000-0000-000000000404', 'ops.dispute_resolution')
 ON CONFLICT DO NOTHING;
 
 -- 학교 소속: 재학/일반 학생 모두 학습자로 이용 가능(SRC-01)

@@ -11,6 +11,9 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const apiSrcDir = path.join(root, "apps/api/src");
 const apiModulesDir = path.join(root, "apps/api/src/modules");
 const apiCommonPortsDir = path.join(root, "apps/api/src/common/ports");
+const apiCommonStorageDir = path.join(root, "apps/api/src/common/storage");
+const apiCommonPolicyDir = path.join(root, "apps/api/src/common/policy");
+const apiCommonContactFilterDir = path.join(root, "apps/api/src/common/contact-filter");
 const apiPostgresDir = path.join(root, "apps/api/src/common/persistence/postgres");
 const webAppDir = path.join(root, "apps/web/src/app");
 
@@ -226,7 +229,8 @@ function isB5AllowedPath(absPath) {
   const rel = toPosix(path.relative(apiModulesDir, absPath));
   return (
     /^ai-studio\/(?:.*\/)?providers\//.test(rel) ||
-    /^badge-ledger\/(?:.*\/)?anchor\//.test(rel)
+    /^badge-ledger\/(?:.*\/)?anchor\//.test(rel) ||
+    /^safety\/(?:.*\/)?anchor\//.test(rel)
   );
 }
 
@@ -247,6 +251,9 @@ function runChecks() {
     const isTest = isTestFile(file);
     const inModules = isInsideDir(file, apiModulesDir);
     const inCommonPorts = isInsideDir(file, apiCommonPortsDir);
+    const inCommonStorage = isInsideDir(file, apiCommonStorageDir);
+    const inCommonPolicyOrFilter =
+      isInsideDir(file, apiCommonPolicyDir) || isInsideDir(file, apiCommonContactFilterDir);
     const isPortFile = inCommonPorts || file.endsWith(".port.ts");
     const inPostgres = isInsideDir(file, apiPostgresDir);
 
@@ -268,6 +275,28 @@ function runChecks() {
             message: `'pg' 패키지 import는 common/persistence/postgres/**에서만 허용됩니다 (found: "${specifier}")`,
           });
         }
+      }
+
+      // B8: @aws-sdk/* 패키지 격리 (common/storage/** 전용)
+      if (!isTest && specifier.startsWith("@aws-sdk/")) {
+        if (!inCommonStorage) {
+          violations.push({
+            rule: "B8",
+            file: relFromRoot(file),
+            line,
+            message: `'@aws-sdk/*' import는 common/storage/**에서만 허용됩니다 (found: "${specifier}")`,
+          });
+        }
+      }
+
+      // B9: common/policy/** 및 common/contact-filter/** 순수성 (modules/** 런타임 import 및 pg 금지)
+      if (!isTest && inCommonPolicyOrFilter && resolved && isInsideDir(resolved, apiModulesDir) && !isTypeOnly) {
+        violations.push({
+          rule: "B9",
+          file: relFromRoot(file),
+          line,
+          message: `common/policy/** 및 common/contact-filter/**는 modules/** 런타임 import를 금지합니다 (found: "${specifier}")`,
+        });
       }
 
       // B2: 포트 순수성
@@ -320,7 +349,17 @@ function runChecks() {
         const targetRelNoExt = stripTsExtension(toPosix(path.relative(apiModulesDir, resolved)));
         const targetMod = targetRelNoExt.split("/")[0];
 
-        if (targetMod !== sourceMod && !isAllowedCrossModuleTarget(file, targetRelNoExt)) {
+        if (
+          (sourceMod === "classroom" && targetMod === "safety") ||
+          (sourceMod === "safety" && targetMod === "classroom")
+        ) {
+          violations.push({
+            rule: "B1",
+            file: relFromRoot(file),
+            line,
+            message: `modules/classroom/** ↔ modules/safety/** 간 상호 import 금지 (HTTP 계약 또는 common/ports/**만 사용, found: "${specifier}")`,
+          });
+        } else if (targetMod !== sourceMod && !isAllowedCrossModuleTarget(file, targetRelNoExt)) {
           violations.push({
             rule: "B1",
             file: relFromRoot(file),
@@ -341,7 +380,7 @@ function runChecks() {
           rule: "B5",
           file: relFromRoot(file),
           line,
-          message: `외부 네트워크 패키지 import 금지 ("${specifier}"). 예외: ai-studio/**/providers/**, badge-ledger/**/anchor/**`,
+          message: `외부 네트워크 패키지 import 금지 ("${specifier}"). 예외: ai-studio/**/providers/**, badge-ledger/**/anchor/**, safety/**/anchor/**`,
         });
       }
     }
@@ -356,7 +395,7 @@ function runChecks() {
           file: relFromRoot(file),
           line: lineNumberAt(clean, m.index),
           message:
-            "외부 네트워크 fetch() 호출 금지. 예외: ai-studio/**/providers/**, badge-ledger/**/anchor/**",
+            "외부 네트워크 fetch() 호출 금지. 예외: ai-studio/**/providers/**, badge-ledger/**/anchor/**, safety/**/anchor/**",
         });
       }
     }

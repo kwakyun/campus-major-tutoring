@@ -1,0 +1,73 @@
+spec: v5-1-track
+track_id: V5-F
+name: v5-f-tutor-center-screens
+mode: parallel
+depends_on:
+- V5-0
+branch: kwakyun/v5-f-tutor-center-screens
+baseline: 7ae22f5dbe76f7fdb19b24f2dd0ba7dbf3234741
+goal: 튜터 센터(/tutor/**)·내 수업·학생 화면을 Calm v5 토큰·총액 원칙·비가격 '매 시간 N회'·학습방 진입(/rooms/[bookingId])에 맞춘다.
+requirements_refs:
+- D-V51-1
+- D-V51-3
+- D-V51-6
+owned_paths:
+- apps/web/src/app/tutor/**
+- apps/web/src/app/my-classes/**
+- apps/web/src/app/student/**
+forbidden_paths:
+- packages/contracts/openapi.yaml
+- apps/web/src/lib/generated/api-operations.ts
+- apps/web/src/lib/api-client.ts
+- apps/web/src/lib/api/v5-types.ts
+- apps/api/src/common/errors.ts
+- apps/api/src/common/ports/**
+- apps/api/src/common/policy/**
+- apps/api/src/common/search/**
+- apps/api/src/common/contact-filter/**
+- apps/api/src/app.module.ts
+- .env.example
+- package.json
+- pnpm-lock.yaml
+- apps/api/package.json
+- db/migrations/0001*.sql ~ 0010*.sql (기존 마이그레이션)
+- apps/api/src/common/persistence/postgres/**
+- apps/archive/**
+- agent/v1-*/**, agent/v2-*/**, agent/v3-*/**, agent/v4-*/**
+- 다른 병렬 트랙의 owned_paths 전체
+- apps/web/src/app/tutors/**
+- apps/web/src/components/**
+- apps/web/src/app/globals.css
+- apps/web/src/app/page.tsx
+- apps/web/src/app/courses/**
+- apps/web/src/app/rooms/**
+- apps/web/src/app/admin/**
+- apps/web/src/app/bookings/**
+- apps/api/**
+api_contract:
+  operations_used:
+  - 기존 /tutor/**·/student/**·/bookings·/courses API 호출 유지
+  - POST /tutor/courses(가격 totalAmount 의미) — 기존 경로·페이로드 필드명 불변
+  route_contract:
+  - confirmed 예약 카드의 '학습방 가기' 링크 → /rooms/{bookingId} (V5-D 라우트)
+type_contract:
+- 'tutor/courses/new: 가격 입력 라벨 ''총 수업료(총액)'', 도움말 ''수업 1회 전체 금액'', 시간 단가 문구 0건'
+- 'AI 초안 rate limit 문구: ''매 시간 AI 초안 생성 한도'' (시간당 금지)'
+- V3 수수료 등급 라벨(브론즈·실버·골드)은 수수료 감면 전용 문맥에서만 유지 — 시즌 배지와 혼합 금지
+- Calm v5 토큰·필 버튼·800 0건
+acceptance_criteria:
+- AC-F1 소유 파일에 fontWeight 800 0건(tutor/courses/new 4곳 포함), v4 hex 0건, 시간당·시급·/시간·1시간당 0건('매 시간 N회' 예외)
+- AC-F2 tutor/courses/new 가격 라벨·도움말이 총액 기준, 에러 문구 '매 시간 AI 초안 생성 한도'
+- AC-F3 my-classes·student 예약 카드에 confirmed일 때 '학습방 가기' → /rooms/{bookingId} 링크, 가격 '총 N원', disputed는 '분쟁 검토 중' 배지(새 상태 탭 없음)
+- AC-F4 선배·후배 0건, 800 0건, 360px 가로 오버플로 0(/tutor/dashboard·/my-classes·/student/my-classes)
+- AC-F5 pnpm build 그린, Playwright 기존 4종 그린(로그인 후 /tutor/dashboard 이동 포함)
+test_commands:
+- pnpm contracts:check
+- pnpm typecheck
+- pnpm lint
+- pnpm build
+- pnpm --filter @campus-major-tutoring/api test
+- pnpm test:unit
+- pnpm check:boundaries
+- pnpm test:e2e
+handoff: V5-INT가 정적 게이트(800·단가 표현·선배 0)와 360px/학습방 링크 Playwright로 검증한다.

@@ -1,0 +1,88 @@
+spec: v5-1-track
+track_id: V5-E
+name: v5-e-season-badge-naming
+mode: parallel
+depends_on:
+- V5-0
+branch: kwakyun/v5-e-season-badge-naming
+baseline: 7ae22f5dbe76f7fdb19b24f2dd0ba7dbf3234741
+goal: 시즌 배지 5등급 명칭(메이트·튜터·프로·펠로우·마스터)과 백분위 라벨을 API·배지 UI·튜터 프로필에 반영하고, 금속명·Web3 용어 0건·신뢰지표 분리 표기를 확보한다.
+requirements_refs:
+- D-V51-4
+- D-V51-1
+- D-V51-3
+owned_paths:
+- apps/api/src/modules/badge-ledger/**
+- apps/web/src/components/season-badge-chip.tsx
+- apps/web/src/app/tutors/[id]/page.tsx
+- apps/web/src/lib/api/badge-claim.ts
+- apps/api/test/v4-badge-ledger.e2e-spec.ts
+- apps/api/test/v4-final-integration.e2e-spec.ts
+- tests/integration/v4-badge-ledger.spec.ts
+- tests/integration/v5-badge-naming.spec.ts
+- tests/e2e/tutor-profile-and-badge-ui.spec.ts
+- docs/policies/season-badge-policy-v3-naming.md
+forbidden_paths:
+- packages/contracts/openapi.yaml
+- apps/web/src/lib/generated/api-operations.ts
+- apps/web/src/lib/api-client.ts
+- apps/web/src/lib/api/v5-types.ts
+- apps/api/src/common/errors.ts
+- apps/api/src/common/ports/**
+- apps/api/src/common/policy/**
+- apps/api/src/common/search/**
+- apps/api/src/common/contact-filter/**
+- apps/api/src/app.module.ts
+- .env.example
+- package.json
+- pnpm-lock.yaml
+- apps/api/package.json
+- db/migrations/0001*.sql ~ 0010*.sql (기존 마이그레이션)
+- apps/api/src/common/persistence/postgres/**
+- apps/archive/**
+- agent/v1-*/**, agent/v2-*/**, agent/v3-*/**, agent/v4-*/**
+- 다른 병렬 트랙의 owned_paths 전체
+- apps/api/src/modules/identity/tutor-tier.policy.ts (V3 수수료 등급 불변)
+- contracts/season-anchor/**, contracts/season-sbt/**
+- apps/web/src/app/tutor/**
+- apps/web/src/app/page.tsx
+- apps/web/src/app/globals.css
+- apps/web/src/app/courses/**
+api_contract:
+  operations_used:
+  - GET /seasons/current
+  - GET /tutors/{id}/season-badges
+  - GET /tutors/{id}/activity-summary
+  - GET /tutors/{id}
+  response_fields_added:
+  - 'tierName: 메이트|튜터|프로|펠로우|마스터'
+  - 'percentileLabel: 활동 중|상위 40%|상위 15%|상위 5%|상위 1%'
+  - 'tierLabel: ''<tierName> · <percentileLabel>'' 예) ''펠로우 · 상위 5%'''
+  invariants:
+  - SEASON_TOP_1/5/15/40/ACTIVE enum 키와 onChainTierCode(5..1) 불변
+  - 머클 leaf·policyHash 산식 불변(표시 메타는 정책 해시 대상이 아님을 코드로 확인·문서화)
+  - SEASON_BADGE_ACTIVATION_MIN_TUTORS=30, 고지문, 비활동 라벨 '이번 시즌 활동 대기' 유지
+type_contract:
+- apps/api/src/common/ports/season-badge.types.ts(V5-0 동결)에서 name·percentileLabel·label·SEASON_BADGE_NAMES를 import해 사용
+- '배지 UI: 금속명(브론즈·실버·골드·플래티넘·다이아) 0건, Web3 용어(NFT·SBT·지갑·가스·토큰·블록체인·온체인) 0건 — ''온체인 검증됨'' → ''기록 검증됨'''
+- 신뢰 지표(평점·완료 수업·완료율)와 시즌 활동 등급은 별도 줄/별도 블록으로 분리 표기
+- tutors/[id] 가격 '총 N원'(시간 단가 0), Calm v5 토큰, 800 0건
+acceptance_criteria:
+- AC-E1 season-badge.types.ts의 5등급 이름·백분위·tierCode 매핑이 메이트(활동 중,1)·튜터(상위 40%,2)·프로(상위 15%,3)·펠로우(상위 5%,4)·마스터(상위 1%,5)
+- AC-E2 GET /tutors/{id}/season-badges 응답에 tierName·percentileLabel·tierLabel(결합) 포함, 기존 tierCode·verified·anchorTxHash·explorerUrl 유지
+- AC-E3 배지 칩·모달·튜터 프로필·API 응답에 금속명 0건, Web3 7용어 0건(기본 화면·모달 본문)
+- AC-E4 '왜 이 등급인지' 모달 3줄 요약·고지문·'고급 검증 정보 보기' 접힘·'외부 원장에서 기록 확인 ↗' 유지
+- AC-E5 신뢰 지표와 시즌 배지 분리 표기(같은 문장/합산 등급처럼 표기 0)
+- AC-E6 tutor-profile-and-badge-ui.spec.ts 새 명칭·'기록 검증됨'으로 갱신 통과, v5-badge-naming.spec.ts 신규 통과
+- AC-E7 onChainTierCode·enum 키·정책 해시 산식 diff 0 (정책 해시 테스트 기존 기대값 유지)
+- AC-E8 tutors/[id] 페이지 360px 가로 오버플로 0, 가격 총액 표기, 800 0건
+test_commands:
+- pnpm contracts:check
+- pnpm typecheck
+- pnpm lint
+- pnpm build
+- pnpm --filter @campus-major-tutoring/api test
+- pnpm test:unit
+- pnpm check:boundaries
+- pnpm test:e2e
+handoff: V5-INT가 정적 게이트(이름 배열·금속명 0·Web3 0)와 Playwright 배지 시나리오로 검증한다.

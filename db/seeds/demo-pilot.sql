@@ -81,13 +81,14 @@ INSERT INTO user_roles (user_id, role) VALUES
   ('10000000-0000-0000-0000-000000000406', 'operator')
 ON CONFLICT (user_id, role) DO NOTHING;
 
--- 운영자 1명에게 5종 권한 부여 (0001/0005/0010 ENUM 기준)
+-- 운영자 1명에게 6종 권한 부여 (0001/0005/0010 ENUM 기준)
 INSERT INTO operator_permissions (user_id, permission) VALUES
   ('10000000-0000-0000-0000-000000000406', 'ops.verification_review'),
   ('10000000-0000-0000-0000-000000000406', 'ops.matching'),
   ('10000000-0000-0000-0000-000000000406', 'ops.course_review'),
   ('10000000-0000-0000-0000-000000000406', 'ops.content_moderation'),
-  ('10000000-0000-0000-0000-000000000406', 'ops.badge_admin')
+  ('10000000-0000-0000-0000-000000000406', 'ops.badge_admin'),
+  ('10000000-0000-0000-0000-000000000406', 'ops.dispute_resolution')
 ON CONFLICT (user_id, permission) DO NOTHING;
 
 -- 학교 소속: 편입 준비 학습자(402)는 campus_id NULL + affiliation_type='prep'으로 정상 이용 가능

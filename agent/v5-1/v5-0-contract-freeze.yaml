@@ -1,0 +1,144 @@
+spec: v5-1-track
+track_id: V5-0
+name: v5-0-contract-freeze
+mode: sequential
+depends_on: []
+branch: kwakyun/v5-0-contract-freeze
+baseline: 7ae22f5dbe76f7fdb19b24f2dd0ba7dbf3234741
+goal: V5-A~F 6트랙이 서로 부딪히지 않도록 계약(OpenAPI·오류 코드·포트·타입)·501 스텁 라우트·정책 파라미터 레지스트리·검색/연락처 필터 유틸·DESIGN.md(Calm v5)·화면 라우트 맵·.env.example·시드 카피를 먼저 동결한다. 도메인 로직 변경 0.
+requirements_refs:
+- D-V51-1
+- D-V51-2
+- D-V51-3
+- D-V51-4
+- D-V51-5
+- D-V51-6
+- D-V51-7
+owned_paths:
+- agent/v5-1/**
+- packages/contracts/openapi.yaml
+- packages/contracts/events.yaml
+- apps/api/src/common/errors.ts
+- apps/api/src/common/ports/index.ts
+- apps/api/src/common/ports/object-storage.port.ts
+- apps/api/src/common/ports/completion-anchor.port.ts
+- apps/api/src/common/ports/checkin.types.ts
+- apps/api/src/common/ports/season-badge.types.ts
+- apps/api/src/common/policy/policy-params.ts
+- apps/api/src/common/search/query-normalizer.ts
+- apps/api/src/common/search/search-policy.ts
+- apps/api/src/common/contact-filter/contact-filter.ts
+- apps/api/src/modules/safety/safety.module.ts
+- apps/api/src/modules/safety/safety.controller.ts
+- apps/api/src/modules/classroom/classroom.module.ts
+- apps/api/src/modules/classroom/classroom.controller.ts
+- apps/api/src/app.module.ts
+- apps/api/src/modules/auth/in-memory-user.repository.ts
+- apps/api/src/modules/booking/booking.types.ts
+- apps/api/src/modules/booking/pg-booking.repository.ts
+- apps/web/src/lib/api/bookings.ts
+- apps/web/src/lib/api-client.ts
+- apps/web/src/lib/api/v5-types.ts
+- apps/web/src/lib/generated/api-operations.ts
+- db/seeds/dev.sql
+- db/seeds/demo-pilot.sql
+- docs/design/DESIGN.md
+- docs/design/v5.1-screen-map.md
+- docs/decisions/policies.md
+- docs/architecture/v5-contract-freeze.md
+- docs/architecture/module-boundaries.md
+- scripts/check-module-boundaries.mjs
+- .env.example
+- .gitignore
+- package.json
+- pnpm-lock.yaml
+- apps/api/package.json
+forbidden_paths:
+- apps/web/src/app/** (화면 코드)
+- apps/api/src/modules/*/** (safety·classroom의 module.ts·controller.ts 스텁, booking.types.ts의 disputed union, pg-booking 매핑 2줄 예외)
+- db/migrations/0001*.sql ~ 0010*.sql
+- apps/api/src/common/persistence/postgres/**
+- apps/archive/**
+- agent/v1-*/**, agent/v2-*/**, agent/v3-*/**, agent/v4-*/**
+- 기존 테스트의 단언 변경(신규 게이트 테스트 추가 제외)
+api_contract:
+  new_active_operations:
+  - POST /bookings/{id}/check-ins
+  - GET /bookings/{id}/check-ins/status
+  - POST /sessions/{id}/completion-confirmations
+  - GET /bookings/{id}/completion-status
+  - POST /bookings/{id}/change-requests
+  - GET /bookings/{id}/change-requests
+  - POST /bookings/{id}/change-requests/{requestId}/decision
+  - GET /admin/safety-queue
+  - POST /admin/safety-queue/{id}/resolve
+  - GET /bookings/{id}/room
+  - GET /rooms/{roomId}/messages
+  - POST /rooms/{roomId}/messages
+  - DELETE /rooms/{roomId}/messages/{messageId}
+  - POST /rooms/{roomId}/messages/{messageId}/reactions
+  - GET /rooms/{roomId}/files
+  - POST /rooms/{roomId}/files
+  - GET /rooms/{roomId}/files/{fileId}/download-url
+  - DELETE /rooms/{roomId}/files/{fileId}
+  - GET /rooms/{roomId}/records
+  - PUT /rooms/{roomId}/records/checklist
+  - POST /rooms/{roomId}/records/pins
+  - DELETE /rooms/{roomId}/records/pins/{pinId}
+  schema_changes:
+  - 'SeasonBadge: tierName·percentileLabel 추가, tierLabel 설명 갱신 (enum 키·onChainTierCode 불변)'
+  - Booking.status enum에 disputed 추가 (기존 4값 + disputed; PG booking_status에 DISPUTED 이미 존재 — TS union·pg 매핑 2줄 보완)
+  - Course.askingPrice 설명을 '총 수업료(총액, KRW)'로 갱신
+  - Error.code enum에 신규 14개 추가 (errors.ts HTTP_STATUS_BY_CODE와 1:1)
+  new_error_codes:
+    CHECKIN_CODE_INVALID: 400
+    CHECKIN_WINDOW_CLOSED: 409
+    CHECKIN_ALREADY_RECORDED: 409
+    CHECKIN_TOO_EARLY: 409
+    CONTACT_INFO_BLOCKED: 422
+    ROOM_LOCKED: 403
+    ROOM_ARCHIVED: 409
+    ROOM_FROZEN: 409
+    FILE_TOO_LARGE: 413
+    ROOM_STORAGE_QUOTA_EXCEEDED: 413
+    UNSUPPORTED_FILE_TYPE: 415
+    FILE_TYPE_MISMATCH: 415
+    MATCHING_RESTRICTED: 409
+    CHANGE_REQUEST_NOT_PENDING: 409
+  stub_controllers:
+  - apps/api/src/modules/safety/safety.controller.ts — 22개 중 safety 9개 경로 모두 NotImplementedException(501) 스텁
+  - apps/api/src/modules/classroom/classroom.controller.ts — classroom 13개 경로 모두 NotImplementedException(501) 스텁
+type_contract:
+- apps/api/src/common/ports/object-storage.port.ts — ObjectStoragePort, OBJECT_STORAGE 토큰, StorageMode local|r2, DEFAULT_MAX_FILE_BYTES=20971520, DEFAULT_MAX_ROOM_BYTES=209715200, DEFAULT_SIGNED_URL_TTL_SECONDS=300
+- apps/api/src/common/ports/completion-anchor.port.ts — CompletionAnchorPort, CompletionAnchorReceipt, computePseudoId, COMPLETION_ANCHOR 토큰, BASE_SEPOLIA_CHAIN_ID=84532 (메인넷 거부)
+- apps/api/src/common/ports/checkin.types.ts — CheckInKind, CompletionDecision, CheckInRecord, CheckInPhaseView, CheckInStatusView, CompletionStatusView, BookingChangeRequest, SafetyQueueItem
+- apps/api/src/common/ports/season-badge.types.ts — name(메이트/튜터/프로/펠로우/마스터), percentileLabel(활동 중/상위 40%/상위 15%/상위 5%/상위 1%), label 결합, SEASON_BADGE_NAMES
+- apps/api/src/common/policy/policy-params.ts — getPolicyParams(env?) 레지스트리(§D-V51-7 env 목록), local/test 제안 기본값, staging/production 미설정 시 throw
+- apps/api/src/common/search/query-normalizer.ts — 회귀→[회귀분석,통계], 파이썬→[python] (역방향 대칭)
+- apps/api/src/common/search/search-policy.ts — SEARCH_MIN_SCORE=2, SEARCH_SUBJECT_FIELDS=[title, subjectName, customTopic]
+- apps/api/src/common/contact-filter/contact-filter.ts — detectContactInfo(text), assertNoContactInfo(text)
+- apps/web/src/lib/api/v5-types.ts — 신규 API 요청·응답 DTO의 웹 타입 동결본
+acceptance_criteria:
+- AC-0-1 openapi active operation ↔ NestJS 컨트롤러 라우트 1:1 (pnpm contracts:check 그린)
+- AC-0-2 errors.ts HTTP_STATUS_BY_CODE 키 ↔ openapi Error.code enum 1:1
+- AC-0-3 pnpm contracts:generate 실행 후 generated/api-operations.ts에 신규 22개 operation 키 존재
+- AC-0-4 docs/design/DESIGN.md에 Calm v5 토큰·컴포넌트·금지 목록이 §3 D-V51-1과 일치하게 동결
+- AC-0-5 docs/design/v5.1-screen-map.md에 화면→라우트→트랙→Stitch 폴더 매핑 기재(/rooms/[bookingId] 포함)
+- AC-0-6 docs/decisions/policies.md에 시간당 12,500원 하한 폐기 표기 + POLICY_MIN_TOTAL_PRICE_KRW 제안(미정) 행 + 신규 정책 파라미터 행
+- AC-0-7 .env.example에 신규 env 전부 스텁(실키 0), .gitignore에 var/room-storage/ 추가
+- AC-0-8 db/seeds/*.sql·in-memory-user.repository.ts에 선배·후배 0건, 시드 운영자에 ops.dispute_resolution 추가
+- AC-0-9 apps/api/package.json에 @aws-sdk/client-s3·@aws-sdk/s3-request-presigner만 추가(그 외 신규 의존성 0)
+- AC-0-10 기존 테스트 전부 통과 유지(단언 약화 0), 도메인 로직 변경 0
+- AC-0-11 BookingStatus(TS·웹)에 disputed 포함 5값, pg-booking 매핑 toPg('disputed'→'DISPUTED')·fromPg('DISPUTED'→'disputed') 반영, 기존 4값 동작 불변
+test_commands:
+- pnpm install --frozen-lockfile
+- pnpm contracts:check
+- pnpm typecheck
+- pnpm lint
+- pnpm build
+- pnpm --filter @campus-major-tutoring/api test
+- pnpm test:unit
+- pnpm check:boundaries
+- pnpm db:migrate && pnpm db:migrate && pnpm db:seed && pnpm test:pg
+- pnpm exec playwright install chromium && pnpm test:e2e
+handoff: safety 9경로는 V5-C가, classroom 13경로는 V5-D가 스텁 본문을 교체한다. safety/classroom의 *.module.ts는 V5-0 뼈대를 각 트랙이 확장한다.

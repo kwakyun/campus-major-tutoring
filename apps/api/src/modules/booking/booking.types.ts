@@ -4,7 +4,7 @@ import {
   PaymentTransactionRecord,
 } from "../billing/billing.types";
 
-export type BookingStatus = "pending_payment" | "confirmed" | "completed" | "canceled";
+export type BookingStatus = "pending_payment" | "confirmed" | "completed" | "canceled" | "disputed";
 
 export interface BookingRecord {
   id: string;
