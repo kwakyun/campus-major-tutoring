@@ -49,6 +49,10 @@ import type { CheckInCodeRecord, NoShowStrikeRecord, SafetyNotificationRecord } 
 const SIX_DIGIT_REGEX = /^\d{6}$/;
 const SIX_DIGIT_MODULO = 1_000_000;
 const SIX_DIGIT_LENGTH = 6;
+/** staging/production 서버 시크릿 최소 길이(보안 상수 — 정책 파라미터 아님). */
+const MIN_SERVER_SECRET_LENGTH = 32;
+const LOCAL_CHECKIN_CODE_SECRET = "cmt-checkin-code-local-dev-secret";
+const LOCAL_COMPLETION_PSEUDO_PEPPER = "cmt-completion-local-test-pepper";
 const LOOPBACK_IPS = new Set(["127.0.0.1", "::1", "::ffff:127.0.0.1", "localhost"]);
 
 interface BookingWashCheckEvent extends DomainEvent {
@@ -92,10 +96,35 @@ function timingSafeHexEquals(a: string, b: string): boolean {
   return timingSafeEqual(Buffer.from(a, "utf8"), Buffer.from(b, "utf8"));
 }
 
+/**
+ * 서버 시크릿을 호출 시점의 env에서 읽는다.
+ * - staging/production: 미설정이거나 MIN_SERVER_SECRET_LENGTH자 미만이면 거부한다(공개 상수 폴백 금지).
+ * - 그 외(local/test): 미설정 시 개발 전용 상수로 폴백한다.
+ */
+function resolveServerSecret(
+  key: "CHECKIN_CODE_SECRET" | "COMPLETION_PSEUDO_PEPPER",
+  localFallback: string,
+): string {
+  const value = process.env[key]?.trim() ?? "";
+  const appEnv = (process.env.APP_ENV ?? "local").trim().toLowerCase();
+  if (appEnv === "staging" || appEnv === "production") {
+    if (value.length < MIN_SERVER_SECRET_LENGTH) {
+      throw new DomainError(
+        "CONDITION_NOT_MET",
+        `${appEnv} 환경에서는 ${key} 환경변수가 ${MIN_SERVER_SECRET_LENGTH}자 이상 필수입니다.`,
+      );
+    }
+    return value;
+  }
+  return value || localFallback;
+}
+
+function resolveCheckinCodeSecret(): string {
+  return resolveServerSecret("CHECKIN_CODE_SECRET", LOCAL_CHECKIN_CODE_SECRET);
+}
+
 function deriveSixDigitCode(bookingId: string, kind: CheckInKind, nonce: string): string {
-  const secret =
-    process.env.CHECKIN_CODE_SECRET?.trim() || "cmt-checkin-code-local-dev-secret";
-  const digest = createHmac("sha256", secret)
+  const digest = createHmac("sha256", resolveCheckinCodeSecret())
     .update(`cmt-checkin-v1|${bookingId}|${kind}|${nonce}`, "utf8")
     .digest();
   const numeric = digest.readUInt32BE(0) % SIX_DIGIT_MODULO;
@@ -343,6 +372,8 @@ export class SafetyService implements OnModuleInit {
     scheduledEnd: string,
     refreshWindows = false,
   ): Promise<{ startCode: CheckInCodeRecord; endCode: CheckInCodeRecord }> {
+    // 저장된 코드를 재사용하는 경로(제출·창 갱신)에서도 시크릿 누락을 놓치지 않도록 먼저 검사한다.
+    resolveCheckinCodeSecret();
     const windows = this.computeCheckInWindows(scheduledStart, scheduledEnd);
     const nowIso = new Date().toISOString();
 
@@ -833,8 +864,7 @@ export class SafetyService implements OnModuleInit {
       return;
     }
 
-    const pepper =
-      process.env.COMPLETION_PSEUDO_PEPPER?.trim() || "cmt-completion-local-test-pepper";
+    const pepper = resolveServerSecret("COMPLETION_PSEUDO_PEPPER", LOCAL_COMPLETION_PSEUDO_PEPPER);
     const learnerPseudoId = computePseudoId(pepper, booking.learnerId);
     const tutorPseudoId = computePseudoId(pepper, booking.tutorId);
 
@@ -1075,7 +1105,7 @@ export class SafetyService implements OnModuleInit {
       throw new DomainError("VALIDATION_ERROR", "결정은 approve 또는 reject여야 합니다.");
     }
 
-    await this.bookings.requireParticipant(bookingId, userId);
+    const booking = await this.bookings.requireParticipant(bookingId, userId);
 
     const request = await this.repo.findChangeRequestById(requestId);
     if (!request || request.bookingId !== bookingId) {
@@ -1096,6 +1126,10 @@ export class SafetyService implements OnModuleInit {
     const nowIso = new Date().toISOString();
 
     if (decision === "approve") {
+      if (booking.status === "confirmed") {
+        // 예약 일정을 바꾼 뒤 코드 갱신에서 실패해 반쪽만 반영되는 일을 막는다.
+        resolveCheckinCodeSecret();
+      }
       const updatedBooking = await this.bookings.applyApprovedScheduleChange(bookingId, {
         ...(request.proposed.scheduledStart
           ? { scheduledStart: request.proposed.scheduledStart }
