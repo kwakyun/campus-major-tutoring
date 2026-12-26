@@ -1,0 +1,54 @@
+spec: w6-track
+track_id: W6-B
+name: w6-b-staging-compose-v5-1
+mode: parallel
+depends_on: [R0]
+branch: kwakyun/w6-b-staging-compose-v5-1
+base_branch: main
+priority: P0
+size: M
+goal: docker-compose.yml(스테이징, APP_ENV 기본 staging)에 V5.1 env를 pass-through로 추가해 V5.1 부팅 가드(POLICY_* 필수·STORAGE_MODE=r2)와 정합하게 하고, 운영 문서와 정적 회귀 테스트로 고정한다.
+evidence:
+  - 'docker-compose.yml(PR #15): APP_ENV ${APP_ENV:-staging}, V5.1 env(POLICY_*·STORAGE_*·R2_*·COMPLETION_*·CHECKIN_CODE_SECRET·COMPLETION_PSEUDO_PEPPER) 0건'
+  - 'apps/api/src/common/policy/policy-params.ts: staging/production에서 필수 POLICY_* 10종 누락 시 throw'
+  - 'apps/api/src/common/ports/object-storage.port.ts:40 resolveStorageMode: staging/production + STORAGE_MODE=local(미설정 기본) → throw'
+  - '.github/workflows/ci.yml staging-packaging: docker compose config -q + 이미지 빌드만(부팅 안 함)'
+owned_paths:
+  - docker-compose.yml
+  - docs/operations/pilot-staging-compose.md
+  - .github/workflows/ci.yml
+  - tests/integration/v5-staging-compose-env.spec.ts
+forbidden_paths:
+  - .env.example
+  - apps/**
+  - packages/**
+  - db/**
+  - package.json
+  - pnpm-lock.yaml
+  - agent/v5-1/**
+  - agent/w6/**
+  - '다른 W6 트랙 owned_paths 전체'
+steps:
+  - 'R0 머지 후: git fetch origin && git switch -c kwakyun/w6-b-staging-compose-v5-1 origin/main'
+  - 'docker-compose.yml api.environment에 스토리지 pass-through: STORAGE_MODE ${STORAGE_MODE:-r2}, R2_ACCOUNT_ID, R2_BUCKET, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY, R2_ENDPOINT(빈 기본값), STORAGE_MAX_FILE_BYTES ${STORAGE_MAX_FILE_BYTES:-20971520}, STORAGE_MAX_ROOM_BYTES ${STORAGE_MAX_ROOM_BYTES:-209715200}, STORAGE_SIGNED_URL_TTL_SECONDS ${STORAGE_SIGNED_URL_TTL_SECONDS:-300}'
+  - '정책 필수 10(POLICY_CHECKIN_MIN_ELAPSED_MIN, POLICY_CHECKIN_REMINDER_BEFORE_MIN, POLICY_CHECKIN_REMINDER_AFTER_MIN, POLICY_TUTOR_NOSHOW_GRACE_MIN, POLICY_DEPOSIT_RATE_PERCENT, POLICY_POST_CONFIRM_WINDOW_HOURS, POLICY_DISPUTE_GRACE_HOURS, POLICY_CANCEL_FREE_HOURS_BEFORE, POLICY_NOSHOW_STRIKE_LADDER, POLICY_REPEAT_PAIR_BOOKING_CAP_PER_SEASON)과 선택 2(POLICY_MIN_TOTAL_PRICE_KRW, POLICY_ARCHIVE_RETENTION_MONTHS)를 전부 ${VAR:-} pass-through로만 추가 — compose에 제안 기본값을 쓰지 않는다'
+  - '완료 증명·시크릿 pass-through: COMPLETION_ANCHOR_MODE ${COMPLETION_ANCHOR_MODE:-off}, COMPLETION_ANCHOR_CHAIN_ID ${COMPLETION_ANCHOR_CHAIN_ID:-84532}, COMPLETION_ANCHOR_CONTRACT_ADDRESS, COMPLETION_ANCHOR_RPC_URL, COMPLETION_PSEUDO_PEPPER, CHECKIN_CODE_SECRET'
+  - '유지: APP_ENV ${APP_ENV:-staging}, PAYMENT_MODE fake 고정, AI_PROVIDER_MODE ${AI_PROVIDER_MODE:-disabled}, PERSISTENCE_MODE postgres, 기존 시즌·세션 변수'
+  - 'docs/operations/pilot-staging-compose.md env 표에 V5.1 행 추가(필수/선택 구분), staging 부팅 거부 규칙 절 추가, v5-1-release-checklist.md §2~§4 상호 링크, 자리표시자만'
+  - 'tests/integration/v5-staging-compose-env.spec.ts 신규: docker-compose.yml을 읽어 api 서비스의 V5.1 필수 env 참조·STORAGE_MODE 기본 r2·PAYMENT_MODE fake·APP_ENV 기본 staging을 정적으로 검사(새 의존성 0, 텍스트 기반 허용)'
+  - '.github/workflows/ci.yml staging-packaging 잡은 유지, 필요하면 docker compose config 출력에서 V5.1 키 렌더 확인 스텝 1개만 선택 추가(다른 잡 수정 금지)'
+acceptance_criteria:
+  - AC-W6B-1 compose가 V5.1 필수 env(POLICY 12·STORAGE 3·R2 4·COMPLETION 5·CHECKIN_CODE_SECRET)를 api에 전달하고 누락 0
+  - AC-W6B-2 STORAGE_MODE 기본값이 r2다
+  - AC-W6B-3 정책 값·시크릿 하드코딩 0(compose에 제안 기본값 없음)
+  - AC-W6B-4 PAYMENT_MODE fake 고정 유지
+  - AC-W6B-5 운영 문서 표·부팅 거부 절 갱신, 상호 링크 유효
+  - AC-W6B-6 신규 정적 테스트 green (pnpm test:unit에 포함)
+test_commands:
+  - docker compose config -q
+  - pnpm test:unit
+  - pnpm typecheck
+  - pnpm lint
+  - pnpm check:boundaries
+  - pnpm build
+handoff: 실제 R2 자격증명·POLICY 확정값 주입과 스테이징 기동 검증은 사람 실행(H2·H4·H5·H6)이다.

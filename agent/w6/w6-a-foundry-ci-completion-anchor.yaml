@@ -1,0 +1,39 @@
+spec: w6-track
+track_id: W6-A
+name: w6-a-foundry-ci-completion-anchor
+mode: parallel
+depends_on: [R0]
+branch: kwakyun/w6-a-foundry-ci-completion-anchor
+base_branch: main
+priority: P1
+size: S
+goal: Foundry CI(.github/workflows/foundry.yml)에 V5-C가 추가한 contracts/completion-anchor 테스트 스텝을 추가하고 job 이름을 3개 컨트랙트로 갱신한다.
+evidence:
+  - '.github/workflows/foundry.yml(main, PR #16): Test contracts/season-anchor, Test contracts/season-sbt 2스텝만 존재'
+  - 'contracts/completion-anchor/** 는 PR #22(V5-C)에서 추가. docs/qa/v5-1-verification-report.md Foundry③ 10 passed(로컬), CI 미실행'
+owned_paths:
+  - .github/workflows/foundry.yml
+forbidden_paths:
+  - .github/workflows/ci.yml
+  - contracts/**
+  - package.json
+  - pnpm-lock.yaml
+  - agent/v5-1/**
+  - docs/qa/v5-1-verification-report.md
+  - '다른 W6 트랙 owned_paths 전체'
+steps:
+  - 'R0 머지 후: git fetch origin && git switch -c kwakyun/w6-a-foundry-ci-completion-anchor origin/main'
+  - 'foundry-test 잡 name을 "Foundry Contract Tests (season-anchor · season-sbt · completion-anchor)"로 변경'
+  - '스텝 추가: name Test contracts/completion-anchor, working-directory contracts/completion-anchor, run forge test -vv'
+  - '기존 트리거(pull_request·push main·workflow_dispatch)·concurrency·Foundry 설치 스텝·timeout·기존 2스텝은 그대로 둔다'
+  - 'PR 생성 후 Foundry Contracts CI green 확인, 로그에서 3스텝과 completion-anchor 10 passed 확인'
+acceptance_criteria:
+  - AC-W6A-1 foundry.yml에 3개 working-directory(season-anchor·season-sbt·completion-anchor) forge test 스텝이 있다
+  - AC-W6A-2 Foundry job 이름에 completion-anchor가 표기돼 있다
+  - AC-W6A-3 PR의 Foundry Contracts CI가 success이고 completion-anchor 스텝 통과가 로그로 확인된다
+  - AC-W6A-4 git diff --stat 수정 파일이 .github/workflows/foundry.yml 1개뿐이다
+test_commands:
+  - 'python3 -c "import yaml; yaml.safe_load(open(\".github/workflows/foundry.yml\")); print(\"ok\")"'
+  - '(cd contracts/completion-anchor && forge test -vv)  # 로컬 forge가 있을 때'
+  - gh pr checks <n> --watch
+handoff: W6-D의 README CI 게이트 표는 W6-A 머지 여부를 현행 동작 기준으로만 적는다.

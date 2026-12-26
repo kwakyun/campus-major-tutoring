@@ -1,0 +1,36 @@
+spec: w6-track
+track_id: R0
+name: v5-1-release-merge
+mode: sequential
+depends_on: []
+branch: kwakyun/v5-0-contract-freeze
+pr_base: main
+makes_commits: false
+priority: P0
+size: none
+goal: V5-A~F(#19~#24)과 V5-INT(#25)가 머지된 kwakyun/v5-0-contract-freeze(d4b345c40)를 main으로 올리는 릴리스 PR을 생성하고 CI 5잡 결과를 수집한다. 머지는 사람이 한다.
+evidence:
+  - 'gh api compare main...kwakyun/v5-0-contract-freeze → ahead_by 19, behind_by 4, merge_base 84709eecc, status diverged'
+  - 'git merge-tree --write-tree origin/main origin/kwakyun/v5-0-contract-freeze → exit 0, 충돌 파일 0, tree bb206729ce9f6cd4b9eaa746eaa7a1033ab39e5c'
+  - 'PR #25 head cd5c5904c CI run 51945584638 success(4/4), cd5c5904c 트리 == d4b345c40 트리'
+  - 'gh pr list --state open → [] (열린 PR 0)'
+owned_paths: []
+forbidden_paths:
+  - '** (코드·문서·설정 수정 0)'
+steps:
+  - git fetch origin 후 origin/main(048e6438b)과 origin/kwakyun/v5-0-contract-freeze(d4b345c40) SHA 확인
+  - gh pr list --head kwakyun/v5-0-contract-freeze --state open 으로 중복 PR 확인
+  - git merge-tree --write-tree origin/main origin/kwakyun/v5-0-contract-freeze 로 충돌 0 확인
+  - 'gh pr create --base main --head kwakyun/v5-0-contract-freeze --title "chore(release): V5.1 통합분 main 반영 — V5-A~F · V5-INT (#19~#25)" --body-file <file>'
+  - PR 본문에 #19~#25 표·게이트 실측·#16 자동 병합 4파일·기대 CI 5잡·사람이 남은 일·후속 W6-A~D를 적는다
+  - gh pr view <n> --json mergeable,statusCheckRollup,url 확인, gh pr checks <n> --watch 로 CI 종료 대기
+acceptance_criteria:
+  - AC-R0-1 PR이 1개 존재(또는 기존 1개)하고 base=main, head=kwakyun/v5-0-contract-freeze다
+  - AC-R0-2 PR 본문에 #19~#25 요약·게이트 실측·#16 자동 병합 4파일·사람 작업 참조·후속 W6-A~D가 있다
+  - AC-R0-3 mergeable=MERGEABLE이고 CI 5잡 결과를 잡별 이름·결론·run id로 보고했다
+  - AC-R0-4 브랜치에 새 커밋·수정 0 (git rev-parse origin/kwakyun/v5-0-contract-freeze == d4b345c40)
+test_commands:
+  - gh pr view <n> --json mergeable,statusCheckRollup,url
+  - gh pr checks <n> --watch
+  - git merge-tree --write-tree origin/main origin/kwakyun/v5-0-contract-freeze
+handoff: 리포 소유자가 PR을 머지하면 main에서 CI·Foundry CI가 자동 재실행된다. 머지 후 W6-A~D를 origin/main에서 분기한다.

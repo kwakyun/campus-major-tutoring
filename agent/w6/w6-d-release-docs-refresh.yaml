@@ -1,0 +1,44 @@
+spec: w6-track
+track_id: W6-D
+name: w6-d-release-docs-refresh
+mode: parallel
+depends_on: [R0]
+branch: kwakyun/w6-d-release-docs-refresh
+base_branch: main
+priority: P2
+size: S
+goal: 릴리스 체크리스트 §1·README·.env.example 제목을 실제 머지 상태(V5.1)로 현행화한다.
+evidence:
+  - 'docs/qa/v5-1-release-checklist.md §1: PR #15/#16 선행 확인 → V5-0 → V5-A~F → V5-INT 순서 그대로, 전부 미체크'
+  - 'README.md: 현재 상태 (V4), Docker Compose 절 *(PR #15 머지 후 적용)*'
+  - '.env.example 1행: V4 환경변수 예시'
+owned_paths:
+  - README.md
+  - docs/qa/v5-1-release-checklist.md
+  - .env.example
+forbidden_paths:
+  - docs/qa/v5-1-verification-report.md
+  - docs/qa/v4-final-verification-report.md
+  - docs/qa/v4-release-checklist.md
+  - docs/design/**
+  - docs/decisions/**
+  - apps/**
+  - packages/**
+  - agent/**
+  - '다른 W6 트랙 owned_paths 전체'
+steps:
+  - 'R0 머지 후: git fetch origin && git switch -c kwakyun/w6-d-release-docs-refresh origin/main'
+  - 'docs/qa/v5-1-release-checklist.md §1 갱신: #15·#16·#17·#18 main 머지 완료, #19~#25는 kwakyun/v5-0-contract-freeze 머지 후 R0 릴리스 PR로 main 반영(번호를 알면 기재, 모르면 R0 릴리스 PR 표기). §2~§5 요구사항은 유지(체크박스는 사람 몫)'
+  - 'README.md: 현재 상태 (V4) → (V5.1), 주요 기능 표에 V5.1 행 추가(Calm v5 디자인·총액 / 체크인·3겹 안전망·완료 증명 safety·contracts/completion-anchor / 슬랙형 학습방·ObjectStorage(local·R2) classroom·common/storage), CI 게이트 절 Foundry 표기는 W6-A가 이미 머지돼 있을 때만 completion-anchor 포함, Docker Compose 절의 *(PR #15 머지 후 적용)* 제거'
+  - '.env.example 1행 제목만 V5.1 환경변수 예시로 변경 — 키·값·주석 의미 변경 0'
+acceptance_criteria:
+  - AC-W6D-1 체크리스트 §1이 실제 머지 상태와 모순 없음
+  - AC-W6D-2 README에 V4 잔재(현재 상태 (V4), PR #15 머지 후 적용) 0
+  - AC-W6D-3 .env.example 키·값 diff 0 (제목 1행만 변경)
+  - AC-W6D-4 git diff --stat이 owned 3파일만
+test_commands:
+  - git diff --stat origin/main...HEAD
+  - pnpm contracts:check
+  - pnpm typecheck
+  - pnpm lint
+handoff: 문서만 변경 — 다른 트랙의 코드·테스트에 영향 0. W6-A 머지 여부에 따라 README Foundry 표기를 맞춘다.
