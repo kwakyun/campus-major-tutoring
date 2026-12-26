@@ -43,17 +43,16 @@ export function CourseSearchCard({
       style={{
         padding: "24px",
         background: "var(--surface, #FFFFFF)",
-        borderRadius: "16px",
-        border: "1px solid var(--line, #E5E3DB)",
-        boxShadow:
-          "0 1px 2px rgba(20, 22, 26, 0.04), 0 8px 24px -16px rgba(20, 22, 26, 0.12)",
+        borderRadius: "24px",
+        border: "1px solid var(--line, #E8E6DF)",
+        boxShadow: "0 4px 12px rgba(18, 19, 22, 0.04)",
         display: "flex",
         flexDirection: "column",
         gap: "16px",
         wordBreak: "keep-all",
       }}
     >
-      {/* 상단 배지 및 시간당 수강료 */}
+      {/* 상단 계열·과목·형식 칩 및 인증 배지 */}
       <div
         style={{
           display: "flex",
@@ -67,13 +66,13 @@ export function CourseSearchCard({
           {categoryLabel && (
             <span
               style={{
-                padding: "4px 10px",
+                padding: "4px 12px",
                 borderRadius: "9999px",
-                background: "var(--surface-subtle, #F3F2EC)",
-                color: "var(--ink-2, #4B5058)",
+                background: "var(--surface-subtle, #F5F3EC)",
+                color: "var(--ink-2, #2A2D32)",
                 fontSize: "0.8125rem",
                 fontWeight: 500,
-                border: "1px solid var(--line, #E5E3DB)",
+                border: "1px solid var(--line, #E8E6DF)",
               }}
             >
               {categoryLabel}
@@ -81,10 +80,11 @@ export function CourseSearchCard({
           )}
           <span
             style={{
-              padding: "4px 10px",
+              padding: "4px 12px",
               borderRadius: "9999px",
-              background: "var(--brand-soft, #E6F0EA)",
-              color: "var(--brand, #1E5B45)",
+              background: "var(--brand-soft, #D8EE6F)",
+              color: "var(--ink, #121316)",
+              border: "1px solid var(--lime-border, #BBD155)",
               fontSize: "0.8125rem",
               fontWeight: 600,
             }}
@@ -93,63 +93,73 @@ export function CourseSearchCard({
           </span>
           <span
             style={{
-              padding: "4px 10px",
+              padding: "4px 12px",
               borderRadius: "9999px",
               background: isGroupClass
-                ? "var(--brand, #1E5B45)"
-                : "var(--surface-subtle, #F3F2EC)",
-              color: isGroupClass ? "#FFFFFF" : "var(--ink, #14161A)",
+                ? "var(--brand, #121316)"
+                : "var(--surface-subtle, #F5F3EC)",
+              color: isGroupClass ? "#FFFFFF" : "var(--ink, #121316)",
               fontSize: "0.8125rem",
               fontWeight: 500,
-              border: isGroupClass ? "1px solid var(--brand, #1E5B45)" : "1px solid var(--line, #E5E3DB)",
+              border: isGroupClass
+                ? "1px solid var(--brand, #121316)"
+                : "1px solid var(--line, #E8E6DF)",
             }}
           >
             {formatBadgeLabel}
           </span>
           <FreelancerNotice variant="badge" />
-          <VerificationBadges badges={tutorSummary?.verificationBadges} />
         </div>
 
-        <div style={{ textAlign: "right", whiteSpace: "nowrap" }}>
+        {/* 총 수업료 (총액 단위, tabular numerals) */}
+        <div
+          style={{
+            textAlign: "right",
+            whiteSpace: "nowrap",
+            fontVariantNumeric: "tabular-nums",
+            fontFeatureSettings: '"tnum"',
+          }}
+        >
+          <span
+            style={{
+              fontSize: "0.8125rem",
+              fontWeight: 600,
+              color: "var(--ink-3, #525965)",
+              marginRight: "4px",
+            }}
+          >
+            총
+          </span>
           <span
             style={{
               fontSize: "1.25rem",
               fontWeight: 700,
-              color: "var(--accent, #B45309)",
+              color: "var(--ink, #121316)",
             }}
           >
-            {course.askingPrice.toLocaleString()}원
-          </span>
-          <span
-            style={{
-              fontSize: "0.8125rem",
-              color: "var(--ink-3, #6B7280)",
-              marginLeft: "4px",
-            }}
-          >
-            /시간
+            {course.askingPrice.toLocaleString("ko-KR")}원
           </span>
         </div>
       </div>
 
-      {/* 수업 제목 및 튜터 정보 */}
-      <div style={{ display: "flex", alignItems: "flex-start", gap: "16px" }}>
+      {/* 수업 제목 및 튜터·재학 인증 정보 */}
+      <div style={{ display: "flex", alignItems: "flex-start", gap: "14px" }}>
         <div
           aria-hidden="true"
           style={{
-            width: "48px",
-            height: "48px",
+            width: "44px",
+            height: "44px",
             borderRadius: "50%",
-            background: "var(--surface-subtle, #F3F2EC)",
-            border: "1px solid var(--line, #E5E3DB)",
+            background: "var(--surface-subtle, #F5F3EC)",
+            border: "1px solid var(--line, #E8E6DF)",
             display: "flex",
             alignItems: "center",
             justifyContent: "center",
             flexShrink: 0,
-            color: "var(--brand, #1E5B45)",
+            color: "var(--ink, #121316)",
           }}
         >
-          <span className="material-symbols-outlined" style={{ fontSize: "24px" }}>
+          <span className="material-symbols-outlined" style={{ fontSize: "22px" }}>
             school
           </span>
         </div>
@@ -160,7 +170,7 @@ export function CourseSearchCard({
               style={{
                 fontSize: "0.8125rem",
                 fontWeight: 600,
-                color: "var(--brand, #1E5B45)",
+                color: "var(--accent, #566500)",
                 marginBottom: "4px",
               }}
             >
@@ -169,10 +179,11 @@ export function CourseSearchCard({
           )}
           <h2
             style={{
-              fontSize: "1.25rem",
+              fontSize: "1.125rem",
               fontWeight: 600,
               lineHeight: 1.4,
-              color: "var(--ink, #14161A)",
+              letterSpacing: "-0.01em",
+              color: "var(--ink, #121316)",
               margin: 0,
             }}
           >
@@ -183,16 +194,27 @@ export function CourseSearchCard({
               {course.learningGoal}
             </Link>
           </h2>
-          <p
+          <div
             style={{
-              fontSize: "0.875rem",
-              color: "var(--ink-3, #6B7280)",
-              margin: "4px 0 0 0",
+              display: "flex",
+              alignItems: "center",
+              flexWrap: "wrap",
+              gap: "8px",
+              marginTop: "6px",
             }}
           >
-            {tutorDisplayName}
-            {subject?.name && customTopic ? ` · ${subject.name}` : ""}
-          </p>
+            <span
+              style={{
+                fontSize: "0.875rem",
+                fontWeight: 500,
+                color: "var(--ink-3, #525965)",
+              }}
+            >
+              {tutorDisplayName}
+              {subject?.name && customTopic ? ` · ${subject.name}` : ""}
+            </span>
+            <VerificationBadges badges={tutorSummary?.verificationBadges} />
+          </div>
         </div>
       </div>
 
@@ -201,7 +223,7 @@ export function CourseSearchCard({
         <p
           style={{
             fontSize: "0.9375rem",
-            color: "var(--ink-2, #4B5058)",
+            color: "var(--ink-2, #2A2D32)",
             lineHeight: 1.65,
             margin: 0,
             display: "-webkit-box",
@@ -214,62 +236,78 @@ export function CourseSearchCard({
         </p>
       )}
 
-      {/* 핵심 메타 정보 */}
+      {/* 2x2 핵심 정보 블록 (총 시간 / 가능 일정 / 생활권 / 형태) */}
       <div
         style={{
           display: "grid",
-          gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))",
+          gridTemplateColumns: "repeat(2, minmax(0, 1fr))",
           gap: "12px",
-          padding: "12px 16px",
-          borderRadius: "12px",
-          background: "var(--surface-subtle, #F3F2EC)",
-          border: "1px solid var(--line, #E5E3DB)",
+          padding: "14px 16px",
+          borderRadius: "16px",
+          background: "var(--surface-subtle, #F5F3EC)",
+          border: "1px solid var(--line, #E8E6DF)",
           fontSize: "0.875rem",
         }}
       >
-        <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
+        <div style={{ display: "flex", alignItems: "flex-start", gap: "8px", minWidth: 0 }}>
           <span
             className="material-symbols-outlined"
-            style={{ fontSize: "18px", color: "var(--brand, #1E5B45)" }}
+            style={{ fontSize: "18px", color: "var(--accent, #566500)", flexShrink: 0, marginTop: "2px" }}
             aria-hidden="true"
           >
             schedule
           </span>
-          <div>
-            <div style={{ fontSize: "0.8125rem", color: "var(--ink-3, #6B7280)" }}>수업 시간</div>
-            <div style={{ fontWeight: 600, color: "var(--ink, #14161A)" }}>
-              {course.totalMinutes ?? 60}분 집중 ({isGroupClass ? "그룹 협의" : "1:1 협의"})
+          <div style={{ minWidth: 0 }}>
+            <div style={{ fontSize: "0.75rem", color: "var(--ink-3, #525965)" }}>총 수업 시간</div>
+            <div style={{ fontWeight: 600, color: "var(--ink, #121316)" }}>
+              총 {course.totalMinutes ?? 60}분
             </div>
           </div>
         </div>
 
-        <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
+        <div style={{ display: "flex", alignItems: "flex-start", gap: "8px", minWidth: 0 }}>
           <span
             className="material-symbols-outlined"
-            style={{ fontSize: "18px", color: "var(--brand, #1E5B45)" }}
+            style={{ fontSize: "18px", color: "var(--accent, #566500)", flexShrink: 0, marginTop: "2px" }}
+            aria-hidden="true"
+          >
+            calendar_month
+          </span>
+          <div style={{ minWidth: 0 }}>
+            <div style={{ fontSize: "0.75rem", color: "var(--ink-3, #525965)" }}>진행 일정</div>
+            <div style={{ fontWeight: 600, color: "var(--ink, #121316)" }}>
+              {isGroupClass ? "그룹 일정 협의" : "1:1 일정 협의"}
+            </div>
+          </div>
+        </div>
+
+        <div style={{ display: "flex", alignItems: "flex-start", gap: "8px", minWidth: 0 }}>
+          <span
+            className="material-symbols-outlined"
+            style={{ fontSize: "18px", color: "var(--accent, #566500)", flexShrink: 0, marginTop: "2px" }}
             aria-hidden="true"
           >
             location_on
           </span>
-          <div>
-            <div style={{ fontSize: "0.8125rem", color: "var(--ink-3, #6B7280)" }}>진행 생활권</div>
-            <div style={{ fontWeight: 600, color: "var(--ink, #14161A)" }}>
+          <div style={{ minWidth: 0 }}>
+            <div style={{ fontSize: "0.75rem", color: "var(--ink-3, #525965)" }}>진행 생활권</div>
+            <div style={{ fontWeight: 600, color: "var(--ink, #121316)" }}>
               {resolvedLifeZone}
             </div>
           </div>
         </div>
 
-        <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
+        <div style={{ display: "flex", alignItems: "flex-start", gap: "8px", minWidth: 0 }}>
           <span
             className="material-symbols-outlined"
-            style={{ fontSize: "18px", color: "var(--brand, #1E5B45)" }}
+            style={{ fontSize: "18px", color: "var(--accent, #566500)", flexShrink: 0, marginTop: "2px" }}
             aria-hidden="true"
           >
             groups
           </span>
-          <div>
-            <div style={{ fontSize: "0.8125rem", color: "var(--ink-3, #6B7280)" }}>수업 형태 · 정원</div>
-            <div style={{ fontWeight: 600, color: "var(--ink, #14161A)" }}>
+          <div style={{ minWidth: 0 }}>
+            <div style={{ fontSize: "0.75rem", color: "var(--ink-3, #525965)" }}>수업 형태</div>
+            <div style={{ fontWeight: 600, color: "var(--ink, #121316)" }}>
               {formatBadgeLabel}
             </div>
           </div>
@@ -277,7 +315,20 @@ export function CourseSearchCard({
       </div>
 
       {/* 하단 액션 */}
-      <div style={{ display: "flex", justifyContent: "flex-end", gap: "10px", paddingTop: "4px" }}>
+      <div
+        style={{
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "space-between",
+          flexWrap: "wrap",
+          gap: "12px",
+          paddingTop: "4px",
+        }}
+      >
+        <span style={{ fontSize: "0.8125rem", color: "var(--ink-3, #525965)" }}>
+          학습자 수수료 0원 · 에스크로 안전 결제
+        </span>
+
         <Link
           href={`/courses/${course.id}`}
           style={{
@@ -285,9 +336,10 @@ export function CourseSearchCard({
             alignItems: "center",
             justifyContent: "center",
             gap: "6px",
-            padding: "10px 18px",
-            borderRadius: "12px",
-            background: "var(--brand, #1E5B45)",
+            minHeight: "44px",
+            padding: "10px 20px",
+            borderRadius: "9999px",
+            background: "var(--brand, #121316)",
             color: "#FFFFFF",
             fontSize: "0.875rem",
             fontWeight: 600,

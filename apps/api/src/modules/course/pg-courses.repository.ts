@@ -5,7 +5,15 @@ import { isUuid, toIsoString, toPgUuid } from "../../common/persistence/pg-id.ut
 import { flushPgWrites } from "../../common/persistence/pg-write-queue";
 import { PgPoolService } from "../../common/persistence/postgres";
 import type { ResettableForTest } from "../../common/resettable";
-import { normalizeSearchQuery, SEARCH_WEIGHTS } from "../../common/search/query-normalizer";
+import { normalizeSearchQuery } from "../../common/search/query-normalizer";
+import { SEARCH_MIN_QUERY_LENGTH } from "../../common/search/search-policy";
+import {
+  buildCourseSearchFields,
+  compareCoursesByCreatedAtDesc,
+  evaluateCourseSearchMatch,
+  FALLBACK_CATEGORY_LABELS,
+  validateListPublicFilter,
+} from "./courses.repository";
 import {
   COURSE_STATUS_TRANSITIONS,
   ClassFormat,
@@ -16,6 +24,7 @@ import {
   UnitBreakdownItem,
 } from "./course.types";
 import type {
+  CourseCategory,
   CoursesRepositoryPort,
   CreateCourseInput,
   ListPublicCoursesFilter,
@@ -125,41 +134,10 @@ function rowToVersion(row: CurriculumVersionRow): CurriculumVersionRecord {
   };
 }
 
-function scoreCourseForQuery(
-  course: CourseRecord,
-  expandedTerms: string[],
-  subjectName: string,
-): number {
-  if (expandedTerms.length === 0) return 0;
-
-  const title = course.learningGoal.normalize("NFKC").toLowerCase();
-  const customTopic = (course.customTopic ?? "").normalize("NFKC").toLowerCase();
-  const subject = subjectName.normalize("NFKC").toLowerCase();
-  const description = [
-    course.sampleDescription ?? "",
-    course.expectedOutcome ?? "",
-    course.targetAudience ?? "",
-    ...course.unitBreakdown.map((u) => `${u.title} ${u.description ?? ""}`),
-  ]
-    .join(" ")
-    .normalize("NFKC")
-    .toLowerCase();
-  const category = (course.category ?? "").normalize("NFKC").toLowerCase();
-
-  let score = 0;
-  for (const term of expandedTerms) {
-    if (title.includes(term)) score += SEARCH_WEIGHTS.title;
-    if (customTopic && customTopic.includes(term)) score += SEARCH_WEIGHTS.customTopic;
-    if (subject && subject.includes(term)) score += SEARCH_WEIGHTS.subjectName;
-    if (description.includes(term)) score += SEARCH_WEIGHTS.description;
-    if (category && category.includes(term)) score += SEARCH_WEIGHTS.category;
-  }
-  return score;
-}
-
 /**
  * 수업(courses)·커리큘럼 버전(curriculum_versions) PostgreSQL 어댑터.
- * W1 검색 필터(q·category·classFormat·campusId)와 query-normalizer 가중치 규칙을 PG에서도 동일 재현한다.
+ * V5.1 검색 품질 정책(SEARCH_MIN_SCORE=2·AND·제목/과목명/세부주제 필수 매칭·createdAt desc)을
+ * 인메모리 저장소(CoursesRepository)와 완전히 동일한 평가·정렬 함수로 재현한다.
  */
 @Injectable()
 export class PgCoursesRepository
@@ -327,40 +305,62 @@ export class PgCoursesRepository
     allCourses: CourseRecord[],
     filter: ListPublicCoursesFilter,
   ): PublicCoursePage {
+    validateListPublicFilter(filter);
+
     const limit = filter.limit && filter.limit > 0 ? Math.min(filter.limit, 50) : 20;
     let items = allCourses.filter((c) => c.status === "published");
 
     if (filter.subjectId) items = items.filter((c) => c.subjectId === filter.subjectId);
     if (filter.lifeZoneId) items = items.filter((c) => c.lifeZoneId === filter.lifeZoneId);
     if (filter.category) items = items.filter((c) => c.category === filter.category);
-    if (filter.classFormat) items = items.filter((c) => c.classFormat === filter.classFormat);
-    if (filter.campusId) {
-      const allowedLifeZones = this.lifeZonesByCampus.get(filter.campusId);
+    if (filter.classFormat) {
+      items = items.filter((c) => {
+        const effectiveFormat = c.classFormat ?? ((c.capacity ?? 1) > 1 ? "group" : "one_on_one");
+        return effectiveFormat === filter.classFormat;
+      });
+    }
+    const trimmedCampusId = filter.campusId?.trim();
+    if (trimmedCampusId) {
+      const allowedLifeZones = this.lifeZonesByCampus.get(trimmedCampusId);
       items = allowedLifeZones
         ? items.filter((c) => allowedLifeZones.has(c.lifeZoneId))
         : [];
     }
 
-    const normalized = normalizeSearchQuery(filter.q);
-    if (normalized.expandedTerms.length > 0) {
+    const parsedQuery = normalizeSearchQuery(filter.q);
+    if (parsedQuery.normalized.length > 0) {
+      if (parsedQuery.normalized.length < SEARCH_MIN_QUERY_LENGTH) {
+        return { items: [], nextCursor: null };
+      }
+
       const scored = items
-        .map((course) => ({
-          course,
-          score: scoreCourseForQuery(
+        .map((course) => {
+          const effectiveCategory = course.category ?? null;
+          const categoryLabel = effectiveCategory
+            ? (FALLBACK_CATEGORY_LABELS[effectiveCategory as CourseCategory] ?? "")
+            : "";
+          const fields = buildCourseSearchFields(
             course,
-            normalized.expandedTerms,
             this.subjectNames.get(course.subjectId) ?? "",
-          ),
-        }))
-        .filter((entry) => entry.score > 0);
+            effectiveCategory,
+            categoryLabel,
+          );
+          return {
+            course,
+            evaluation: evaluateCourseSearchMatch(fields, parsedQuery),
+          };
+        })
+        .filter((entry) => entry.evaluation.matched);
 
       scored.sort((a, b) => {
-        if (b.score !== a.score) return b.score - a.score;
-        return a.course.id.localeCompare(b.course.id);
+        if (b.evaluation.score !== a.evaluation.score) {
+          return b.evaluation.score - a.evaluation.score;
+        }
+        return compareCoursesByCreatedAtDesc(a.course, b.course);
       });
       items = scored.map((entry) => entry.course);
     } else {
-      items.sort((a, b) => a.id.localeCompare(b.id));
+      items.sort(compareCoursesByCreatedAtDesc);
     }
 
     const startIndex = filter.cursor ? items.findIndex((c) => c.id === filter.cursor) + 1 : 0;

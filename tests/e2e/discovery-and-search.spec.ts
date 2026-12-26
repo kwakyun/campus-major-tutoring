@@ -27,8 +27,17 @@ test.describe("홈 모바일 레이아웃 · 수업 탐색/동의어 검색 · /
     const searchInput = page.getByRole("searchbox", { name: "수업 키워드 검색" });
     const searchSubmit = page.locator('form[role="search"] button[type="submit"]');
 
-    // 1) 동의어 '자구' 검색 -> 자료구조 수업 노출 (비관련 과목은 제외)
+    // 초기 진입 시 6과목 예시 키워드 칩 노출(파이썬 없음) 및 총액 표기 확인
+    const suggestionRow = page.getByTestId("search-suggestion-row");
+    await expect(suggestionRow).toBeVisible();
+    await expect(suggestionRow.getByRole("button", { name: "공업수학" })).toBeVisible();
+    await expect(suggestionRow.getByRole("button", { name: "파이썬" })).toHaveCount(0);
+    await expect(page.locator("article").first()).toContainText("총");
+    await expect(page.locator("article").first()).not.toContainText("/시간");
+
+    // 1) 동의어 '자구' 검색 -> 자료구조 수업 노출 (비관련 과목 제외, 예시 칩 줄 숨김)
     await searchInput.fill("자구");
+    await expect(suggestionRow).toHaveCount(0);
     await searchSubmit.click();
     await expect(page).toHaveURL(/q=%EC%9E%90%EA%B5%AC/);
 
