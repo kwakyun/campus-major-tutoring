@@ -86,7 +86,7 @@
 ## V5.1 정책 파라미터 레지스트리 (D-V51-7 · 2026-12-26 동결)
 
 > 구현 위치: `apps/api/src/common/policy/policy-params.ts` (`getPolicyParams()`).
-> `local`/`test` 환경에서는 env 미설정 시 아래 제안 기본값(`source: "proposed-default"`)으로 동작하며, `staging`/`production` 환경에서는 필수 제안 파라미터가 하나라도 미설정이면 부팅을 거부한다. 미정 파라미터(`POLICY_MIN_TOTAL_PRICE_KRW` 등)는 값이 없으면 비활성(`null`)으로 유지한다.
+> `local`/`test` 환경에서는 env 미설정 시 아래 제안 기본값(`source: "proposed-default"`)으로 동작하며, `staging`/`production` 환경에서는 필수 제안 파라미터가 하나라도 미설정이면 부팅과 `/health`(200)는 정상이지만 결제 확정·체크인 조회처럼 정책값을 읽는 요청이 `500`으로 실패한다. 미정 파라미터(`POLICY_MIN_TOTAL_PRICE_KRW` 등)는 값이 없으면 비활성(`null`)으로 유지한다.
 
 | env 이름 | 의미 | 제안 기본값 (`local`/`test`) | 상태 | 비고 |
 |---|---|---|---|---|

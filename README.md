@@ -148,7 +148,7 @@ pnpm db:seed:demo   # 허구 파일럿 데모 시드 적재 (개발/스테이징
 | **G7 (`verify`)** | `pnpm check:boundaries` | 모듈 경계 규칙 B1~B6 검사 (`pg` import는 `common/persistence/postgres/**`로 격리) |
 | **`db-schema`** | `.github/workflows/ci.yml` (`pnpm db:migrate` × 2 · `pnpm db:seed` · `pnpm test:pg`) | GitHub Actions PostgreSQL 16 서비스에서 멱등 마이그레이션(`0001~0012`)·시드·PG 동시성 통합 테스트 실행, `demo-pilot.sql` 2회 멱등 검증 |
 | **`browser-e2e`** | `.github/workflows/ci.yml` (`pnpm build` · `pnpm test:e2e`) | Chromium 기반 Playwright 브라우저 E2E 스펙 5종(14 tests) 자동 검증 |
-| **`foundry`** | `.github/workflows/foundry.yml` (`forge test -vv`) | `contracts/season-anchor` 및 `contracts/season-sbt` Foundry 테스트 자동 실행 (`actions/checkout@v6` + `foundryup`) |
+| **`foundry`** | `.github/workflows/foundry.yml` (`forge test -vv`) | `contracts/season-anchor`·`contracts/season-sbt`·`contracts/completion-anchor` Foundry 테스트 자동 실행 (`actions/checkout@v6` + `foundryup`) |
 | **`staging-packaging`** | `.github/workflows/ci.yml` (`docker compose config -q` · `docker build`) | Compose 설정 검사 + `apps/api`·`apps/web` Docker 이미지 빌드 (컨테이너 기동은 검증하지 않음) |
 
 기타 유용한 스크립트:

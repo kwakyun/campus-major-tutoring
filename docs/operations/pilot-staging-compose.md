@@ -19,7 +19,7 @@
 sed -E 's/^([A-Z0-9_]+=)[[:space:]]+#.*$/\1/' .env.example > .env
 ```
 
-> **주의 — `cp`로 그대로 복사하지 않는다**: Docker Compose는 `KEY=     # 설명`처럼 값이 빈 줄의 주석을 **값으로 읽는다**. 그대로 복사하면 `POLICY_MIN_TOTAL_PRICE_KRW`가 숫자가 아니어서 결제·체크인이 실패하고, `COMPLETION_PSEUDO_PEPPER`에 공개된 주석 문자열이 들어간다.
+> **주의 — 값이 빈 줄 끝에 주석을 달지 않는다**: Docker Compose는 `KEY=     # 설명`처럼 값이 빈 줄의 주석을 **값으로 읽는다**. 현재 `.env.example`은 이런 키의 설명을 윗줄에 두므로 `cp`로 복사해도 결과가 같고, 위 `sed`는 안전장치다. `.env`를 직접 고칠 때도 설명은 윗줄에 쓴다.
 
 `.env.example`은 로컬 개발용이라 `APP_ENV=local`, `STORAGE_MODE=local`이다. 스테이징으로 띄우려면 `.env`에서 아래 두 값을 바꾼다:
 
@@ -51,7 +51,7 @@ openssl rand -hex 32
 | `R2_ACCOUNT_ID` · `R2_BUCKET` · `R2_ACCESS_KEY_ID` · `R2_SECRET_ACCESS_KEY` | **필수** | 없음 | Cloudflare R2 비공개 버킷 자격증명 4종 |
 | `R2_ENDPOINT` | 선택 | 없음 | 비우면 `https://<R2_ACCOUNT_ID>.r2.cloudflarestorage.com` |
 | `STORAGE_MAX_FILE_BYTES` · `STORAGE_MAX_ROOM_BYTES` · `STORAGE_SIGNED_URL_TTL_SECONDS` | 선택 | `20971520` · `209715200` · `300` | 파일당 20MB · 방당 200MB · 서명 URL 300초 |
-| `CHECKIN_CODE_SECRET` | **필수** | 없음 | 체크인 6자리 코드 HMAC 키 (32바이트 이상 랜덤). `.env.example`에 없으므로 직접 추가한다 |
+| `CHECKIN_CODE_SECRET` | **필수** | 없음 | 체크인 6자리 코드 HMAC 키 (32바이트 이상 랜덤). `.env.example`에는 빈 값으로 있으므로 반드시 채운다. 없거나 32자 미만이면 결제 확정·체크인이 `409`로 거부된다 |
 | `COMPLETION_PSEUDO_PEPPER` | **필수** | 없음 | 완료 증명 가명 ID 해시 페퍼 (32바이트 이상 랜덤) |
 | `POLICY_CHECKIN_MIN_ELAPSED_MIN` · `POLICY_CHECKIN_REMINDER_BEFORE_MIN` · `POLICY_CHECKIN_REMINDER_AFTER_MIN` · `POLICY_TUTOR_NOSHOW_GRACE_MIN` · `POLICY_DEPOSIT_RATE_PERCENT` · `POLICY_POST_CONFIRM_WINDOW_HOURS` · `POLICY_DISPUTE_GRACE_HOURS` · `POLICY_CANCEL_FREE_HOURS_BEFORE` · `POLICY_NOSHOW_STRIKE_LADDER` · `POLICY_REPEAT_PAIR_BOOKING_CAP_PER_SEASON` | **필수 (10종)** | 없음 | 팀이 확정한 정책값 |
 | `POLICY_MIN_TOTAL_PRICE_KRW` · `POLICY_ARCHIVE_RETENTION_MONTHS` | 미정 허용 | 없음 | 비워 두면 비활성 |

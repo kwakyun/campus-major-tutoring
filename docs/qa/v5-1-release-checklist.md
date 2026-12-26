@@ -5,7 +5,7 @@
 
 ---
 
-## 1. PR 머지 현황 및 CI 확인 (2026-12-26 기준)
+## 1. PR 머지 현황 및 CI 확인 (2026-12-27 기준)
 
 V5.1 구현은 모두 `main`에 반영됐다. V5-A~F와 V5-INT는 `kwakyun/v5-0-contract-freeze`에 먼저 머지된 뒤 릴리스 PR #26으로 `main`에 들어갔다.
 
@@ -16,15 +16,9 @@ V5.1 구현은 모두 `main`에 반영됐다. V5-A~F와 V5-INT는 `kwakyun/v5-0-
 | Wave 2 | #19 `V5-E` · #20 `V5-B` · #21 `V5-A` · #22 `V5-C` · #23 `V5-F` · #24 `V5-D` | `kwakyun/v5-0-contract-freeze` | 머지 완료 |
 | Wave 3 | #25 `V5-INT` 통합 검증 | `kwakyun/v5-0-contract-freeze` | 머지 완료 |
 | 릴리스 | #26 V5.1 통합분 (#19~#25) | `main` (`7c2f7d6`) | 머지 완료 |
+| 후속 W6 | #27 `W6-A` Foundry CI에 `completion-anchor` 추가 · #28 `W6-B` 스테이징 Compose에 V5.1 환경변수 전달 · #29 `W6-C` staging/production 시크릿 폴백 차단 · #30 `W6-D` 릴리스 문서 현행화 | `main` (`f668fc2`) | 머지 완료 |
 
-#26 머지 후 `main`에서 `CI`(run `51956204382`, `verify`·`db-schema`·`browser-e2e`·`staging-packaging`)와 `Foundry Contracts CI`(run `51956204397`)가 모두 성공했다.
-
-남은 후속 PR (리포 소유자가 CI green 확인 후 머지, 순서 무관):
-
-- [ ] `W6-A` (`kwakyun/w6-a-foundry-ci-completion-anchor`) — Foundry CI에 `completion-anchor` 추가
-- [ ] `W6-B` (`kwakyun/w6-b-staging-compose-v5-1`) — 스테이징 Compose에 V5.1 환경변수 전달
-- [ ] `W6-C` (`kwakyun/w6-c-staging-secret-guards`) — staging/production 시크릿 폴백 차단
-- [ ] `W6-D` (`kwakyun/w6-d-release-docs-refresh`) — 릴리스 문서 현행화
+#30까지 머지된 `main`(`f668fc2`)에서 `CI`(run `51967356261`, `verify`·`db-schema`·`browser-e2e`·`staging-packaging`)와 `Foundry Contracts CI`(run `51967356202`, 컨트랙트 3종)가 모두 성공했다.
 
 ---
 
@@ -102,7 +96,7 @@ V5.1 구현은 모두 `main`에 반영됐다. V5-A~F와 V5-INT는 `kwakyun/v5-0-
 ## 4. 정책 파라미터 확정값 env 입력 (`APP_ENV=staging` / `production`)
 
 > 구현 위치: `apps/api/src/common/policy/policy-params.ts`  
-> **부팅 실패 주의**: `APP_ENV=staging` 또는 `production`에서는 필수 제안 파라미터 중 하나라도 비어 있으면 서버가 의도적으로 부팅을 거부한다(미확정 제안값이 운영 상수로 굳는 사고 방지).
+> **누락 주의**: `APP_ENV=staging` 또는 `production`에서 필수 제안 파라미터가 하나라도 비어 있어도 서버는 부팅되고 `/health`는 `200`이다. 대신 결제 확정·체크인 조회처럼 정책값을 읽는 요청이 `500`으로 실패한다(미확정 제안값이 운영 상수로 굳는 사고 방지). 헬스체크만으로는 누락이 드러나지 않으므로 아래 필수 값을 모두 채웠는지 직접 확인한다.
 
 | env 이름 | 제안 기본값 (`local`/`test`) | 스테이징/운영 필수 여부 | 확정 입력값 (사람 기입) |
 |---|---|:-:|---|
@@ -123,7 +117,7 @@ V5.1 구현은 모두 `main`에 반영됐다. V5-A~F와 V5-INT는 `kwakyun/v5-0-
 
 - [ ] `PAYMENT_MODE=fake` 유지 (실결제 법무·PG 계약·정산 대사 충족 전 `live` 금지)
 - [ ] `AI_PROVIDER_MODE=disabled` 기본 유지 (유료 Gemini 호출 시에만 `gemini` + `GEMINI_API_KEY` 주입)
-- [ ] `SESSION_COOKIE_SECRET`, `SEASON_PSEUDO_PEPPER`, `COMPLETION_PSEUDO_PEPPER` 모두 32바이트 이상 고유 랜덤 시크릿으로 교체
+- [ ] `SESSION_COOKIE_SECRET`, `SEASON_PSEUDO_PEPPER`, `COMPLETION_PSEUDO_PEPPER`, `CHECKIN_CODE_SECRET` 모두 32바이트 이상 고유 랜덤 시크릿으로 교체
 - [ ] `AUTH_TEST_BYPASS` 미설정 확인 (`production`에서 `true` 시 부팅 거부)
 - [ ] `PERSISTENCE_MODE=postgres` + `DATABASE_URL` 설정 후 `pnpm db:migrate` 2회 멱등 실행 (`0001`~`0012` 전부 적용)
 
