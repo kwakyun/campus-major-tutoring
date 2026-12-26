@@ -7,7 +7,10 @@ import {
   MERKLE_ANCHOR,
   type MerkleAnchorPort,
 } from "../../../common/ports/merkle-anchor.port";
-import { SEASON_BADGE_ACTIVATION_MIN_TUTORS } from "../../../common/ports/season-badge.types";
+import {
+  SEASON_BADGE_ACTIVATION_MIN_TUTORS,
+  SEASON_BADGE_TIER_META,
+} from "../../../common/ports/season-badge.types";
 import { AdminService } from "../../admin/admin.service";
 import { BookingService } from "../../booking/booking.service";
 import type { BookingRecord } from "../../booking/booking.types";
@@ -209,12 +212,15 @@ export class BadgeLedgerService {
         continue;
       }
 
+      const meta = SEASON_BADGE_TIER_META[award.tierCode];
       const verified = snapshot.status === "anchored" && Boolean(snapshot.anchor?.txHash);
       items.push({
         seasonId: snapshot.seasonId,
         seasonLabel: bundle.seasonLabel,
         tierCode: award.tierCode,
-        tierLabel: award.tierLabel,
+        tierName: award.tierName ?? meta.name,
+        percentileLabel: award.percentileLabel ?? meta.percentileLabel,
+        tierLabel: award.tierLabel || meta.displayLabel,
         rankPercentile: award.rankPercentile,
         completedCount: award.completedCount,
         verified,

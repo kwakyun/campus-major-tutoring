@@ -576,7 +576,9 @@ describe("V4 최종 W3 전 구간 통합 E2E (탐색·예약·결제·후기 / A
     expect(activePublicRes.body.items).toHaveLength(1);
     expect(activePublicRes.body.items[0].seasonId).toBe("2027-S1");
     expect(activePublicRes.body.items[0].tierCode).toBe("SEASON_TOP_1");
-    expect(activePublicRes.body.items[0].tierLabel).toBe("시즌 상위 1%");
+    expect(activePublicRes.body.items[0].tierName).toBe("마스터");
+    expect(activePublicRes.body.items[0].percentileLabel).toBe("상위 1%");
+    expect(activePublicRes.body.items[0].tierLabel).toBe("마스터 · 상위 1%");
     expect(activePublicRes.body.items[0].verified).toBe(true);
     expect(activePublicRes.body.items[0].anchorTxHash).toBe(txHash);
   });
