@@ -1,0 +1,106 @@
+spec: v5-1-orchestration-graph
+baseline: 7ae22f5dbe76f7fdb19b24f2dd0ba7dbf3234741
+baseline_note: '2026-12-26 16:16 KST PR #14 머지. PR #10·#11·#12 머지 완료, PR #13·#14 머지 완료, PR #15 open(.env.example·package.json·ci.yml·scripts/run-seed.mjs 수정) → V5-0이 rebase 선행.'
+nodes:
+- id: V5-0
+  track: v5-0-contract-freeze
+  mode: sequential
+  depends_on: []
+  branch: kwakyun/v5-0-contract-freeze
+- id: V5-A
+  track: v5-a-design-system-home
+  mode: parallel
+  depends_on:
+  - V5-0
+  branch: kwakyun/v5-a-design-system-home
+- id: V5-B
+  track: v5-b-discovery-search-copy
+  mode: parallel
+  depends_on:
+  - V5-0
+  branch: kwakyun/v5-b-discovery-search-copy
+- id: V5-C
+  track: v5-c-trust-safety-checkin
+  mode: parallel
+  depends_on:
+  - V5-0
+  branch: kwakyun/v5-c-trust-safety-checkin
+- id: V5-D
+  track: v5-d-learning-room-storage
+  mode: parallel
+  depends_on:
+  - V5-0
+  branch: kwakyun/v5-d-learning-room-storage
+- id: V5-E
+  track: v5-e-season-badge-naming
+  mode: parallel
+  depends_on:
+  - V5-0
+  branch: kwakyun/v5-e-season-badge-naming
+- id: V5-F
+  track: v5-f-tutor-center-screens
+  mode: parallel
+  depends_on:
+  - V5-0
+  branch: kwakyun/v5-f-tutor-center-screens
+- id: V5-INT
+  track: v5-int-integration-guards
+  mode: sequential
+  depends_on:
+  - V5-A
+  - V5-B
+  - V5-C
+  - V5-D
+  - V5-E
+  - V5-F
+  branch: kwakyun/v5-int-integration-guards
+edges:
+- - V5-0
+  - V5-A
+- - V5-0
+  - V5-B
+- - V5-0
+  - V5-C
+- - V5-0
+  - V5-D
+- - V5-0
+  - V5-E
+- - V5-0
+  - V5-F
+- - V5-A
+  - V5-INT
+- - V5-B
+  - V5-INT
+- - V5-C
+  - V5-INT
+- - V5-D
+  - V5-INT
+- - V5-E
+  - V5-INT
+- - V5-F
+  - V5-INT
+parallel_groups:
+- wave: 1
+  nodes:
+  - V5-0
+  mode: sequential
+- wave: 2
+  nodes:
+  - V5-A
+  - V5-B
+  - V5-C
+  - V5-D
+  - V5-E
+  - V5-F
+  mode: parallel
+  worktree_each: true
+  ownership_overlap_required: 0
+- wave: 3
+  nodes:
+  - V5-INT
+  mode: sequential
+rules:
+- PR 하나 = 트랙 하나. 머지는 리포 소유자(사람)만 한다.
+- 병렬 트랙은 openapi.yaml·api-operations.ts·api-client.ts·v5-types.ts를 수정하지 않는다 (V5-0 동결).
+- 소유 밖 파일이 필요하면 수정하지 말고 PR 본문·보고서에 필요 파일·이유를 기록한다.
+- 각 트랙 PR 전 git diff --stat으로 owned_paths 외 수정 0을 확인한다.

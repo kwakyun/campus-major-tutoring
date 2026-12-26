@@ -1,0 +1,70 @@
+spec: v5-1-track
+track_id: V5-INT
+name: v5-int-integration-guards
+mode: sequential
+depends_on:
+- V5-A
+- V5-B
+- V5-C
+- V5-D
+- V5-E
+- V5-F
+branch: kwakyun/v5-int-integration-guards
+baseline: V5-A~F 전부 머지된 main
+goal: 통합 E2E·보안 가드·정적 계약 게이트·Playwright 신규·검증 보고서로 v5.1 6묶음이 실제로 붙었음을 증명한다.
+requirements_refs:
+- D-V51-1
+- D-V51-2
+- D-V51-3
+- D-V51-4
+- D-V51-5
+- D-V51-6
+- D-V51-7
+owned_paths:
+- packages/contracts/openapi.yaml
+- apps/web/src/lib/generated/api-operations.ts
+- playwright.config.ts
+- tests/e2e/v5-*.spec.ts
+- apps/api/test/v5-integration.e2e-spec.ts
+- apps/api/test/v5-security-guards.e2e-spec.ts
+- tests/integration/v5-contract-gates.spec.ts
+- tests/integration/v5-pii-completion-anchor.spec.ts
+- docs/qa/v5-1-verification-report.md
+- docs/qa/v5-1-release-checklist.md
+forbidden_paths:
+- apps/web/src/app/**
+- apps/api/src/modules/**
+- db/migrations/**
+- apps/archive/**
+- 기존 테스트 삭제·skip (필요한 최소 갱신만 사유와 함께)
+api_contract:
+  openapi_final:
+  - 문서 설명·오류 코드 정합만. 동작·스키마 필드 추가 금지(문제 발견 시 보고서에 기록)
+  playwright_env: playwright.config.ts webServer env에 STORAGE_MODE=local, COMPLETION_ANCHOR_MODE=off, PERSISTENCE_MODE=memory, PAYMENT_MODE=fake, AI_PROVIDER_MODE=disabled 명시
+type_contract:
+- 정적 게이트(vitest)가 파일 텍스트를 직접 검사한다 — 아래 acceptance_criteria가 곧 게이트 사양이다
+- 게이트 실패 메시지에 파일·줄·검색어를 포함한다
+acceptance_criteria:
+- AC-I1 게이트 G1~G7 + db-schema + browser-e2e 전부 그린(실제 명령·종료코드·테스트 수 보고서 기재)
+- 'AC-I2 문구 게이트: apps/web/src·API 시드에 선배|후배 0, ''전공 선배'' 0, 홈 H1 ''전공자에게 배우는 딱 필요한 시간'' 존재·''한 시간'' 0, SEARCH_SUGGESTION_KEYWORDS·placeholder 파이썬 0'
+- 'AC-I3 총액 게이트: apps/web/src·apps/api/src에 시간당|시급|/ 시간|/시간|1시간당 0(허용: 매 시간 \d+회), 12500·12,500 코드 0, policies.md에 폐기 표기, 카드·상세·요청서 총 표기'
+- 'AC-I4 디자인 게이트: #D2F824·#1E5B45·#174837·#B45309·#E6F0EA·#FAFAF7·#F3F2EC·#E5E3DB·#14161A 0, fontWeight 800/900 0, data-theme=brutal 0, fixed bottom 72px 0, --electric-chartreuse 0, Calm v5 토큰·Pretendard Variable 1순위·1240px·64px·9999px 존재'
+- 'AC-I5 배지 게이트: 이름 [메이트,튜터,프로,펠로우,마스터], 백분위 [활동 중,상위 40%,상위 15%,상위 5%,상위 1%], tierCode 1~5, 배지 영역 금속명 0, apps/web/src Web3 7용어 0'
+- 'AC-I6 안전망 게이트: 무응답 자동 완료·자동 환불 경로 0(서비스 테스트), 정책 env 변경 반응, contact-filter 적용(협의방·학습방)'
+- 'AC-I7 스토리지 게이트: production+STORAGE_MODE=local 부팅 거부, 화이트리스트·매직바이트·20MB·200MB 오류 코드, R2 실호출 0'
+- 'AC-I8 통합 E2E(v5-integration.e2e-spec.ts): 검색→상세→요청서→채팅→예약·모의결제→학습방 active→메시지·파일·체크인→양측 확인→archived·앵커 dry-run leaf→배지 새 명칭'
+- 'AC-I9 보안 가드(v5-security-guards.e2e-spec.ts): 비참여자 403, 결제 전 첨부 403, archived/frozen 409, ops.dispute_resolution 없음 403, PAYMENT_MODE=live 차단, AI_PROVIDER_MODE=disabled 외부 호출 0, COMPLETION_ANCHOR_MODE=off 기본'
+- 'AC-I10 Playwright 신규: 홈·/courses·상세·요청서·튜터 프로필·/rooms/[bookingId]·/my-classes·checkout·/admin/safety 360px 가로 오버플로 0·고정 바 0, 학습방 3탭·체크인·원탭 확인·아카이브 읽기 전용, 배지 새 명칭·금지 용어 0'
+- 'AC-I11 PII 게이트(v5-pii-completion-anchor.spec.ts): leaf·calldata·앵커 레코드에 이름·이메일·학번·금액·채팅·후기 0'
+- 'AC-I12 docs/qa/v5-1-verification-report.md·v5-1-release-checklist.md 작성(사람이 할 일: R2 버킷·키, Base Sepolia 배포·앵커, 정책 파라미터 확정값, PR 머지)'
+test_commands:
+- pnpm contracts:generate && pnpm contracts:check
+- pnpm typecheck
+- pnpm lint
+- pnpm build
+- pnpm --filter @campus-major-tutoring/api test
+- pnpm test:unit
+- pnpm check:boundaries
+- pnpm db:migrate && pnpm db:migrate && pnpm db:seed && pnpm test:pg
+- pnpm test:e2e
+handoff: 최종 보고(Part 1 §11 템플릿)를 사람에게 제출. 머지는 리포 소유자.

@@ -72,7 +72,7 @@ export interface SeasonBookingActivity {
   bookingId: string;
   tutorId: string;
   learnerId: string;
-  status: "pending_payment" | "confirmed" | "completed" | "canceled";
+  status: "pending_payment" | "confirmed" | "completed" | "canceled" | "disputed";
   totalMinutes: number;
   completedAt: string;
   refunded?: boolean;

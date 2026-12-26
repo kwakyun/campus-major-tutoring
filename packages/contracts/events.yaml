@@ -1,6 +1,6 @@
 # 전공한시간 — 이벤트 계약 baseline
 # A5 제안을 A1이 통합. 발행자 구분(서버 사실 vs 클라이언트 보고)을 필드로 고정한다.
-schema_version: "0.2.0"
+schema_version: "0.3.0"
 
 conventions:
   eventId: "각 이벤트는 고유 event_id를 가지며 재전송 시 동일 id로 중복 제거한다"
@@ -67,6 +67,29 @@ events:
       curriculum_source=ai_generated 여부로 확인한다(이 이벤트만으로 등록 완료를
       단정하지 않는다). apps/api 구현에는 아직 이벤트 발행 배관(outbox 등)이 없어
       실제 발행은 미구현 — 계약만 먼저 고정해 둔다.
+  - name: booking.checkin_reminder
+    publisher: safety 모듈 (예약 확정 후 체크인 알림 생성 — 시작 전/직후 3겹 안전망 1단계)
+    subscribers: [인앱 알림 저장소 — 알림 목록 API 제공, 푸시 발송은 범위 밖]
+    truthLevel: server_fact
+    payload: [eventType, eventId, occurredAt, bookingId, recipientUserId, phase, offsetMinutes]
+    note: "V5.1 D-V51-5. POLICY_CHECKIN_REMINDER_BEFORE_MIN(5분 전)·POLICY_CHECKIN_REMINDER_AFTER_MIN(10분 후) 기준."
+  - name: booking.completion_confirmed
+    publisher: safety 모듈 (POST /sessions/{id}/completion-confirmations 처리 시)
+    subscribers: [safety 모듈 완료 앵커(양측 positive 시에만), 운영 대기열(issue·무응답·엇갈림 시)]
+    truthLevel: server_fact
+    payload: [eventType, eventId, occurredAt, bookingId, userId, role, decision, aggregateState, anchorLeafHash_optional]
+    note: "V5.1 D-V51-5. 양측 positive 시에만 완료 앵커 leaf 생성(PII 0). 무응답·엇갈림은 자동 완료·자동 환불 금지 및 safety_queue 이관."
+  - name: booking.disputed
+    publisher: safety/booking 모듈 (이의 제기·노쇼 신고로 BookingStatus=disputed 전이 시)
+    subscribers: [billing 모듈 정산 보류, classroom 모듈 학습방 스냅샷 동결(booking.status 파생)]
+    truthLevel: server_fact
+    payload: [eventType, eventId, occurredAt, bookingId, queueItemId, kind, reporterUserId]
+    note: "V5.1 D-V51-5/6. 분쟁 중 당사자 편집·삭제 불가(frozen), 운영자 ops.dispute_resolution 해결 시 completed 또는 canceled 전이."
+  - name: room.state_changed
+    publisher: classroom 모듈 (학습방 상태 전환 관측 이벤트)
+    truthLevel: server_fact
+    payload: [eventType, eventId, occurredAt, bookingId, roomId_optional, previousState, nextState, bookingStatus]
+    note: "V5.1 D-V51-6. 상태 파생: pending_payment→locked, confirmed→active, completed→archived, disputed→frozen, canceled→archived."
 
 acquisition_and_matching:
   acquisition_channel:

@@ -11,6 +11,9 @@ import type { UnitBreakdownItem } from "./api/chat";
 
 export { ApiError, getApiBaseUrl, parseErrorBody, request } from "./api/http";
 
+/** 워시 트레이딩 방어용 단말 식별자 헤더 키 (서버에서 해시 저장) */
+export const DEVICE_ID_HEADER = "X-Device-Id" as const;
+
 // ==========================================
 // 1. 세션 & 인증
 // ==========================================
@@ -568,3 +571,4 @@ export * from "./api/bookings";
 export * from "./api/reviews";
 export * from "./api/admin";
 export * from "./api/subscription";
+export * from "./api/v5-types";

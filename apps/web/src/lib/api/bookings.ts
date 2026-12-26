@@ -2,7 +2,7 @@ import type { BadgeTone } from "@campus-major-tutoring/ui";
 import { API_OPERATIONS, apiEndpoint } from "../generated/api-operations";
 import { request } from "./http";
 
-export type BookingStatus = "pending_payment" | "confirmed" | "completed" | "canceled";
+export type BookingStatus = "pending_payment" | "confirmed" | "completed" | "canceled" | "disputed";
 export type PaymentMethod = "card" | "bank_transfer" | "easy_pay";
 export type ObligationStatus = "pending" | "authorized" | "captured" | "refunded" | "cancelled";
 export type TutorTierCode = "standard" | "bronze" | "silver" | "gold";

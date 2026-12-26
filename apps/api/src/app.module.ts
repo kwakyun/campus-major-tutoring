@@ -7,6 +7,7 @@ import { AvailabilityModule } from "./modules/availability/availability.module";
 import { BadgeLedgerModule } from "./modules/badge-ledger/badge-ledger.module";
 import { BillingModule } from "./modules/billing/billing.module";
 import { BookingModule } from "./modules/booking/booking.module";
+import { ClassroomModule } from "./modules/classroom/classroom.module";
 import { CourseModule } from "./modules/course/course.module";
 import { CurriculumAiModule } from "./modules/curriculum-ai/curriculum-ai.module";
 import { HealthController } from "./modules/health/health.controller";
@@ -16,6 +17,7 @@ import { NegotiationModule } from "./modules/negotiation/negotiation.module";
 import { RecommendationsModule } from "./modules/recommendations/recommendations.module";
 import { ReferenceModule } from "./modules/reference/reference.module";
 import { ReviewsModule } from "./modules/reviews/reviews.module";
+import { SafetyModule } from "./modules/safety/safety.module";
 import { SubscriptionModule } from "./modules/subscription/subscription.module";
 import { testSupportModules } from "./modules/test-support/test-support.module";
 import { VerificationsModule } from "./modules/verifications/verifications.module";
@@ -42,6 +44,8 @@ import { VerificationsModule } from "./modules/verifications/verifications.modul
     BillingModule,
     NegotiationModule,
     BookingModule,
+    SafetyModule,
+    ClassroomModule,
     ReviewsModule,
     AdminModule,
     ...testSupportModules(),

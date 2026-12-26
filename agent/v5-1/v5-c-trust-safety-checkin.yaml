@@ -1,0 +1,105 @@
+spec: v5-1-track
+track_id: V5-C
+name: v5-c-trust-safety-checkin
+mode: parallel
+depends_on:
+- V5-0
+branch: kwakyun/v5-c-trust-safety-checkin
+baseline: 7ae22f5dbe76f7fdb19b24f2dd0ba7dbf3234741
+goal: 체크인(시작/종료 6자리 코드)·3겹 안전망·노쇼 규칙·악용 방어 5가지·Base L2 하이브리드 완료 증명을 safety 모듈·booking/negotiation/billing 확장·DB·화면·문서로 구현한다.
+requirements_refs:
+- D-V51-5
+- D-V51-7
+owned_paths:
+- apps/api/src/modules/safety/**
+- apps/api/src/modules/booking/**
+- apps/api/src/modules/negotiation/**
+- apps/api/src/modules/billing/**
+- apps/api/src/modules/admin/**
+- contracts/completion-anchor/**
+- db/migrations/0011_v5_1_checkin_safety.sql
+- apps/web/src/app/bookings/**
+- apps/web/src/app/admin/**
+- apps/web/src/lib/api/bookings.ts
+- apps/web/src/lib/api/admin.ts
+- apps/api/test/v5-trust-safety.e2e-spec.ts
+- tests/integration/v5-checkin-policy.spec.ts
+- tests/integration/v5-completion-anchor.spec.ts
+- docs/policies/checkin-and-no-show-policy.md
+- docs/operations/completion-anchor-runbook.md
+forbidden_paths:
+- packages/contracts/openapi.yaml
+- apps/web/src/lib/generated/api-operations.ts
+- apps/web/src/lib/api-client.ts
+- apps/web/src/lib/api/v5-types.ts
+- apps/api/src/common/errors.ts
+- apps/api/src/common/ports/**
+- apps/api/src/common/policy/**
+- apps/api/src/common/search/**
+- apps/api/src/common/contact-filter/**
+- apps/api/src/app.module.ts
+- .env.example
+- package.json
+- pnpm-lock.yaml
+- apps/api/package.json
+- db/migrations/0001*.sql ~ 0010*.sql (기존 마이그레이션)
+- apps/api/src/common/persistence/postgres/**
+- apps/archive/**
+- agent/v1-*/**, agent/v2-*/**, agent/v3-*/**, agent/v4-*/**
+- 다른 병렬 트랙의 owned_paths 전체
+- apps/web/src/app/rooms/**
+- apps/web/src/app/chat/**
+- apps/api/src/modules/classroom/**
+- apps/api/src/common/storage/**
+- apps/api/src/common/ports/**
+- BookingStatus의 disputed를 제거하거나 기존 4값을 바꾸는 변경(disputed 포함 5값 유지)
+- contracts/season-anchor/**, contracts/season-sbt/**
+- apps/web/src/components/**
+api_contract:
+  operations_implemented:
+  - POST /bookings/{id}/check-ins
+  - GET /bookings/{id}/check-ins/status
+  - POST /sessions/{id}/completion-confirmations
+  - GET /bookings/{id}/completion-status
+  - POST /bookings/{id}/change-requests
+  - GET /bookings/{id}/change-requests
+  - POST /bookings/{id}/change-requests/{requestId}/decision
+  - GET /admin/safety-queue
+  - POST /admin/safety-queue/{id}/resolve
+  operations_untouched:
+  - 기존 booking/negotiation/billing/admin 컨트롤러의 기존 경로·응답 형태는 바꾸지 않는다
+  authorization:
+  - '체크인·완료 확인·변경 요청: 해당 booking 참여자만 (BookingService.requireParticipant)'
+  - '관리자 대기열: @RequireOperatorPermission(''ops.dispute_resolution'') + 감사 로그'
+  errors:
+  - CHECKIN_CODE_INVALID 400 / CHECKIN_WINDOW_CLOSED 409 / CHECKIN_ALREADY_RECORDED 409 / CHECKIN_TOO_EARLY 409
+  - CONTACT_INFO_BLOCKED 422 / MATCHING_RESTRICTED 409 / CHANGE_REQUEST_NOT_PENDING 409 / FORBIDDEN 403
+type_contract:
+- 'getPolicyParams()에서만 정책 수치를 읽는다: POLICY_CHECKIN_MIN_ELAPSED_MIN, POLICY_CHECKIN_REMINDER_BEFORE_MIN, POLICY_CHECKIN_REMINDER_AFTER_MIN, POLICY_TUTOR_NOSHOW_GRACE_MIN, POLICY_DEPOSIT_RATE_PERCENT, POLICY_POST_CONFIRM_WINDOW_HOURS, POLICY_DISPUTE_GRACE_HOURS, POLICY_CANCEL_FREE_HOURS_BEFORE, POLICY_NOSHOW_STRIKE_LADDER, POLICY_REPEAT_PAIR_BOOKING_CAP_PER_SEASON, POLICY_MIN_TOTAL_PRICE_KRW(미정·강제 금지)'
+- 'contact-filter: assertNoContactInfo(text) → 협의방 메시지·프로필 제안 메시지 차단'
+- 'completion leaf: keccak256(utf8(''cmt-completion-v1|'' + bookingId + ''|'' + decidedAtIso + ''|'' + learnerPseudoId + ''|'' + tutorPseudoId)), pseudoId = keccak256(utf8(''cmt-pseudo-v1|'' + pepper + ''|'' + userId))'
+- CompletionAnchorPort only (off|dry-run|base-sepolia, chainId 84532 — 메인넷 8453 거부)
+- X-Device-Id 헤더(있으면 해시 저장) + IP 해시 + 동일 쌍 상한 → 워시 가드
+acceptance_criteria:
+- 'AC-C1 체크인: 시작·종료 6자리 코드(해시 저장, 참여자·창 안·미사용 시에만 노출), 종료 최소 경과(기본 45분) 미달 거부, 중복·코드 불일치·창 밖 오류 코드 정확; 이의·노쇼 신고 시 BookingService.markDisputed(confirmed|completed→disputed), 운영 해결 시 completed|canceled 전이'
+- 'AC-C2 3겹 안전망: 알림 레코드(시작 5분 전·직후 10분) 생성, 사후 상호 원탭 24h 창, 무응답·엇갈림 시 safety_queue 이관, 자동 완료·자동 환불 코드 0건'
+- 'AC-C3 튜터 노쇼: 시작 15분 경과+체크인 없음 → 100% 전액 환불(refundEscrow) + strike 1/2/3 단계 기록; 학습자 노쇼: POLICY_DEPOSIT_RATE_PERCENT 비율 튜터 보상·나머지 환불(중복 몰수 0)'
+- AC-C4 일정·장소 변경은 상대방 approve 시에만 booking에 반영, 요청자 본인 결정 403, pending 아닌 요청 409
+- 'AC-C5 연락처·계좌 필터: 결제 전 협의방 메시지 차단(422 CONTACT_INFO_BLOCKED), 학습 요청서/채팅 경고 문구'
+- 'AC-C6 워시 가드: 동일 X-Device-Id/IP/동일 쌍 상한 초과 시 MATCHING_RESTRICTED + safety_queue 기록'
+- 'AC-C7 완료 증명: 양측 positive일 때만 leaf 생성·앵커 시도; off 기본(앵커 0), dry-run은 calldata만(네트워크 0); leaf·calldata·DB에 PII 0; CompletionRegistry.sol Foundry 테스트(forge 있으면 실행, 없으면 미실행 사유 기록)'
+- AC-C8 정책 파라미터 env 변경 반응 테스트 통과(20→30% 변경 시 계산 변화), 소유 코드에 정책 숫자 리터럴 0건, 12500 리터럴 0건
+- 'AC-C9 웹 bookings·admin 화면: 총액 문구, 800 정리(bookings 6곳·admin 16곳), admin/safety 대기열 화면(목록·해결), 기존 모의결제 Playwright 그린'
+- AC-C10 db:migrate 2회 멱등 + test:pg 그린(인메모리·PG 동일 동작)
+test_commands:
+- pnpm contracts:check
+- pnpm typecheck
+- pnpm lint
+- pnpm build
+- pnpm --filter @campus-major-tutoring/api test
+- pnpm test:unit
+- pnpm check:boundaries
+- pnpm db:migrate && pnpm db:migrate && pnpm db:seed && pnpm test:pg
+- pnpm test:e2e
+- (선택, forge 존재 시) cd contracts/completion-anchor && forge test
+handoff: V5-D의 /rooms/[bookingId] 화면이 이 트랙의 HTTP 응답(check-ins/status, completion-status, POST check-ins, completion-confirmations)을 표시·호출한다. V5-INT가 통합 E2E·보안 가드로 검증한다.

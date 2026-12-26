@@ -13,7 +13,7 @@ export const SEARCH_WEIGHTS = {
   category: 0.5,
 } as const;
 
-/** 동결 초기 사전(대소문자 무시) — 추가만 가능, 삭제·의미 변경 금지 */
+/** 검색 동의어 사전(대소문자 무시, V5.1 D-V51-2: "같은 뜻"만 대칭 유지) */
 export const SEARCH_SYNONYMS: Readonly<Record<string, readonly string[]>> = {
   자구: ["자료구조", "알고리즘"],
   자료구조: ["자구", "알고리즘", "data structure", "algorithm"],
@@ -21,9 +21,9 @@ export const SEARCH_SYNONYMS: Readonly<Record<string, readonly string[]>> = {
   운영체제: ["os", "operating system"],
   피그마: ["figma", "ui", "ux", "디자인"],
   figma: ["피그마", "ui", "ux"],
-  회귀: ["회귀분석", "통계", "r", "파이썬"],
+  회귀: ["회귀분석", "통계"],
   회귀분석: ["회귀", "통계"],
-  파이썬: ["python", "데이터분석"],
+  파이썬: ["python"],
   python: ["파이썬"],
   db: ["데이터베이스", "sql"],
   데이터베이스: ["db", "sql"],

@@ -4,3 +4,6 @@ export * from "./pdf-renderer.port";
 export * from "./merkle-anchor.port";
 export * from "./sbt-issuer.port";
 export * from "./season-badge.types";
+export * from "./object-storage.port";
+export * from "./completion-anchor.port";
+export * from "./checkin.types";

@@ -1,0 +1,86 @@
+spec: v5-1-track
+track_id: V5-B
+name: v5-b-discovery-search-copy
+mode: parallel
+depends_on:
+- V5-0
+branch: kwakyun/v5-b-discovery-search-copy
+baseline: 7ae22f5dbe76f7fdb19b24f2dd0ba7dbf3234741
+goal: 검색 품질 버그(IME 중간검색·파이썬 하드코딩·회귀 동의어·score>0 남발·q 없음 id순)를 API·웹 양쪽에서 고치고, /courses·수업 카드·학습 요청서를 Stitch v5와 총액 원칙에 맞춘다.
+requirements_refs:
+- D-V51-2
+- D-V51-3
+owned_paths:
+- apps/api/src/modules/course/course.service.ts
+- apps/api/src/modules/course/courses.controller.ts
+- apps/api/src/modules/course/courses.repository.ts
+- apps/api/src/modules/course/pg-courses.repository.ts
+- apps/api/src/modules/ai-studio/quota/ai-quota.service.ts
+- apps/web/src/app/courses/page.tsx
+- apps/web/src/app/courses/_components/course-search-card.tsx
+- apps/web/src/app/learning-requests/new/page.tsx
+- apps/web/src/app/learning-requests/page.tsx
+- apps/web/src/lib/search/course-search.ts
+- tests/integration/v4-search.spec.ts
+- tests/integration/v5-search-quality.spec.ts
+- tests/e2e/discovery-and-search.spec.ts
+forbidden_paths:
+- packages/contracts/openapi.yaml
+- apps/web/src/lib/generated/api-operations.ts
+- apps/web/src/lib/api-client.ts
+- apps/web/src/lib/api/v5-types.ts
+- apps/api/src/common/errors.ts
+- apps/api/src/common/ports/**
+- apps/api/src/common/policy/**
+- apps/api/src/common/search/**
+- apps/api/src/common/contact-filter/**
+- apps/api/src/app.module.ts
+- .env.example
+- package.json
+- pnpm-lock.yaml
+- apps/api/package.json
+- db/migrations/0001*.sql ~ 0010*.sql (기존 마이그레이션)
+- apps/api/src/common/persistence/postgres/**
+- apps/archive/**
+- agent/v1-*/**, agent/v2-*/**, agent/v3-*/**, agent/v4-*/**
+- 다른 병렬 트랙의 owned_paths 전체
+- apps/api/src/modules/course/course.types.ts
+- apps/api/src/modules/course/course.module.ts
+- apps/api/src/modules/course/courses.repository.port.ts
+- apps/web/src/app/courses/[id]/page.tsx
+- apps/web/src/app/page.tsx
+- apps/web/src/app/globals.css
+api_contract:
+  operations_used:
+  - GET /courses (q·category·classFormat·campusId·정렬)
+  - GET /learning-requests
+  - POST /learning-requests
+  behavior_changes:
+  - 'q 존재 시: 정규화 → 동의어 확장 → 모든 토큰 AND + 최소 1토큰은 title/subjectName/customTopic 매칭 + score >= SEARCH_MIN_SCORE(2)'
+  - 'q 없음·빈 문자열: createdAt desc 정렬'
+  - q=수학 → 공업수학 계열 1건(파이썬 0건), q=회귀 → 파이썬 0건, q=수 → 0건, q=자구 → 자료구조 노출
+  - 인메모리(courses.repository.ts)와 PG(pg-courses.repository.ts) 동일 동작
+type_contract:
+- apps/web/src/lib/search/course-search.ts — SEARCH_SUGGESTION_KEYWORDS에서 파이썬 제거, 예시는 6과목(공업수학·자료구조·회로이론·경제학원론·회계원리·유기화학) 기반
+- '수업 카드 가격: ''{askingPrice}원'' + ''총'' 표기 (시간 단가 금지), tabular numerals'
+- '학습 요청서: totalBudgetAmount 단일 필드 유지, 프리셋 3만/5만/10만/직접 입력, 1만 원 미만 안내(제출 차단 아님)'
+acceptance_criteria:
+- AC-B1 /courses 페이지에 IME 조합 중 자동검색 차단(onCompositionStart/End), 디바운스 350~400ms, 2글자 이상 또는 제출 시 검색
+- AC-B2 SEARCH_SUGGESTION_KEYWORDS·placeholder·예시 칩에 '파이썬' 0건, 검색어가 있는 동안 예시 칩 줄 숨김
+- 'AC-B3 query-normalizer 소비: 회귀 검색 시 파이썬 0건, 수학 검색 시 공업수학 계열만(파이썬 0), ''수'' 0건, 없는 키워드 0건 + 학습 요청서 남기기 CTA'
+- AC-B4 q 없음 결과가 createdAt 내림차순
+- 'AC-B5 수업 카드: ''총 N원'' 표기, ''/시간''·''시간당'' 0건, 2×2 정보 블록·계열/형식 칩·재학 인증 배지'
+- 'AC-B6 /courses 접근성 이름 유지: heading ''전공 수업 검색'', searchbox aria-label ''수업 키워드 검색'', form role=search + submit, ''필터 초기화'' 버튼, 빈 상태 heading ''조건에 맞는 수업이 없어요'' + link ''학습 요청서 남기기'' href=/learning-requests/new'
+- 'AC-B7 학습 요청서 화면: ''총 지불 희망 금액'' 단일 필드, 프리셋 3만·5만·10만·직접 입력, 1만 원 미만 안내 + 제출 가능, 선배·후배 0건'
+- AC-B8 소유 파일에 시간당·시급·/시간·1시간당 0건(비가격 문구는 '매 시간 N회'), fontWeight 800 0건, v4 hex 0건
+- AC-B9 v5-search-quality.spec.ts 신규 통과 + v4-search.spec.ts 갱신 통과 + Playwright discovery-and-search.spec.ts 그린
+test_commands:
+- pnpm contracts:check
+- pnpm typecheck
+- pnpm lint
+- pnpm build
+- pnpm --filter @campus-major-tutoring/api test
+- pnpm test:unit
+- pnpm check:boundaries
+- pnpm test:e2e
+handoff: V5-INT가 정적 게이트(파이썬 0·단가 표현 0·선배 0)와 검색 시나리오 Playwright로 검증한다.

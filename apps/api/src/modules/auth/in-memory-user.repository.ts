@@ -45,7 +45,7 @@ function createSeedUsers(): UserRecord[] {
     {
       userId: "seed-tutor-0001",
       email: "tutor@campus.ac.kr",
-      displayName: "튜터 선배",
+      displayName: "전공 튜터",
       passwordHash: SEED_PASSWORD_HASH,
       roles: ["tutor"],
       identityVerificationStatus: "pending",
@@ -78,6 +78,7 @@ function createSeedUsers(): UserRecord[] {
         "ops.verification_review",
         "ops.matching",
         "ops.course_review",
+        "ops.dispute_resolution",
         "ops.finance",
         "ops.content_moderation",
       ],

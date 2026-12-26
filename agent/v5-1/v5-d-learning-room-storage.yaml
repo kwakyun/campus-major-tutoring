@@ -1,0 +1,106 @@
+spec: v5-1-track
+track_id: V5-D
+name: v5-d-learning-room-storage
+mode: parallel
+depends_on:
+- V5-0
+branch: kwakyun/v5-d-learning-room-storage
+baseline: 7ae22f5dbe76f7fdb19b24f2dd0ba7dbf3234741
+goal: 슬랙형 1:1 학습방(classroom 모듈, 3구획, 스레드·자료함·수업기록)과 ObjectStoragePort(local dev + Cloudflare R2 S3 호환) 어댑터, 업로드 보안 가드, /rooms/[bookingId] 화면을 구현한다.
+requirements_refs:
+- D-V51-6
+- D-V51-7
+owned_paths:
+- apps/api/src/modules/classroom/**
+- apps/api/src/common/storage/**
+- db/migrations/0012_v5_1_learning_room_storage.sql
+- apps/web/src/app/rooms/**
+- apps/web/src/app/chat/**
+- apps/web/src/lib/api/room.ts
+- apps/api/test/v5-learning-room.e2e-spec.ts
+- tests/integration/v5-storage-adapter.spec.ts
+- tests/integration/v5-room-guards.spec.ts
+- docs/architecture/learning-room-and-storage.md
+forbidden_paths:
+- packages/contracts/openapi.yaml
+- apps/web/src/lib/generated/api-operations.ts
+- apps/web/src/lib/api-client.ts
+- apps/web/src/lib/api/v5-types.ts
+- apps/api/src/common/errors.ts
+- apps/api/src/common/ports/**
+- apps/api/src/common/policy/**
+- apps/api/src/common/search/**
+- apps/api/src/common/contact-filter/**
+- apps/api/src/app.module.ts
+- .env.example
+- package.json
+- pnpm-lock.yaml
+- apps/api/package.json
+- db/migrations/0001*.sql ~ 0010*.sql (기존 마이그레이션)
+- apps/api/src/common/persistence/postgres/**
+- apps/archive/**
+- agent/v1-*/**, agent/v2-*/**, agent/v3-*/**, agent/v4-*/**
+- 다른 병렬 트랙의 owned_paths 전체
+- apps/api/src/modules/safety/**
+- apps/api/src/modules/booking/**
+- apps/api/src/modules/negotiation/**
+- apps/api/src/modules/billing/**
+- apps/web/src/app/my-classes/**
+- apps/web/src/app/tutor/**
+- apps/web/src/components/**
+- public 버킷·공개 URL 생성 코드
+api_contract:
+  operations_implemented:
+  - GET /bookings/{id}/room
+  - GET /rooms/{roomId}/messages
+  - POST /rooms/{roomId}/messages
+  - DELETE /rooms/{roomId}/messages/{messageId}
+  - POST /rooms/{roomId}/messages/{messageId}/reactions
+  - GET /rooms/{roomId}/files
+  - POST /rooms/{roomId}/files
+  - GET /rooms/{roomId}/files/{fileId}/download-url
+  - DELETE /rooms/{roomId}/files/{fileId}
+  - GET /rooms/{roomId}/records
+  - PUT /rooms/{roomId}/records/checklist
+  - POST /rooms/{roomId}/records/pins
+  - DELETE /rooms/{roomId}/records/pins/{pinId}
+  cross_track_http_calls_from_web:
+  - GET /bookings/{id}/check-ins/status (V5-C API, v5-types.ts 타입)
+  - POST /bookings/{id}/check-ins (V5-C API)
+  - GET /bookings/{id}/completion-status (V5-C API)
+  - POST /sessions/{id}/completion-confirmations (V5-C API)
+  module_dependencies:
+  - classroom module은 기존 BookingModule(BookingService.requireParticipant·getBookingDetail)과 CourseModule(CourseService.findById)만 import한다
+  - safety 모듈 import 금지 (체크인·완료 상태는 웹이 HTTP로 읽는다)
+  state_mapping:
+    pending_payment / 협의 전: state=locked, roomId=null, 첨부 불가
+    confirmed: state=active, 학습방 자동 표시(roomId 난수 생성), 첨부 해금
+    completed: state=archived, 읽기 전용(다운로드·열람만)
+    disputed: state=frozen, 당사자 편집·삭제 불가
+    canceled: state=archived, 운영자만 열람
+type_contract:
+- 'ObjectStoragePort만 사용(OBJECT_STORAGE 토큰). local: STORAGE_LOCAL_DIR(기본 var/room-storage). r2: R2_ACCOUNT_ID·R2_BUCKET·R2_ACCESS_KEY_ID·R2_SECRET_ACCESS_KEY(+R2_ENDPOINT 선택), 서명 URL 만료 STORAGE_SIGNED_URL_TTL_SECONDS(기본 300)'
+- '가드: STORAGE_MAX_FILE_BYTES(20971520)·STORAGE_MAX_ROOM_BYTES(209715200), 확장자 화이트리스트(PDF·PPT·PPTX·DOC·DOCX·XLS·XLSX·JPG·JPEG·PNG·WEBP·HEIC·TXT·MD·IPYNB·PY·JAVA·C·CPP·SQL·ZIP), 매직바이트·MIME 확인, 실행파일·스크립트 차단'
+- assertNoContactInfo(text)를 메시지 본문·파일 note에 적용
+- STORAGE_MODE=local이면서 APP_ENV가 staging/production이면 부팅 거부(storage-config에서 throw)
+acceptance_criteria:
+- 'AC-D1 상태 연동: pending_payment→locked(첨부 403 ROOM_LOCKED) / confirmed→active(업로드·메시지 가능) / completed→archived(쓰기 409 ROOM_ARCHIVED, 다운로드 200) / disputed→frozen(쓰기 409 ROOM_FROZEN)'
+- AC-D2 3구획 UI(#수업-채팅 스레드·#자료함 검색/인라인 미리보기·#수업-기록 체크인 코드/원탭 확인/체크리스트/Pin), 모바일 하단 3탭, 고정 공지 문구
+- AC-D3 메시지 스레드·삭제 tombstone(운영자 감사 로그 원문 보존)·ack 리액션 1종·연락처 필터 422
+- 'AC-D4 파일: 20MB 초과 413 FILE_TOO_LARGE, 방 200MB 초과 413 ROOM_STORAGE_QUOTA_EXCEEDED, 비허용 확장자 415 UNSUPPORTED_FILE_TYPE, 매직바이트 불일치 415 FILE_TYPE_MISMATCH, 서명 URL 만료 응답'
+- AC-D5 ObjectStoragePort 구현 2종(local·r2), R2 어댑터는 스텁 S3Client로만 단위검증(네트워크 0), 실키·하드코딩 자격증명 0건
+- AC-D6 production/staging + STORAGE_MODE=local 부팅 거부 테스트 통과, storage 설정 누락 r2도 부팅 거부
+- AC-D7 타인 방 접근 403, 방 id 추측 불가 난수, 운영자 열람 감사 로그
+- AC-D8 chat/** 800 정리 21곳 + 토큰 정리(동작 유지), /rooms/[bookingId] 360px 가로 오버플로 0, 코드 블록 복사·드래그&드롭·Ctrl+V 업로드 UI
+- AC-D9 db:migrate 2회 멱등 + test:pg 그린(인메모리·PG 동일 동작), e2e v5-learning-room.e2e-spec.ts 그린
+test_commands:
+- pnpm contracts:check
+- pnpm typecheck
+- pnpm lint
+- pnpm build
+- pnpm --filter @campus-major-tutoring/api test
+- pnpm test:unit
+- pnpm check:boundaries
+- pnpm db:migrate && pnpm db:migrate && pnpm db:seed && pnpm test:pg
+- pnpm test:e2e
+handoff: V5-INT가 통합 E2E(예약→결제→학습방→체크인→완료 아카이브)와 보안 가드(비참여자 403·결제 전 첨부 403·R2 실호출 0)로 검증한다.

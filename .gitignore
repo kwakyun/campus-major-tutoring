@@ -15,3 +15,4 @@ dist_app/
 
 playwright-report/
 test-results/
+var/room-storage/

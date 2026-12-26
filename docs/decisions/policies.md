@@ -11,7 +11,8 @@
 | 교육자 수수료율 | 확정 | 최종 합의 수업료의 15% | 사업계획서 작성 시점(팀 확정) | 사업계획서 서문, 4·7절 |
 | 학습자 플랫폼 수수료 | 확정 | 0원 | 사업계획서 작성 시점(팀 확정) | 사업계획서 서문, 7-2절 |
 | 15% 수수료의 사업적 지속가능성 | 검증 대상 | 교육자 참여·수락률, 거래당 공헌이익, CAC, 재예약 빈도로 판단 | S08 파일럿 분석 | 사업계획서 7-6절 |
-| 1:1 시간당 가격 하한 | 제안(미정) | 12,500원(최저임금 10,320원 기준 역산, 법적 강제 아님) | 실거래 전 결정, S02에서 정책 파라미터화 | 사업계획서 7-1절 |
+| 1:1 시간당 가격 하한 | **폐기 (2026-12-26 총액 원칙 D-V51-3)** | ~~12,500원~~ (시간 단가 기준 폐기 — 코드 내 `12500` 리터럴 금지) | 2026-12-26 폐기 확정 | D-V51-3 총액 단위 원칙 |
+| 1회 수업 총액 가격 하한 (`POLICY_MIN_TOTAL_PRICE_KRW`) | 제안(미정) | 값 없음 (`null` — 미정인 동안 하한 강제 코드 금지, 요청서 1만 원 미만 안내만 표시) | 실거래 전 env로 확정 | D-V51-3 · D-V51-7 |
 | 그룹 가격 하한 기준 | 제안(미정) | 1인당 가격이 아닌 교육자 총수업료 기준 | 실거래 전 결정, S10 그룹 트랙 선택 시 확정 | 사업계획서 7-1절 |
 | 수수료 원 미만 처리 | 제안(미정) | 버림(floor) | S02 상세 설계에서 확정 | 아키텍처 8절 |
 
@@ -81,3 +82,29 @@
 | 가격 하한·보증금·취소 | 근거 유효성 미확인 | 실거래 전 결정할 정책, 법적 최저가로 표시하지 않음 |
 | 확장 기준 | HWPX 잠정 수치 | 목표값·지표단위·기간·표본·운영비용 함께 검토 후 사용, 자동 확장 상수 아님 |
 | "1건"의 의미 | 학습자 1명×1시간 정의와 파일럿·확장 건수의 대응 여부 미정 | 예약 수·학습자별 수강 수·학습자 시간 환산량을 별도 기록, 단위 결정 전 달성 판정 보류 |
+
+## V5.1 정책 파라미터 레지스트리 (D-V51-7 · 2026-12-26 동결)
+
+> 구현 위치: `apps/api/src/common/policy/policy-params.ts` (`getPolicyParams()`).
+> `local`/`test` 환경에서는 env 미설정 시 아래 제안 기본값(`source: "proposed-default"`)으로 동작하며, `staging`/`production` 환경에서는 필수 제안 파라미터가 하나라도 미설정이면 부팅을 거부한다. 미정 파라미터(`POLICY_MIN_TOTAL_PRICE_KRW` 등)는 값이 없으면 비활성(`null`)으로 유지한다.
+
+| env 이름 | 의미 | 제안 기본값 (`local`/`test`) | 상태 | 비고 |
+|---|---|---|---|---|
+| `POLICY_CHECKIN_MIN_ELAPSED_MIN` | 종료 체크인 최소 경과 분 | `45` (제안 45~50) | 제안(미정) | 미달 시 `CHECKIN_TOO_EARLY` (409) |
+| `POLICY_CHECKIN_REMINDER_BEFORE_MIN` | 수업 시작 전 사전 체크인 알림(분) | `5` | 제안(미정) | 3겹 안전망 1단계 |
+| `POLICY_CHECKIN_REMINDER_AFTER_MIN` | 수업 시작 직후 사전 체크인 알림(분) | `10` | 제안(미정) | 3겹 안전망 1단계 |
+| `POLICY_TUTOR_NOSHOW_GRACE_MIN` | 튜터 노쇼 판정 경과 유예(분) | `15` | 제안(미정) | 경과 + 시작 체크인 없음 → 전액 환불·제재 |
+| `POLICY_DEPOSIT_RATE_PERCENT` | 보증금율 = 학습자 노쇼 보상 비율(%) | `20` | 제안(미정) | 모듈 코드에 숫자 리터럴 하드코딩 금지 |
+| `POLICY_POST_CONFIRM_WINDOW_HOURS` | 사후 상호 원탭 완료 확인 기한(시간) | `24` | 제안(미정) | 무응답·엇갈림 시 `safety_queue` 이관(자동 완료·환불 금지) |
+| `POLICY_DISPUTE_GRACE_HOURS` | 완료 확인 후 정산 유예(시간) | `48` (범위 24~48) | 제안(미정) | 계산형 유예 타이머 |
+| `POLICY_CANCEL_FREE_HOURS_BEFORE` | 무료 취소 가능 기준(수업 전 시간) | `24` | 제안(미정) | 기존 보증금·취소 초안과 동일 |
+| `POLICY_NOSHOW_STRIKE_LADDER` | 튜터 노쇼 누적 제재 단계(JSON) | `1:warning_public / 2:restrict_and_demote / 3:suspend` | 제안(미정) | JSON 배열 env 주입 |
+| `POLICY_MIN_TOTAL_PRICE_KRW` | 1회 수업 총액 가격 하한(KRW) | (없음 / `null`) | 미정 | 시간당 12,500원 폐기 대체, 강제 코드 금지 |
+| `POLICY_REPEAT_PAIR_BOOKING_CAP_PER_SEASON` | 동일 쌍 시즌 반복 매칭 상한 | `2` | 제안(미정) | 초과 시 `MATCHING_RESTRICTED` (409) + 운영 대기열 |
+| `POLICY_ARCHIVE_RETENTION_MONTHS` | 완료 후 학습방 아카이브 보존 기간(개월) | `6` (`staging`/`prod` 미설정 시 `null`) | 미정 | 값 없으면 삭제·콜드 전환 비활성 |
+| `STORAGE_MODE` | 학습방 파일 저장 모드 (`local` \| `r2`) | `local` | 구현 확정 | `staging`/`production`에서 `local` 부팅 거부 |
+| `STORAGE_MAX_FILE_BYTES` | 파일당 용량 상한(바이트) | `20971520` (20MB) | 확정 | 초과 시 `FILE_TOO_LARGE` (413) |
+| `STORAGE_MAX_ROOM_BYTES` | 학습방당 총 용량 상한(바이트) | `209715200` (200MB) | 확정 | 초과 시 `ROOM_STORAGE_QUOTA_EXCEEDED` (413) |
+| `STORAGE_SIGNED_URL_TTL_SECONDS` | 다운로드 서명 URL 만료(초) | `300` | 확정 | 비공개 버킷 전용 |
+| `COMPLETION_ANCHOR_MODE` | Base L2 완료 증명 앵커 모드 (`off` \| `dry-run` \| `base-sepolia`) | `off` | 확정 | 기본 `off`, 메인넷(`8453`) 코드 거부 |
+| `COMPLETION_ANCHOR_CHAIN_ID` | 완료 증명 앵커 체인 ID | `84532` | 확정 | Base Sepolia 전용 |
