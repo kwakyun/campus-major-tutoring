@@ -1,0 +1,42 @@
+name: Foundry Contracts CI
+
+on:
+  pull_request:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: foundry-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  foundry-test:
+    name: Foundry Contract Tests (season-anchor & season-sbt)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
+
+      - name: Install Foundry
+        run: |
+          curl -fsSL https://foundry.paradigm.xyz | bash
+          echo "$HOME/.foundry/bin" >> "$GITHUB_PATH"
+          "$HOME/.foundry/bin/foundryup"
+
+      - name: Verify Foundry version
+        run: forge --version
+
+      - name: Test contracts/season-anchor
+        working-directory: contracts/season-anchor
+        run: forge test -vv
+
+      - name: Test contracts/season-sbt
+        working-directory: contracts/season-sbt
+        run: forge test -vv
