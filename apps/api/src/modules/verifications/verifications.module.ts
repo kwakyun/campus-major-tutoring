@@ -1,16 +1,28 @@
 import { Module } from "@nestjs/common";
+import { PgPersistenceModule, selectPersistenceAdapter } from "../../common/persistence/postgres";
+import { PgVerificationRepository } from "./pg-verification.repository";
+import {
+  VERIFICATION_REPOSITORY,
+  type VerificationRepositoryPort,
+} from "./verification.repository.port";
 import { VerificationsController } from "./verifications.controller";
-import { VERIFICATION_REPOSITORY } from "./verification.repository.port";
 import { VerificationsRepository } from "./verifications.repository";
 import { VerificationsService } from "./verifications.service";
 
 @Module({
+  imports: [PgPersistenceModule],
   controllers: [VerificationsController],
   providers: [
     VerificationsRepository,
+    PgVerificationRepository,
     {
       provide: VERIFICATION_REPOSITORY,
-      useExisting: VerificationsRepository,
+      useFactory: (
+        memoryRepo: VerificationsRepository,
+        pgRepo: PgVerificationRepository,
+      ): VerificationRepositoryPort =>
+        selectPersistenceAdapter<VerificationRepositoryPort>(memoryRepo, pgRepo),
+      inject: [VerificationsRepository, PgVerificationRepository],
     },
     VerificationsService,
   ],
