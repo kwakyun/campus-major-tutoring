@@ -2,6 +2,7 @@
 
 import { useEffect, useId, useState } from "react";
 import {
+  formatSeasonBadgeDisplayLabel,
   formatSeasonReferenceDate,
   formatShortVerificationCode,
   SEASON_BADGE_DISCLAIMER,
@@ -50,7 +51,7 @@ export function SeasonBadgeChip({ season, badges }: SeasonBadgeChipProps) {
     return null;
   }
 
-  // 활성 시즌이지만 아직 활동 배지가 없는 교육자(신규·비활동): 중립 톤 + 아이콘 + 문구 병행
+  // 활성 시즌이지만 아직 활동 배지가 없는 전공 튜터(신규·비활동): 중립 톤 + 아이콘 + 문구 병행
   if (!badges || badges.length === 0) {
     return (
       <div
@@ -59,7 +60,7 @@ export function SeasonBadgeChip({ season, badges }: SeasonBadgeChipProps) {
           display: "inline-flex",
           alignItems: "center",
           gap: "6px",
-          padding: "5px 12px",
+          padding: "6px 14px",
           borderRadius: "var(--radius-full)",
           background: "var(--surface-subtle)",
           border: "1px solid var(--line)",
@@ -68,6 +69,7 @@ export function SeasonBadgeChip({ season, badges }: SeasonBadgeChipProps) {
           fontWeight: 500,
           lineHeight: 1.5,
           wordBreak: "keep-all",
+          maxWidth: "100%",
         }}
       >
         <span
@@ -83,6 +85,10 @@ export function SeasonBadgeChip({ season, badges }: SeasonBadgeChipProps) {
   }
 
   const primaryBadge = badges.find((item) => item.seasonId === season.seasonId) ?? badges[0];
+  const primaryDisplayLabel = formatSeasonBadgeDisplayLabel(primaryBadge);
+  const selectedDisplayLabel = selectedBadge
+    ? formatSeasonBadgeDisplayLabel(selectedBadge)
+    : "";
   const shortCode = selectedBadge ? formatShortVerificationCode(selectedBadge.anchorTxHash) : null;
   const referenceDate = selectedBadge
     ? formatSeasonReferenceDate(selectedBadge.anchoredAt ?? season.endsAt)
@@ -96,14 +102,15 @@ export function SeasonBadgeChip({ season, badges }: SeasonBadgeChipProps) {
           display: "inline-flex",
           flexWrap: "wrap",
           alignItems: "center",
-          justifyContent: "center",
           gap: "8px",
-          padding: "8px 14px",
+          padding: "10px 14px",
           borderRadius: "var(--radius-card)",
-          background: "var(--brand-soft)",
+          background: "var(--surface-subtle)",
           border: "1px solid var(--line)",
           color: "var(--ink)",
           wordBreak: "keep-all",
+          maxWidth: "100%",
+          boxSizing: "border-box",
         }}
       >
         <span
@@ -111,7 +118,11 @@ export function SeasonBadgeChip({ season, badges }: SeasonBadgeChipProps) {
             display: "inline-flex",
             alignItems: "center",
             gap: "6px",
-            color: "var(--brand)",
+            padding: "4px 12px",
+            borderRadius: "var(--radius-full)",
+            background: "var(--brand-soft)",
+            border: "1px solid var(--line)",
+            color: "var(--ink)",
             fontSize: "0.875rem",
             fontWeight: 600,
             lineHeight: 1.4,
@@ -119,12 +130,12 @@ export function SeasonBadgeChip({ season, badges }: SeasonBadgeChipProps) {
         >
           <span
             className="material-symbols-outlined"
-            style={{ fontSize: "18px", color: "var(--brand)" }}
+            style={{ fontSize: "17px", color: "var(--ink)" }}
             aria-hidden="true"
           >
             {resolveTierIcon(primaryBadge.tierCode)}
           </span>
-          <span>{primaryBadge.tierLabel}</span>
+          <span>{primaryDisplayLabel}</span>
         </span>
 
         <span
@@ -136,7 +147,6 @@ export function SeasonBadgeChip({ season, badges }: SeasonBadgeChipProps) {
           }}
         >
           {primaryBadge.seasonLabel}
-          {primaryBadge.rankPercentile !== null ? ` · 상위 ${primaryBadge.rankPercentile}%` : ""}
         </span>
 
         {primaryBadge.verified && (
@@ -145,12 +155,12 @@ export function SeasonBadgeChip({ season, badges }: SeasonBadgeChipProps) {
               display: "inline-flex",
               alignItems: "center",
               gap: "4px",
-              padding: "2px 9px",
+              padding: "3px 10px",
               borderRadius: "var(--radius-full)",
               background: "var(--positive-soft)",
               color: "var(--positive)",
               fontSize: "0.75rem",
-              fontWeight: 500,
+              fontWeight: 600,
               lineHeight: 1.5,
             }}
           >
@@ -161,7 +171,7 @@ export function SeasonBadgeChip({ season, badges }: SeasonBadgeChipProps) {
             >
               verified
             </span>
-            <span>온체인 검증됨</span>
+            <span>기록 검증됨</span>
           </span>
         )}
 
@@ -172,8 +182,9 @@ export function SeasonBadgeChip({ season, badges }: SeasonBadgeChipProps) {
             display: "inline-flex",
             alignItems: "center",
             gap: "4px",
-            padding: "4px 10px",
-            borderRadius: "var(--radius-control)",
+            minHeight: "36px",
+            padding: "6px 12px",
+            borderRadius: "var(--radius-full)",
             border: "1px solid var(--line-strong)",
             background: "var(--surface)",
             color: "var(--ink)",
@@ -186,7 +197,7 @@ export function SeasonBadgeChip({ season, badges }: SeasonBadgeChipProps) {
         >
           <span
             className="material-symbols-outlined"
-            style={{ fontSize: "15px", color: "var(--brand)" }}
+            style={{ fontSize: "15px", color: "var(--accent)" }}
             aria-hidden="true"
           >
             info
@@ -203,7 +214,7 @@ export function SeasonBadgeChip({ season, badges }: SeasonBadgeChipProps) {
             position: "fixed",
             inset: 0,
             zIndex: 100,
-            background: "rgba(20, 22, 26, 0.48)",
+            background: "rgba(18, 19, 22, 0.48)",
             display: "flex",
             alignItems: "center",
             justifyContent: "center",
@@ -218,10 +229,12 @@ export function SeasonBadgeChip({ season, badges }: SeasonBadgeChipProps) {
             style={{
               width: "100%",
               maxWidth: "460px",
+              maxHeight: "90vh",
+              overflowY: "auto",
               background: "var(--surface)",
               borderRadius: "var(--radius-card)",
               border: "1px solid var(--line)",
-              boxShadow: "var(--shadow-card)",
+              boxShadow: "var(--shadow-lg)",
               padding: "24px",
               textAlign: "left",
               display: "flex",
@@ -239,29 +252,29 @@ export function SeasonBadgeChip({ season, badges }: SeasonBadgeChipProps) {
                 gap: "12px",
               }}
             >
-              <div style={{ display: "flex", flexDirection: "column", gap: "4px" }}>
+              <div style={{ display: "flex", flexDirection: "column", gap: "4px", minWidth: 0 }}>
                 <h3
                   id={modalTitleId}
                   style={{
                     margin: 0,
                     fontSize: "1.25rem",
-                    fontWeight: 600,
+                    fontWeight: 700,
                     color: "var(--ink)",
-                    lineHeight: 1.4,
+                    lineHeight: 1.35,
                   }}
                 >
-                  왜 이 등급인지
+                  시즌 활동 배지 안내
                 </h3>
                 <p
                   style={{
                     margin: 0,
                     fontSize: "0.875rem",
-                    fontWeight: 500,
-                    color: "var(--brand)",
+                    fontWeight: 600,
+                    color: "var(--accent)",
                     lineHeight: 1.5,
                   }}
                 >
-                  {selectedBadge.seasonLabel} · {selectedBadge.tierLabel}
+                  {selectedBadge.seasonLabel} · {selectedDisplayLabel}
                 </p>
               </div>
               <button
@@ -272,8 +285,8 @@ export function SeasonBadgeChip({ season, badges }: SeasonBadgeChipProps) {
                   border: "1px solid var(--line)",
                   background: "var(--surface-subtle)",
                   color: "var(--ink-2)",
-                  width: "32px",
-                  height: "32px",
+                  width: "44px",
+                  height: "44px",
                   borderRadius: "var(--radius-full)",
                   display: "inline-flex",
                   alignItems: "center",
@@ -294,7 +307,7 @@ export function SeasonBadgeChip({ season, badges }: SeasonBadgeChipProps) {
                 padding: "14px 16px",
                 listStyle: "none",
                 background: "var(--surface-subtle)",
-                borderRadius: "var(--radius-control)",
+                borderRadius: "var(--radius-md)",
                 border: "1px solid var(--line)",
                 display: "flex",
                 flexDirection: "column",
@@ -308,7 +321,7 @@ export function SeasonBadgeChip({ season, badges }: SeasonBadgeChipProps) {
               <li style={{ display: "flex", alignItems: "center", gap: "8px" }}>
                 <span
                   className="material-symbols-outlined"
-                  style={{ fontSize: "18px", color: "var(--brand)", flexShrink: 0 }}
+                  style={{ fontSize: "18px", color: "var(--accent)", flexShrink: 0 }}
                   aria-hidden="true"
                 >
                   check_circle
@@ -318,7 +331,7 @@ export function SeasonBadgeChip({ season, badges }: SeasonBadgeChipProps) {
               <li style={{ display: "flex", alignItems: "center", gap: "8px" }}>
                 <span
                   className="material-symbols-outlined"
-                  style={{ fontSize: "18px", color: "var(--brand)", flexShrink: 0 }}
+                  style={{ fontSize: "18px", color: "var(--accent)", flexShrink: 0 }}
                   aria-hidden="true"
                 >
                   leaderboard
@@ -332,7 +345,7 @@ export function SeasonBadgeChip({ season, badges }: SeasonBadgeChipProps) {
               <li style={{ display: "flex", alignItems: "center", gap: "8px" }}>
                 <span
                   className="material-symbols-outlined"
-                  style={{ fontSize: "18px", color: "var(--brand)", flexShrink: 0 }}
+                  style={{ fontSize: "18px", color: "var(--accent)", flexShrink: 0 }}
                   aria-hidden="true"
                 >
                   calendar_today
@@ -347,9 +360,10 @@ export function SeasonBadgeChip({ season, badges }: SeasonBadgeChipProps) {
               style={{
                 margin: 0,
                 padding: "12px 14px",
-                borderRadius: "var(--radius-control)",
-                background: "var(--brand-soft)",
-                color: "var(--ink)",
+                borderRadius: "var(--radius-md)",
+                background: "var(--surface-subtle)",
+                border: "1px solid var(--line)",
+                color: "var(--ink-2)",
                 fontSize: "0.875rem",
                 fontWeight: 500,
                 lineHeight: 1.6,
@@ -369,12 +383,12 @@ export function SeasonBadgeChip({ season, badges }: SeasonBadgeChipProps) {
               <summary
                 style={{
                   cursor: "pointer",
-                  fontWeight: 500,
+                  fontWeight: 600,
                   color: "var(--ink-2)",
                   lineHeight: 1.5,
                 }}
               >
-                활동 기록 확인
+                고급 검증 정보 보기
               </summary>
               <div
                 style={{
@@ -389,7 +403,7 @@ export function SeasonBadgeChip({ season, badges }: SeasonBadgeChipProps) {
               >
                 <div>정책 버전: {season.policyVersion}</div>
                 <div>
-                  검증 상태: {selectedBadge.verified ? "온체인 검증됨" : "기록 대기"}
+                  검증 상태: {selectedBadge.verified ? "기록 검증됨" : "기록 대기"}
                 </div>
                 {shortCode && <div>검증 번호: {shortCode}</div>}
                 {selectedBadge.explorerUrl && (
@@ -402,7 +416,7 @@ export function SeasonBadgeChip({ season, badges }: SeasonBadgeChipProps) {
                       alignItems: "center",
                       gap: "4px",
                       marginTop: "4px",
-                      color: "var(--brand)",
+                      color: "var(--accent)",
                       fontWeight: 600,
                       textDecoration: "underline",
                     }}
@@ -418,6 +432,11 @@ export function SeasonBadgeChip({ season, badges }: SeasonBadgeChipProps) {
                 type="button"
                 onClick={() => setSelectedBadge(null)}
                 className="cmt-button cmt-button--primary cmt-button--sm"
+                style={{
+                  minHeight: "44px",
+                  padding: "0 20px",
+                  borderRadius: "var(--radius-full)",
+                }}
               >
                 확인
               </button>

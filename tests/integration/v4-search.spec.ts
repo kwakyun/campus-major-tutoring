@@ -28,6 +28,7 @@ interface PublicCourseDto {
   lifeZoneId: string;
   learningGoal: string;
   status: string;
+  createdAt: string;
 }
 
 describe("V4 W2-C 검색·필터 개편 통합 검증 (v4-search)", () => {
@@ -183,14 +184,15 @@ describe("V4 W2-C 검색·필터 개편 통합 검증 (v4-search)", () => {
       expect(pythonIds).toContain("course-seed-0-python");
     });
 
-    it("제목 매칭(가중치 3) 수업이 설명만 매칭(가중치 1)된 수업보다 상위에 정렬된다", async () => {
+    it("제목 매칭(가중치 3, score>=2)만 노출되고 설명 낱개 1점 매칭 수업은 제외된다", async () => {
       const res = await request(app.getHttpServer())
         .get("/courses")
         .query({ q: "양자회로" })
         .expect(200);
 
       const ids = (res.body.items as PublicCourseDto[]).map((c) => c.id);
-      expect(ids).toEqual([titleMatchCourseId, descriptionOnlyCourseId]);
+      expect(ids).toEqual([titleMatchCourseId]);
+      expect(ids).not.toContain(descriptionOnlyCourseId);
       expect(ids).not.toContain(draftSecretCourseId);
     });
 
@@ -301,16 +303,22 @@ describe("V4 W2-C 검색·필터 개편 통합 검증 (v4-search)", () => {
       expect(tooLongQ.body.code).toBe("VALIDATION_ERROR");
     });
 
-    it("q가 비어 있으면 기존 id 오름차순 정렬 및 커서 페이지네이션 동작과 동일하다", async () => {
+    it("q가 비어 있으면 createdAt 내림차순(동률 시 id 오름차순) 정렬 및 커서 페이지네이션을 따른다", async () => {
       const baseline = await request(app.getHttpServer()).get("/courses").expect(200);
       const emptyQ = await request(app.getHttpServer()).get("/courses").query({ q: "   " }).expect(200);
 
-      const baselineIds = (baseline.body.items as PublicCourseDto[]).map((c) => c.id);
-      const emptyQIds = (emptyQ.body.items as PublicCourseDto[]).map((c) => c.id);
-      expect(emptyQIds).toEqual(baselineIds);
+      const baselineItems = baseline.body.items as PublicCourseDto[];
+      const emptyQItems = emptyQ.body.items as PublicCourseDto[];
+      expect(emptyQItems.map((c) => c.id)).toEqual(baselineItems.map((c) => c.id));
 
-      const sortedCopy = [...baselineIds].sort((a, b) => a.localeCompare(b));
-      expect(baselineIds).toEqual(sortedCopy);
+      const expectedSortedIds = [...baselineItems]
+        .sort((a, b) => {
+          const diff = Date.parse(b.createdAt) - Date.parse(a.createdAt);
+          if (diff !== 0) return diff;
+          return a.id.localeCompare(b.id);
+        })
+        .map((c) => c.id);
+      expect(baselineItems.map((c) => c.id)).toEqual(expectedSortedIds);
 
       // 커서 페이지네이션 검증 (limit 2로 분할 조회 시 전체와 일치)
       const firstPage = await courseService.listPublic({ limit: 2 });
@@ -364,9 +372,18 @@ describe("V4 W2-C 검색·필터 개편 통합 검증 (v4-search)", () => {
         "오늘 열린",
         "교육자-",
         "#d2f824",
-        "#d8ee6f",
-        "#566500",
         "#D4FF00",
+        "#1e5b45",
+        "#174837",
+        "#e6f0ea",
+        "#b45309",
+        "#fafaf7",
+        "#f3f2ec",
+        "#e5e3db",
+        "#14161a",
+        "시간당",
+        "/시간",
+        "파이썬",
       ];
 
       for (const forbidden of forbiddenStrings) {

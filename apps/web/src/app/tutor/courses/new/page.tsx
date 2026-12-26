@@ -242,7 +242,7 @@ function NewCourseContent() {
         const refreshed = await getMySubscription().catch(() => null);
         if (refreshed) setSubscription(refreshed);
       } else if (err instanceof ApiError && err.status === 429) {
-        setDraftError(err.message || "이번 달 또는 시간당 AI 초안 생성 한도에 도달했습니다.");
+        setDraftError(err.message || "이번 달 또는 매 시간 AI 초안 생성 한도에 도달했습니다.");
         const latestUsage = await getMyAiUsage().catch(() => null);
         if (latestUsage) setAiUsage(latestUsage);
       } else {
@@ -307,7 +307,7 @@ function NewCourseContent() {
 
     const priceNum = Number(askingPrice);
     if (Number.isNaN(priceNum) || priceNum < 0) {
-      setErrorText("희망가는 0 이상의 금액이어야 합니다.");
+      setErrorText("총 수업료는 0 이상의 금액이어야 합니다.");
       return;
     }
 
@@ -342,7 +342,7 @@ function NewCourseContent() {
       router.push("/tutor/courses");
     } catch (err) {
       if (err instanceof ApiError && err.status === 403) {
-        setErrorText("교육자(tutor) 권한 세션이 필요합니다. 상단에서 세션을 tutor로 설정해주세요.");
+        setErrorText("튜터(tutor) 권한 세션이 필요합니다. 상단에서 세션을 tutor로 설정해주세요.");
       } else {
         setErrorText(err instanceof Error ? err.message : "수업 생성에 실패했습니다.");
       }
@@ -354,8 +354,8 @@ function NewCourseContent() {
   return (
     <div style={{ maxWidth: "760px", margin: "0 auto", display: "flex", flexDirection: "column", gap: "24px" }}>
       <TutorSubnav />
-      <div className="cmt-section-header">
-        <Link href="/tutor/courses" style={{ fontSize: "0.85rem", color: "var(--primary)", fontWeight: 600 }}>
+      <div className="cmt-section-header" style={{ display: "block", marginBottom: 0 }}>
+        <Link href="/tutor/courses" style={{ fontSize: "0.875rem", color: "var(--accent)", fontWeight: 600 }}>
           ← 내 개설 수업 목록
         </Link>
         <h1 className="cmt-section-title" style={{ marginTop: "8px" }}>
@@ -374,17 +374,17 @@ function NewCourseContent() {
               style={{
                 display: "block",
                 fontSize: "0.88rem",
-                fontWeight: 700,
+                fontWeight: 600,
                 marginBottom: "8px",
-                color: "var(--text-main)",
+                color: "var(--ink)",
               }}
             >
-              1. 단과 · 직군 대분류 선택 <span style={{ color: "var(--critical, #dc2626)" }}>*</span>
+              1. 단과 · 직군 대분류 선택 <span style={{ color: "var(--danger)" }}>*</span>
             </label>
             <div
               style={{
                 display: "grid",
-                gridTemplateColumns: "repeat(auto-fill, minmax(190px, 1fr))",
+                gridTemplateColumns: "repeat(auto-fill, minmax(150px, 1fr))",
                 gap: "8px",
               }}
             >
@@ -398,17 +398,18 @@ function NewCourseContent() {
                     onClick={() => setSelectedCategory(cat.id)}
                     style={{
                       textAlign: "left",
-                      padding: "10px 14px",
-                      borderRadius: "var(--radius-md)",
+                      minHeight: "44px",
+                      padding: "10px 16px",
+                      borderRadius: "var(--radius-full)",
                       border: isSelected
-                        ? "2px solid var(--charcoal-deep)"
-                        : "1px solid var(--border-subtle)",
-                      background: isSelected ? "var(--charcoal-deep)" : "var(--bg-ivory, #ffffff)",
-                      color: isSelected ? "var(--electric-chartreuse)" : "var(--text-main)",
-                      fontWeight: 800,
-                      fontSize: "0.86rem",
+                        ? "1.5px solid var(--brand)"
+                        : "1px solid var(--line-strong)",
+                      background: isSelected ? "var(--brand)" : "var(--surface)",
+                      color: isSelected ? "#FFFFFF" : "var(--ink)",
+                      fontWeight: 600,
+                      fontSize: "0.875rem",
                       cursor: "pointer",
-                      transition: "all 0.15s ease",
+                      transition: "background-color 160ms ease-out, border-color 160ms ease-out, color 160ms ease-out",
                     }}
                   >
                     {cat.label}
@@ -419,7 +420,7 @@ function NewCourseContent() {
           </div>
 
           {/* 2. 세부 강의 분야 직접 입력 & 생활권 */}
-          <div style={{ display: "grid", gridTemplateColumns: "1.3fr 1fr", gap: "12px" }}>
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: "12px" }}>
             <FormField
               label="세부 강의 분야 직접 입력"
               fieldId="course-custom-topic"
@@ -449,19 +450,20 @@ function NewCourseContent() {
           {/* 3. 수업 형태 및 정원 (1:1 개인 vs 1:N 그룹) */}
           <div
             style={{
-              marginTop: "8px",
+              marginTop: "12px",
               marginBottom: "18px",
-              padding: "14px",
+              padding: "16px",
               borderRadius: "var(--radius-md)",
-              background: "var(--bg-subtle)",
-              border: "1px solid var(--border-subtle)",
+              background: "var(--surface-subtle)",
+              border: "1px solid var(--line)",
             }}
           >
             <label
               style={{
                 display: "block",
                 fontSize: "0.88rem",
-                fontWeight: 700,
+                fontWeight: 600,
+                color: "var(--ink)",
                 marginBottom: "10px",
               }}
             >
@@ -473,19 +475,17 @@ function NewCourseContent() {
                 aria-pressed={classFormat === "one_on_one"}
                 onClick={() => setClassFormat("one_on_one")}
                 style={{
-                  padding: "8px 14px",
-                  borderRadius: "var(--radius-md)",
+                  minHeight: "44px",
+                  padding: "8px 18px",
+                  borderRadius: "var(--radius-full)",
                   border:
                     classFormat === "one_on_one"
-                      ? "2px solid var(--charcoal-deep)"
-                      : "1px solid var(--border-subtle)",
-                  background: classFormat === "one_on_one" ? "var(--charcoal-deep)" : "#ffffff",
-                  color:
-                    classFormat === "one_on_one"
-                      ? "var(--electric-chartreuse)"
-                      : "var(--text-main)",
-                  fontWeight: 700,
-                  fontSize: "0.85rem",
+                      ? "1.5px solid var(--brand)"
+                      : "1px solid var(--line-strong)",
+                  background: classFormat === "one_on_one" ? "var(--brand)" : "var(--surface)",
+                  color: classFormat === "one_on_one" ? "#FFFFFF" : "var(--ink)",
+                  fontWeight: 600,
+                  fontSize: "0.875rem",
                   cursor: "pointer",
                 }}
               >
@@ -497,17 +497,17 @@ function NewCourseContent() {
                 aria-pressed={classFormat === "group"}
                 onClick={() => setClassFormat("group")}
                 style={{
-                  padding: "8px 14px",
-                  borderRadius: "var(--radius-md)",
+                  minHeight: "44px",
+                  padding: "8px 18px",
+                  borderRadius: "var(--radius-full)",
                   border:
                     classFormat === "group"
-                      ? "2px solid var(--charcoal-deep)"
-                      : "1px solid var(--border-subtle)",
-                  background: classFormat === "group" ? "var(--charcoal-deep)" : "#ffffff",
-                  color:
-                    classFormat === "group" ? "var(--electric-chartreuse)" : "var(--text-main)",
-                  fontWeight: 700,
-                  fontSize: "0.85rem",
+                      ? "1.5px solid var(--brand)"
+                      : "1px solid var(--line-strong)",
+                  background: classFormat === "group" ? "var(--brand)" : "var(--surface)",
+                  color: classFormat === "group" ? "#FFFFFF" : "var(--ink)",
+                  fontWeight: 600,
+                  fontSize: "0.875rem",
                   cursor: "pointer",
                 }}
               >
@@ -515,8 +515,8 @@ function NewCourseContent() {
               </button>
 
               {classFormat === "group" && (
-                <div style={{ display: "flex", alignItems: "center", gap: "8px", marginLeft: "4px" }}>
-                  <label htmlFor="course-group-capacity" style={{ fontSize: "0.84rem", fontWeight: 600 }}>
+                <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
+                  <label htmlFor="course-group-capacity" style={{ fontSize: "0.84rem", fontWeight: 600, color: "var(--ink)" }}>
                     모집 정원
                   </label>
                   <input
@@ -529,7 +529,7 @@ function NewCourseContent() {
                     className="cmt-form-field__input"
                     style={{ width: "84px" }}
                   />
-                  <span style={{ fontSize: "0.82rem", color: "var(--text-muted)" }}>명 (2~20명)</span>
+                  <span style={{ fontSize: "0.82rem", color: "var(--ink-2)" }}>명 (2~20명)</span>
                 </div>
               )}
             </div>
@@ -547,15 +547,15 @@ function NewCourseContent() {
           />
 
           {/* 가격 & 시간 */}
-          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "12px" }}>
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))", gap: "12px", marginTop: "12px" }}>
             <FormField
-              label="협의 시작 가격 (KRW / 60분)"
+              label="총 수업료(총액)"
               fieldId="course-price"
               type="number"
               required
               value={askingPrice}
               onChange={(e: React.ChangeEvent<HTMLInputElement>) => setAskingPrice(e.target.value)}
-              helperText="협의 시작 가격이며, 교육자 기본 수수료 15%가 적용됩니다."
+              helperText="수업 1회 전체 금액입니다. 튜터 기본 수수료 15%가 적용됩니다."
             />
 
             <FormField
@@ -568,7 +568,7 @@ function NewCourseContent() {
           </div>
 
           {/* 대상 & 수준 */}
-          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "12px" }}>
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))", gap: "12px", marginTop: "12px" }}>
             <FormField
               label="권장 선수 수준"
               fieldId="course-level"
@@ -593,24 +593,26 @@ function NewCourseContent() {
           </div>
 
           {/* 교육 품질 근거 */}
-          <FormField
-            label="샘플 수업 설명 (Sample Description)"
-            fieldId="course-sample"
-            as="textarea"
-            value={sampleDescription}
-            onChange={(e: React.ChangeEvent<HTMLTextAreaElement>) => setSampleDescription(e.target.value)}
-            placeholder="실제 60분 동안 어떤 흐름으로 수업이 진행되는지 구체적인 진행 예시를 적어주세요."
-            helperText="수업의 질과 준비도를 판단할 수 있는 중요한 교육 품질 근거가 됩니다."
-          />
+          <div style={{ marginTop: "12px", display: "flex", flexDirection: "column", gap: "12px" }}>
+            <FormField
+              label="샘플 수업 설명 (Sample Description)"
+              fieldId="course-sample"
+              as="textarea"
+              value={sampleDescription}
+              onChange={(e: React.ChangeEvent<HTMLTextAreaElement>) => setSampleDescription(e.target.value)}
+              placeholder="실제 60분 동안 어떤 흐름으로 수업이 진행되는지 구체적인 진행 예시를 적어주세요."
+              helperText="수업의 질과 준비도를 판단할 수 있는 중요한 교육 품질 근거가 됩니다."
+            />
 
-          <FormField
-            label="달성 예상 결과물 (Expected Outcome)"
-            fieldId="course-outcome"
-            value={expectedOutcome}
-            onChange={(e: React.ChangeEvent<HTMLInputElement>) => setExpectedOutcome(e.target.value)}
-            placeholder="예: App Router 기반 풀스택 미니 프로젝트 또는 피그마 반응형 컴포넌트 1세트"
-            helperText="과대광고 및 합격보장 문구는 금지되며, 구체적인 산출물 위주로 작성하세요."
-          />
+            <FormField
+              label="달성 예상 결과물 (Expected Outcome)"
+              fieldId="course-outcome"
+              value={expectedOutcome}
+              onChange={(e: React.ChangeEvent<HTMLInputElement>) => setExpectedOutcome(e.target.value)}
+              placeholder="예: App Router 기반 풀스택 미니 프로젝트 또는 피그마 반응형 컴포넌트 1세트"
+              helperText="과대광고 및 합격보장 문구는 금지되며, 구체적인 산출물 위주로 작성하세요."
+            />
+          </div>
 
           {/* 단원별 커리큘럼 구성 + 내부 통합 AI 구성 (Pro 월구독) */}
           <div
@@ -619,8 +621,8 @@ function NewCourseContent() {
               marginBottom: "20px",
               padding: "18px",
               borderRadius: "var(--radius-lg)",
-              border: "1px solid var(--border-subtle)",
-              background: "var(--bg-ivory, #ffffff)",
+              border: "1px solid var(--line)",
+              background: "var(--surface)",
             }}
           >
             <div
@@ -634,10 +636,10 @@ function NewCourseContent() {
               }}
             >
               <div>
-                <label style={{ fontSize: "0.95rem", fontWeight: 800, color: "var(--text-main)" }}>
+                <label style={{ fontSize: "0.95rem", fontWeight: 700, color: "var(--ink)" }}>
                   단원별 커리큘럼 구성 (Unit Breakdown)
                 </label>
-                <p style={{ fontSize: "0.8rem", color: "var(--text-muted)", margin: "2px 0 0 0" }}>
+                <p style={{ fontSize: "0.8rem", color: "var(--ink-2)", margin: "2px 0 0 0" }}>
                   직접 단원을 추가·편집하거나, 아래 Pro 전용 AI 도우미로 자료·목차 기반 초안을 만들 수 있습니다.
                 </p>
               </div>
@@ -651,8 +653,8 @@ function NewCourseContent() {
               style={{
                 padding: "16px",
                 borderRadius: "var(--radius-md)",
-                background: isProActive ? "var(--bg-subtle)" : "#f8fafc",
-                border: isProActive ? "1px solid var(--charcoal-deep)" : "1px dashed var(--border-subtle)",
+                background: "var(--surface-subtle)",
+                border: isProActive ? "1.5px solid var(--brand)" : "1px dashed var(--line-strong)",
                 marginBottom: "16px",
               }}
             >
@@ -667,7 +669,7 @@ function NewCourseContent() {
                 }}
               >
                 <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
-                  <span style={{ fontSize: "0.9rem", fontWeight: 800 }}>
+                  <span style={{ fontSize: "0.9rem", fontWeight: 700, color: "var(--ink)" }}>
                     AI로 구성해보기 (Pro 월구독)
                   </span>
                   {isLoadingSubscription ? (
@@ -886,12 +888,13 @@ function NewCourseContent() {
                     display: "flex",
                     gap: "8px",
                     alignItems: "flex-start",
-                    background: "var(--bg-subtle)",
+                    background: "var(--surface-subtle)",
+                    border: "1px solid var(--line)",
                     padding: "12px",
                     borderRadius: "var(--radius-md)",
                   }}
                 >
-                  <div style={{ flex: 1, display: "flex", flexDirection: "column", gap: "6px" }}>
+                  <div style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column", gap: "6px" }}>
                     <input
                       type="text"
                       value={unit.title}
@@ -905,7 +908,7 @@ function NewCourseContent() {
                       onChange={(e) => handleUnitChange(idx, "description", e.target.value)}
                       placeholder="단원 세부 실습 및 진행 내용"
                       className="cmt-form-field__input"
-                      style={{ fontSize: "0.82rem" }}
+                      style={{ fontSize: "0.875rem" }}
                     />
                   </div>
                   {units.length > 1 && (
@@ -928,8 +931,8 @@ function NewCourseContent() {
                 marginTop: "16px",
                 padding: "14px 16px",
                 borderRadius: "var(--radius-md)",
-                border: "1px dashed var(--border-subtle)",
-                background: "var(--bg-subtle)",
+                border: "1px dashed var(--line-strong)",
+                background: "var(--surface-subtle)",
                 display: "flex",
                 justifyContent: "space-between",
                 alignItems: "center",
@@ -937,9 +940,9 @@ function NewCourseContent() {
                 gap: "12px",
               }}
             >
-              <div>
+              <div style={{ minWidth: 0 }}>
                 <div style={{ display: "flex", alignItems: "center", gap: "8px", marginBottom: "4px", flexWrap: "wrap" }}>
-                  <span style={{ fontSize: "0.88rem", fontWeight: 800, color: "var(--text-main)" }}>
+                  <span style={{ fontSize: "0.88rem", fontWeight: 700, color: "var(--ink)" }}>
                     AI PDF 교재 생성 (Pro 월구독 · 월 {aiUsage?.textbook.monthlyLimit ?? 2}권)
                   </span>
                   {textbookExport ? (
@@ -960,17 +963,17 @@ function NewCourseContent() {
                     />
                   )}
                 </div>
-                <p style={{ fontSize: "0.8rem", color: "var(--text-muted)", margin: 0 }}>
+                <p style={{ fontSize: "0.8rem", color: "var(--ink-2)", margin: 0 }}>
                   작성된 {units.filter((u) => u.title.trim()).length}개 단원 커리큘럼(2~8단원)을 QC 검증과 Typst
                   템플릿으로 렌더링합니다. 수업 개설을 완료한 뒤 생성할 수 있습니다.
                 </p>
                 {textbookError && (
-                  <p style={{ fontSize: "0.78rem", color: "var(--critical, #dc2626)", margin: "6px 0 0 0" }}>
+                  <p style={{ fontSize: "0.78rem", color: "var(--danger)", margin: "6px 0 0 0" }}>
                     {textbookError}
                   </p>
                 )}
               </div>
-              <div style={{ display: "flex", gap: "8px", alignItems: "center" }}>
+              <div style={{ display: "flex", gap: "8px", alignItems: "center", flexWrap: "wrap" }}>
                 <Button
                   type="button"
                   size="sm"
@@ -986,7 +989,7 @@ function NewCourseContent() {
                     href={getCourseTextbookPdfDownloadUrl(createdCourseId, textbookExport.exportId)}
                     target="_blank"
                     rel="noreferrer"
-                    style={{ fontSize: "0.8rem", fontWeight: 700, color: "var(--primary)" }}
+                    style={{ fontSize: "0.8rem", fontWeight: 600, color: "var(--accent)" }}
                   >
                     PDF 다운로드
                   </a>
@@ -1001,7 +1004,7 @@ function NewCourseContent() {
             </div>
           )}
 
-          <div style={{ display: "flex", gap: "10px", justifyContent: "flex-end", marginTop: "24px" }}>
+          <div style={{ display: "flex", gap: "10px", justifyContent: "flex-end", flexWrap: "wrap", marginTop: "24px" }}>
             <Link href="/tutor/courses">
               <Button variant="secondary" type="button">
                 취소

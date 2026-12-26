@@ -60,7 +60,7 @@ export default function AdminMatchingPage() {
 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: "24px" }}>
-      <h2 style={{ margin: 0, fontSize: "1.35rem", fontWeight: 800, color: "var(--charcoal-deep)" }}>
+      <h2 style={{ margin: 0, fontSize: "1.35rem", fontWeight: 700, color: "var(--ink)" }}>
         학습 요청 · 대기열 매칭 보조
       </h2>
 
@@ -77,7 +77,7 @@ export default function AdminMatchingPage() {
       ) : (
         <>
           <section style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
-            <h3 style={{ margin: 0, fontSize: "1.1rem", fontWeight: 800, color: "var(--charcoal-deep)" }}>
+            <h3 style={{ margin: 0, fontSize: "1.1rem", fontWeight: 700, color: "var(--ink)" }}>
               학습 요청 대기열 ({requests.length}건)
             </h3>
             {requests.length === 0 ? (
@@ -141,7 +141,7 @@ export default function AdminMatchingPage() {
           </section>
 
           <section style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
-            <h3 style={{ margin: 0, fontSize: "1.1rem", fontWeight: 800, color: "var(--charcoal-deep)" }}>
+            <h3 style={{ margin: 0, fontSize: "1.1rem", fontWeight: 700, color: "var(--ink)" }}>
               대기 신청 목록 ({waitlists.length}건)
             </h3>
             {waitlists.length === 0 ? (

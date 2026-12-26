@@ -48,7 +48,10 @@ export default function StudentMyClassesPage() {
     [bookings],
   );
   const completedList = useMemo(
-    () => bookings.filter((b) => b.status === "completed" || b.status === "canceled"),
+    () =>
+      bookings.filter(
+        (b) => b.status === "completed" || b.status === "canceled" || b.status === "disputed",
+      ),
     [bookings],
   );
 
@@ -87,12 +90,17 @@ export default function StudentMyClassesPage() {
 
   return (
     <RoleGuard allowedRoles={["learner"]}>
-      <div style={{ display: "flex", flexDirection: "column", gap: "24px" }}>
+      <div style={{ display: "flex", flexDirection: "column", gap: "24px", minWidth: 0 }}>
         <div className="cmt-section-header" style={{ marginBottom: 0 }}>
-          <h1 className="cmt-section-title">내 수업 관리</h1>
-          <p className="cmt-section-subtitle">
-            결제 대기 중인 예약부터 확정된 수업 티켓, 완료 후 후기 작성까지 한 곳에서 관리합니다.
-          </p>
+          <div style={{ minWidth: 0 }}>
+            <span style={{ fontSize: "0.8125rem", fontWeight: 600, color: "var(--accent)", letterSpacing: "0.02em" }}>
+              MY CLASSES
+            </span>
+            <h1 className="cmt-section-title" style={{ marginTop: "4px" }}>내 수업 관리</h1>
+            <p className="cmt-section-subtitle">
+              결제 대기 중인 예약부터 확정된 수업 학습방, 완료 후 아카이브·후기 작성까지 한 곳에서 관리합니다.
+            </p>
+          </div>
         </div>
 
         <FreelancerNotice variant="banner" />
@@ -138,14 +146,14 @@ export default function StudentMyClassesPage() {
             {loading ? (
               <Card padding="lg">
                 <CardBody>
-                  <p style={{ color: "var(--text-muted)" }}>수업 목록을 불러오는 중입니다...</p>
+                  <p style={{ color: "var(--ink-2)" }}>수업 목록을 불러오는 중입니다...</p>
                 </CardBody>
               </Card>
             ) : visibleList.length === 0 ? (
               <div className="cmt-empty-state">
                 <h2 className="cmt-empty-state__title">해당 상태의 수업이 없습니다</h2>
                 <p className="cmt-empty-state__desc">
-                  개설된 수업을 탐색하거나 튜터와의 채팅에서 수업 조건에 합의해 예약을 시작해 보세요.
+                  개설된 수업을 탐색하거나 전공 튜터와의 채팅에서 수업 조건에 합의해 예약을 시작해 보세요.
                 </p>
                 <div className="cmt-empty-state__actions">
                   <Link href="/courses">
@@ -162,26 +170,42 @@ export default function StudentMyClassesPage() {
                   <Card key={b.id} padding="md" bordered>
                     <CardBody>
                       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: "12px", flexWrap: "wrap" }}>
-                        <div>
+                        <div style={{ minWidth: 0 }}>
                           <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap", marginBottom: "6px" }}>
-                            <StatusBadge label={b.status} dot />
+                            {b.status === "disputed" ? (
+                              <StatusBadge label="분쟁 검토 중" tone="warning" dot />
+                            ) : (
+                              <StatusBadge label={b.status} dot />
+                            )}
                             <FreelancerNotice variant="badge" />
                           </div>
                           <h3 style={{ fontSize: "1.125rem", fontWeight: 600, color: "var(--ink)" }}>
                             {b.learningGoal}
                           </h3>
                         </div>
-                        <strong style={{ fontSize: "1.0625rem", fontWeight: 700, color: "var(--accent)" }}>
-                          {b.agreedPriceAmount.toLocaleString("ko-KR")}원
+                        <strong
+                          style={{
+                            fontSize: "1.0625rem",
+                            fontWeight: 700,
+                            color: "var(--ink)",
+                            fontFeatureSettings: '"tnum"',
+                            whiteSpace: "nowrap",
+                          }}
+                        >
+                          총 {b.agreedPriceAmount.toLocaleString("ko-KR")}원
                         </strong>
                       </div>
 
-                      <div style={{ marginTop: "12px", display: "grid", gap: "6px", fontSize: "0.875rem", color: "var(--text-muted)" }}>
+                      <div style={{ marginTop: "12px", display: "grid", gap: "6px", fontSize: "0.875rem", color: "var(--ink-2)" }}>
                         <div>
                           일시: {new Date(b.scheduledStart).toLocaleString("ko-KR")} ({b.totalMinutes}분)
                         </div>
-                        <div>장소: {b.location}</div>
-                        {b.receiptNo ? <div>영수증 번호: {b.receiptNo}</div> : null}
+                        <div style={{ overflowWrap: "anywhere" }}>장소: {b.location}</div>
+                        {b.receiptNo ? (
+                          <div style={{ overflowWrap: "anywhere", fontFeatureSettings: '"tnum"' }}>
+                            영수증 번호: {b.receiptNo}
+                          </div>
+                        ) : null}
                       </div>
 
                       <div style={{ display: "flex", flexWrap: "wrap", gap: "10px", marginTop: "16px" }}>
@@ -205,6 +229,9 @@ export default function StudentMyClassesPage() {
 
                         {b.status === "confirmed" ? (
                           <>
+                            <Link href={`/rooms/${encodeURIComponent(b.id)}`}>
+                              <Button type="button" size="sm">학습방 가기</Button>
+                            </Link>
                             <Link href={`/bookings/${encodeURIComponent(b.id)}/confirmation`}>
                               <Button type="button" size="sm" variant="secondary">티켓 · 영수증</Button>
                             </Link>
@@ -214,6 +241,7 @@ export default function StudentMyClassesPage() {
                             <Button
                               type="button"
                               size="sm"
+                              variant="secondary"
                               isLoading={busyId === b.id}
                               disabled={busyId === b.id}
                               onClick={() => handleComplete(b.id)}
@@ -235,11 +263,25 @@ export default function StudentMyClassesPage() {
 
                         {b.status === "completed" ? (
                           <>
+                            <Link href={`/rooms/${encodeURIComponent(b.id)}`}>
+                              <Button type="button" size="sm" variant="outline">학습방 아카이브</Button>
+                            </Link>
                             <Link href={`/bookings/${encodeURIComponent(b.id)}/confirmation`}>
                               <Button type="button" size="sm" variant="secondary">영수증 보기</Button>
                             </Link>
                             <Link href={`/student/reviews/new?bookingId=${encodeURIComponent(b.id)}`}>
                               <Button type="button" size="sm">후기 작성하기</Button>
+                            </Link>
+                          </>
+                        ) : null}
+
+                        {b.status === "disputed" ? (
+                          <>
+                            <Link href={`/rooms/${encodeURIComponent(b.id)}`}>
+                              <Button type="button" size="sm" variant="secondary">학습방 기록 보기</Button>
+                            </Link>
+                            <Link href={`/bookings/${encodeURIComponent(b.id)}/confirmation`}>
+                              <Button type="button" size="sm" variant="outline">영수증 보기</Button>
                             </Link>
                           </>
                         ) : null}

@@ -1,4 +1,8 @@
-import type { SeasonBadgeTierCode } from "../../../common/ports/season-badge.types";
+import type {
+  SeasonBadgePercentileLabel,
+  SeasonBadgeTierCode,
+  SeasonBadgeTierName,
+} from "../../../common/ports/season-badge.types";
 
 export type SeasonSummaryStatus = "planned" | "open" | "closed" | "snapshot" | "anchored";
 export type SeasonActivationStatus = "shadow" | "active";
@@ -27,6 +31,8 @@ export interface SeasonBadgeItem {
   seasonId: string;
   seasonLabel: string;
   tierCode: SeasonBadgeTierCode;
+  tierName: SeasonBadgeTierName;
+  percentileLabel: SeasonBadgePercentileLabel;
   tierLabel: string;
   rankPercentile: number | null;
   completedCount: number;
@@ -102,6 +108,8 @@ export interface ComputedTutorAward {
   tutorPseudoId: `0x${string}`;
   tierCode: SeasonBadgeTierCode;
   onChainTierCode: 1 | 2 | 3 | 4 | 5;
+  tierName: SeasonBadgeTierName;
+  percentileLabel: SeasonBadgePercentileLabel;
   tierLabel: string;
   rank: number;
   rankPercentile: number;

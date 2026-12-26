@@ -92,11 +92,12 @@ export default function ScheduleDashboardPage() {
               width: "8px",
               height: "8px",
               borderRadius: "50%",
-              background: "var(--brand)",
+              background: "var(--brand-soft)",
+              border: "1px solid var(--lime-border)",
             }}
             aria-hidden="true"
           />
-          <span style={{ fontSize: "0.8125rem", fontWeight: 600, letterSpacing: "0.04em", color: "var(--ink-3)" }}>
+          <span style={{ fontSize: "0.8125rem", fontWeight: 600, letterSpacing: "0.04em", color: "var(--accent)" }}>
             CAMPUS TIMETABLE
           </span>
         </div>
@@ -118,7 +119,7 @@ export default function ScheduleDashboardPage() {
           background: "var(--surface-subtle)",
           border: "1px solid var(--line)",
           padding: "6px",
-          borderRadius: "var(--radius-control)",
+          borderRadius: "var(--radius-full)",
           overflowX: "auto",
         }}
       >
@@ -135,8 +136,9 @@ export default function ScheduleDashboardPage() {
               style={{
                 flex: 1,
                 minWidth: "44px",
-                padding: "10px 0",
-                borderRadius: "8px",
+                minHeight: "44px",
+                padding: "8px 0",
+                borderRadius: "var(--radius-full)",
                 border: "none",
                 background: isSelected ? "var(--brand)" : "transparent",
                 color: isSelected ? "#FFFFFF" : "var(--ink)",
@@ -147,6 +149,7 @@ export default function ScheduleDashboardPage() {
                 display: "flex",
                 flexDirection: "column",
                 alignItems: "center",
+                justifyContent: "center",
                 gap: "4px",
               }}
             >
@@ -157,7 +160,7 @@ export default function ScheduleDashboardPage() {
                     width: "5px",
                     height: "5px",
                     borderRadius: "50%",
-                    background: isSelected ? "#FFFFFF" : "var(--brand)",
+                    background: isSelected ? "var(--brand-soft)" : "var(--accent)",
                   }}
                 />
               )}
@@ -211,7 +214,7 @@ export default function ScheduleDashboardPage() {
                 >
                   <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "8px", flexWrap: "wrap" }}>
                     <StatusBadge label={slot.status ?? "confirmed"} size="sm" />
-                    <span style={{ fontSize: "0.875rem", fontWeight: 600, color: "var(--brand)" }}>
+                    <span style={{ fontSize: "0.875rem", fontWeight: 600, color: "var(--accent)" }}>
                       {slot.time}
                     </span>
                   </div>
@@ -267,7 +270,7 @@ export default function ScheduleDashboardPage() {
                 }}
               >
                 <div>
-                  <div style={{ fontSize: "0.8125rem", fontWeight: 600, color: "var(--brand)", marginBottom: "2px" }}>
+                  <div style={{ fontSize: "0.8125rem", fontWeight: 600, color: "var(--accent)", marginBottom: "2px" }}>
                     {slot.time}
                   </div>
                   <div style={{ fontSize: "0.9375rem", fontWeight: 600, color: "var(--ink)" }}>

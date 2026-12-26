@@ -1,6 +1,18 @@
 import type { BadgeTone } from "@campus-major-tutoring/ui";
 import { API_OPERATIONS, apiEndpoint } from "../generated/api-operations";
 import { request } from "./http";
+import type {
+  BookingChangeRequest,
+  BookingChangeRequestListResponse,
+  CheckInRecord,
+  CheckInStatusView,
+  CompletionConfirmationRecord,
+  CompletionStatusView,
+  CreateBookingChangeRequestInput,
+  DecideBookingChangeRequestInput,
+  SubmitCheckInInput,
+  SubmitCompletionConfirmationInput,
+} from "./v5-types";
 
 export type BookingStatus = "pending_payment" | "confirmed" | "completed" | "canceled" | "disputed";
 export type PaymentMethod = "card" | "bank_transfer" | "easy_pay";
@@ -221,4 +233,73 @@ export async function getTutorSettlements(): Promise<TutorSettlementSummary> {
 
 export async function getMyTutorTier(): Promise<TutorTierSummary> {
   return request<TutorTierSummary>(apiEndpoint("GET /tutor/tier"));
+}
+
+export async function submitBookingCheckIn(
+  bookingId: string,
+  input: SubmitCheckInInput,
+): Promise<CheckInRecord> {
+  return request<CheckInRecord>(apiEndpoint("POST /bookings/{id}/check-ins", { id: bookingId }), {
+    body: JSON.stringify(input),
+  });
+}
+
+export async function getBookingCheckInStatus(bookingId: string): Promise<CheckInStatusView> {
+  return request<CheckInStatusView>(
+    apiEndpoint("GET /bookings/{id}/check-ins/status", { id: bookingId }),
+  );
+}
+
+export async function submitSessionCompletionConfirmation(
+  bookingId: string,
+  input: SubmitCompletionConfirmationInput,
+): Promise<CompletionConfirmationRecord> {
+  return request<CompletionConfirmationRecord>(
+    apiEndpoint("POST /sessions/{id}/completion-confirmations", { id: bookingId }),
+    {
+      body: JSON.stringify(input),
+    },
+  );
+}
+
+export async function getBookingCompletionStatus(bookingId: string): Promise<CompletionStatusView> {
+  return request<CompletionStatusView>(
+    apiEndpoint("GET /bookings/{id}/completion-status", { id: bookingId }),
+  );
+}
+
+export async function createBookingChangeRequest(
+  bookingId: string,
+  input: CreateBookingChangeRequestInput,
+): Promise<BookingChangeRequest> {
+  return request<BookingChangeRequest>(
+    apiEndpoint("POST /bookings/{id}/change-requests", { id: bookingId }),
+    {
+      body: JSON.stringify(input),
+    },
+  );
+}
+
+export async function listBookingChangeRequests(
+  bookingId: string,
+): Promise<BookingChangeRequestListResponse> {
+  return request<BookingChangeRequestListResponse>(
+    apiEndpoint("GET /bookings/{id}/change-requests", { id: bookingId }),
+  );
+}
+
+export async function decideBookingChangeRequest(
+  bookingId: string,
+  requestId: string,
+  input: DecideBookingChangeRequestInput,
+): Promise<BookingChangeRequest> {
+  return request<BookingChangeRequest>(
+    apiEndpoint("POST /bookings/{id}/change-requests/{requestId}/decision", {
+      id: bookingId,
+      requestId,
+    }),
+    {
+      body: JSON.stringify(input),
+    },
+  );
 }

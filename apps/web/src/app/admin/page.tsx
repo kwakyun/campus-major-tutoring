@@ -65,6 +65,13 @@ export default function AdminDashboardPage() {
       cta: "거래 모니터링",
     },
     {
+      label: "분쟁·안전 검토 대기",
+      value: overview.disputedBookingsCount,
+      unit: "건",
+      href: "/admin/safety",
+      cta: "안전 대기열 열기",
+    },
+    {
       label: "전체 후기 (숨김 포함)",
       value: overview.totalReviewsCount,
       unit: `건 (숨김 ${overview.hiddenReviewsCount})`,
@@ -88,7 +95,7 @@ export default function AdminDashboardPage() {
               <span style={{ fontSize: "0.875rem", fontWeight: 700, color: "var(--text-muted)" }}>
                 {item.label}
               </span>
-              <div style={{ fontSize: "1.8rem", fontWeight: 800, color: "var(--charcoal-deep)" }}>
+              <div style={{ fontSize: "1.8rem", fontWeight: 700, color: "var(--ink)" }}>
                 {item.value}
                 <span style={{ fontSize: "0.95rem", fontWeight: 600, color: "var(--text-muted)", marginLeft: "6px" }}>
                   {item.unit}
@@ -105,10 +112,15 @@ export default function AdminDashboardPage() {
       </div>
 
       <Card padding="lg">
-        <h2 style={{ margin: "0 0 12px 0", fontSize: "1.125rem", fontWeight: 800, color: "var(--charcoal-deep)" }}>
+        <h2 style={{ margin: "0 0 12px 0", fontSize: "1.125rem", fontWeight: 700, color: "var(--ink)" }}>
           빠른 운영 작업
         </h2>
         <div style={{ display: "flex", gap: "10px", flexWrap: "wrap" }}>
+          <Link href="/admin/safety">
+            <Button variant="primary" size="sm">
+              안전·분쟁 대기열 처리 ({overview.disputedBookingsCount})
+            </Button>
+          </Link>
           <Link href="/admin/verifications">
             <Button variant="primary" size="sm">
               대기 중 인증 심사 ({overview.pendingVerificationsCount})

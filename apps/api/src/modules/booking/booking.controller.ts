@@ -6,10 +6,11 @@ import {
   HttpStatus,
   Param,
   Post,
+  Req,
   Res,
   UseGuards,
 } from "@nestjs/common";
-import type { Response } from "express";
+import type { Request, Response } from "express";
 import { CurrentUser } from "../auth/current-user.decorator";
 import { SessionGuard } from "../auth/session.guard";
 import { SessionUser } from "../auth/session-user";
@@ -27,11 +28,21 @@ export class BookingController {
     @CurrentUser() user: SessionUser,
     @Body() body: CreateBookingInput,
     @Res({ passthrough: true }) res: Response,
+    @Headers("x-device-id") deviceId?: string,
+    @Headers("x-forwarded-for") forwardedFor?: string,
+    @Req() req?: Request,
   ) {
+    const firstForwardedIp = forwardedFor?.split(",")[0]?.trim();
+    const clientIp = firstForwardedIp || req?.ip || undefined;
     const { created, response } = await this.bookings.createBooking(
       body?.conversationId,
       body?.proposalId,
       user.userId,
+      {
+        deviceId,
+        clientIp,
+        explicitForwardedIp: Boolean(firstForwardedIp),
+      },
     );
     res.status(created ? HttpStatus.CREATED : HttpStatus.OK);
     return response;

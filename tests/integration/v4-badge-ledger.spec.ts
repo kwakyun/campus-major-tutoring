@@ -218,10 +218,13 @@ describe("V4 W2-F 시즌 배지 원장 통합 검증 (정책·집계·어뷰징�
     expect(bundle.awards.find((a) => a.tutorId === "tutor-repeat")?.weightedScore).toBe(3);
     expect(bundle.awards.find((a) => a.tutorId === "tutor-100")?.weightedScore).toBe(0.5);
 
-    // 상위 후보 수동 검토 표식 검증
+    // 상위 후보 수동 검토 표식 및 V5-E 5등급 명칭 검증
     const top1 = bundle.awards.filter((a) => a.tierCode === "SEASON_TOP_1");
     expect(top1.length).toBeGreaterThanOrEqual(1);
     expect(top1.every((a) => a.requiresManualReview)).toBe(true);
+    expect(top1.every((a) => a.tierName === "마스터")).toBe(true);
+    expect(top1.every((a) => a.percentileLabel === "상위 1%")).toBe(true);
+    expect(top1.every((a) => a.tierLabel === "마스터 · 상위 1%")).toBe(true);
 
     // distribution 합 === totalEligible
     const distTotal = bundle.snapshot.distribution.reduce((sum, d) => sum + d.count, 0);
