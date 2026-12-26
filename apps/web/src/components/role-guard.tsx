@@ -43,7 +43,7 @@ export function RoleGuard({ allowedRoles, redirectTo, children }: RoleGuardProps
           margin: "40px auto",
           padding: "32px",
           textAlign: "center",
-          background: "var(--bg-surface)",
+          background: "var(--surface)",
         }}
       >
         <p style={{ margin: 0, color: "var(--text-muted)", fontSize: "0.92rem" }}>
@@ -62,7 +62,7 @@ export function RoleGuard({ allowedRoles, redirectTo, children }: RoleGuardProps
           maxWidth: "560px",
           margin: "40px auto",
           padding: "32px",
-          background: "var(--bg-surface)",
+          background: "var(--surface)",
           display: "flex",
           flexDirection: "column",
           gap: "16px",
@@ -71,7 +71,7 @@ export function RoleGuard({ allowedRoles, redirectTo, children }: RoleGuardProps
         <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
           <span
             className="material-symbols-outlined"
-            style={{ fontSize: "24px", color: "var(--brand)" }}
+            style={{ fontSize: "24px", color: "var(--ink)" }}
             aria-hidden="true"
           >
             lock
@@ -110,8 +110,8 @@ export function RoleGuard({ allowedRoles, redirectTo, children }: RoleGuardProps
           maxWidth: "560px",
           margin: "40px auto",
           padding: "32px",
-          background: "var(--bg-surface)",
-          border: "1px solid var(--tone-critical-border)",
+          background: "var(--surface)",
+          border: "1px solid var(--danger-border)",
           display: "flex",
           flexDirection: "column",
           gap: "16px",
@@ -133,9 +133,9 @@ export function RoleGuard({ allowedRoles, redirectTo, children }: RoleGuardProps
           style={{
             padding: "14px 16px",
             borderRadius: "var(--radius-md)",
-            background: "var(--bg-ivory)",
+            background: "var(--surface-subtle)",
             fontSize: "0.88rem",
-            color: "var(--charcoal-deep)",
+            color: "var(--ink)",
             display: "flex",
             flexDirection: "column",
             gap: "6px",

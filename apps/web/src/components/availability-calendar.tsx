@@ -528,8 +528,8 @@ export function AvailabilityCalendar({
         }
         .cmt-avail-cal__preset-btn:hover:not(:disabled) {
           background: var(--brand-soft);
-          border-color: var(--brand);
-          color: var(--brand);
+          border-color: var(--lime-border);
+          color: var(--ink);
         }
         .cmt-avail-cal__preset-btn--danger {
           color: var(--tone-critical-text);
@@ -692,7 +692,7 @@ export function AvailabilityCalendar({
           border-right: none;
         }
         .cmt-avail-cal__day-col[data-weekend="true"] {
-          background: #fcfbf8;
+          background: var(--bg);
         }
         .cmt-avail-cal__hour-line {
           position: absolute;
@@ -712,9 +712,9 @@ export function AvailabilityCalendar({
           position: absolute;
           left: 4px;
           right: 4px;
-          border-radius: 8px;
-          background: var(--brand-soft);
-          border: 1.5px solid var(--brand);
+          border-radius: 10px;
+          background: var(--positive-soft);
+          border: 1.5px solid var(--accent);
           color: var(--ink);
           padding: 4px 7px;
           z-index: 2;
@@ -726,12 +726,13 @@ export function AvailabilityCalendar({
           transition: background-color 150ms ease-out, border-color 150ms ease-out;
         }
         .cmt-avail-cal__block:hover {
-          background: #D5E8DD;
+          background: var(--brand-soft);
+          border-color: var(--lime-border);
         }
         .cmt-avail-cal__block--selected {
-          background: #C7E0D2;
-          border-color: var(--brand);
-          outline: 2px solid var(--brand);
+          background: var(--brand-soft);
+          border-color: var(--ink);
+          outline: 2px solid #121316;
           outline-offset: 1px;
           z-index: 4;
         }
@@ -743,7 +744,7 @@ export function AvailabilityCalendar({
           height: 18px;
           border-radius: 50%;
           border: none;
-          background: rgba(20, 22, 26, 0.12);
+          background: rgba(18, 19, 22, 0.12);
           color: var(--ink);
           font-size: 0.75rem;
           font-weight: 600;
@@ -761,23 +762,23 @@ export function AvailabilityCalendar({
           opacity: 1;
         }
         .cmt-avail-cal__block-remove:hover {
-          background: var(--brand);
+          background: var(--ink);
           color: #FFFFFF;
         }
         .cmt-avail-cal__drag-preview {
           position: absolute;
           left: 4px;
           right: 4px;
-          border-radius: 8px;
-          background: rgba(230, 240, 234, 0.9);
-          border: 2px dashed var(--brand);
-          color: var(--brand);
+          border-radius: 10px;
+          background: rgba(216, 238, 111, 0.35);
+          border: 2px dashed var(--accent);
+          color: var(--ink);
           padding: 4px 7px;
           z-index: 6;
           pointer-events: none;
           font-size: 0.75rem;
           font-weight: 600;
-          box-shadow: var(--shadow-card);
+          box-shadow: var(--shadow-sm);
         }
         .cmt-avail-cal__booking {
           position: absolute;
@@ -805,9 +806,9 @@ export function AvailabilityCalendar({
           border: 1.5px solid var(--charcoal-deep);
         }
         .cmt-avail-cal__booking--pending {
-          background: var(--tone-warning-bg);
-          color: var(--tone-warning-text);
-          border: 1.5px solid #d97706;
+          background: var(--warning-soft);
+          color: var(--warning);
+          border: 1.5px solid var(--warning-border);
         }
         .cmt-avail-cal__inspector {
           padding: 14px 16px;
@@ -881,8 +882,8 @@ export function AvailabilityCalendar({
             <span
               className="cmt-avail-cal__legend-swatch"
               style={{
-                background: "var(--brand-soft)",
-                border: "1.5px solid var(--brand)",
+                background: "var(--positive-soft)",
+                border: "1.5px solid var(--accent)",
               }}
             />
             수업 가능 시간
@@ -996,7 +997,7 @@ export function AvailabilityCalendar({
                       width: "5px",
                       height: "5px",
                       borderRadius: "50%",
-                      background: isSelected ? "#FFFFFF" : "var(--brand)",
+                      background: isSelected ? "var(--brand-soft)" : "var(--accent)",
                     }}
                   />
                 )}
@@ -1006,7 +1007,7 @@ export function AvailabilityCalendar({
                       width: "5px",
                       height: "5px",
                       borderRadius: "50%",
-                      background: isSelected ? "#fbbf24" : "#d97706",
+                      background: isSelected ? "var(--warning-border)" : "var(--warning)",
                     }}
                   />
                 )}
@@ -1351,7 +1352,7 @@ export function AvailabilityCalendar({
                           {formatMinutesToHHmm(block.startMinute)}~{formatMinutesToHHmm(block.endMinute)}
                         </div>
                         {!isCompact && (
-                          <div style={{ fontSize: "0.75rem", fontWeight: 500, color: "var(--brand)", marginTop: "2px" }}>
+                          <div style={{ fontSize: "0.75rem", fontWeight: 500, color: "var(--accent)", marginTop: "2px" }}>
                             가능 · {formatDurationLabel(durationMins)}
                           </div>
                         )}

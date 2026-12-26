@@ -92,10 +92,10 @@ function LoginFormContent() {
             display: "inline-flex",
             alignItems: "center",
             gap: "6px",
-            padding: "4px 12px",
+            padding: "5px 14px",
             borderRadius: "var(--radius-full)",
             background: "var(--brand-soft)",
-            color: "var(--brand)",
+            color: "var(--ink)",
             fontSize: "0.8125rem",
             fontWeight: 600,
             marginBottom: "10px",
@@ -180,7 +180,7 @@ function LoginFormContent() {
             style={{
               fontSize: "0.875rem",
               fontWeight: 600,
-              color: "var(--brand)",
+              color: "var(--accent)",
               textDecoration: "underline",
             }}
           >

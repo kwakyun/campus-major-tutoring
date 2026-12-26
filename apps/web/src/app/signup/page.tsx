@@ -74,10 +74,10 @@ export default function SignupPage() {
             display: "inline-flex",
             alignItems: "center",
             gap: "6px",
-            padding: "4px 12px",
+            padding: "5px 14px",
             borderRadius: "var(--radius-full)",
             background: "var(--brand-soft)",
-            color: "var(--brand)",
+            color: "var(--ink)",
             fontSize: "0.8125rem",
             fontWeight: 600,
             marginBottom: "10px",
@@ -111,11 +111,11 @@ export default function SignupPage() {
         style={{
           display: "grid",
           gridTemplateColumns: "1fr 1fr",
-          gap: "10px",
+          gap: "8px",
           padding: "6px",
-          background: "var(--bg-ivory)",
-          borderRadius: "var(--radius-lg)",
-          border: "1px solid var(--border-subtle)",
+          background: "var(--surface-subtle)",
+          borderRadius: "var(--radius-full)",
+          border: "1px solid var(--line)",
         }}
       >
         <button
@@ -128,14 +128,14 @@ export default function SignupPage() {
           }}
           style={{
             padding: "12px 16px",
-            borderRadius: "var(--radius-control)",
+            borderRadius: "var(--radius-full)",
             border: "none",
             cursor: "pointer",
             fontWeight: 600,
             fontSize: "0.9375rem",
             background: role === "learner" ? "var(--brand)" : "transparent",
-            color: role === "learner" ? "#FFFFFF" : "var(--ink-2)",
-            transition: "background-color 160ms ease-out, color 160ms ease-out",
+            color: role === "learner" ? "#FFFFFF" : "var(--text-muted)",
+            transition: "background-color 150ms ease-out, color 150ms ease-out",
           }}
         >
           학생 (학습자)
@@ -150,14 +150,14 @@ export default function SignupPage() {
           }}
           style={{
             padding: "12px 16px",
-            borderRadius: "var(--radius-control)",
+            borderRadius: "var(--radius-full)",
             border: "none",
             cursor: "pointer",
             fontWeight: 600,
             fontSize: "0.9375rem",
             background: role === "tutor" ? "var(--brand)" : "transparent",
-            color: role === "tutor" ? "#FFFFFF" : "var(--ink-2)",
-            transition: "background-color 160ms ease-out, color 160ms ease-out",
+            color: role === "tutor" ? "#FFFFFF" : "var(--text-muted)",
+            transition: "background-color 150ms ease-out, color 150ms ease-out",
           }}
         >
           프리랜서 튜터
@@ -307,7 +307,7 @@ export default function SignupPage() {
             style={{
               fontSize: "0.875rem",
               fontWeight: 600,
-              color: "var(--brand)",
+              color: "var(--accent)",
               textDecoration: "underline",
             }}
           >

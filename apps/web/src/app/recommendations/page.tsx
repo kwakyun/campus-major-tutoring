@@ -72,11 +72,11 @@ function ImpressionCandidateCard({
                 key={code}
                 style={{
                   background: "var(--brand-soft)",
-                  color: "var(--brand)",
+                  color: "var(--ink)",
                   borderRadius: "var(--radius-full)",
                   padding: "3px 10px",
                   fontSize: "0.8125rem",
-                  fontWeight: 500,
+                  fontWeight: 600,
                   display: "inline-flex",
                   alignItems: "center",
                   gap: "4px",
@@ -126,9 +126,9 @@ function ImpressionCandidateCard({
 
         <CardFooter>
           <div>
-            <div style={{ fontSize: "0.8125rem", color: "var(--ink-3)" }}>협의 시작 가격</div>
-            <div style={{ fontSize: "1.125rem", fontWeight: 700, color: "var(--accent)" }}>
-              {course.askingPrice.toLocaleString()}원
+            <div style={{ fontSize: "0.8125rem", color: "var(--ink-3)" }}>희망 수업료</div>
+            <div className="cmt-tabular" style={{ fontSize: "1.125rem", fontWeight: 700, color: "var(--ink)" }}>
+              총 {course.askingPrice.toLocaleString()}원
             </div>
           </div>
           <Link href={`/courses/${course.id}`}>
@@ -273,7 +273,7 @@ export default function RecommendationsPage() {
               fieldId="rec-goal"
               value={goal}
               onChange={(e: React.ChangeEvent<HTMLInputElement>) => setGoal(e.target.value)}
-              placeholder="예: 자료구조 기초 개념, 파이썬 알고리즘 실습, 전공 프로젝트"
+              placeholder="예: 자료구조 기초 개념, 공업수학 문제 풀이, 회계원리 정리"
               helperText="해당 키워드가 포함된 수업을 선호 조건으로 우선 평가합니다."
             />
 
