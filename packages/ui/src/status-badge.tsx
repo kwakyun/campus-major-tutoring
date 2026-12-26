@@ -43,6 +43,7 @@ const STATUS_TONE_MAP: Record<string, { label: string; tone: BadgeTone }> = {
   pending_payment: { label: "결제 대기중", tone: "warning" },
   confirmed: { label: "수업 확정", tone: "positive" },
   completed: { label: "수업 완료", tone: "info" },
+  disputed: { label: "분쟁 검토 중", tone: "warning" },
   canceled: { label: "취소됨", tone: "danger" },
 
   // Role & Moderation statuses
@@ -68,11 +69,17 @@ export function StatusBadge({ label, tone, size = "md", dot = false, className =
   const mapped = STATUS_TONE_MAP[label];
   const displayLabel = mapped ? mapped.label : label;
   const displayTone = tone ?? (mapped ? mapped.tone : "neutral");
+  const resolvedClassTone =
+    displayTone === "chartreuse"
+      ? "brand"
+      : displayTone === "lime"
+        ? "positive"
+        : displayTone;
   const symbol = TONE_SYMBOL_MAP[displayTone];
 
   return (
     <span
-      className={`cmt-status-badge cmt-status-badge--${displayTone} cmt-status-badge--${size} ${className}`.trim()}
+      className={`cmt-status-badge cmt-status-badge--${resolvedClassTone} cmt-status-badge--${size} ${className}`.trim()}
     >
       {dot ? (
         <span className="cmt-status-badge__dot" aria-hidden="true" />
