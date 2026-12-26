@@ -53,8 +53,8 @@ function TutorCoursesContent() {
       if (err instanceof ApiError && (err.status === 401 || err.status === 403)) {
         setErrorText(
           err.status === 401
-            ? "로그인이 필요합니다. 상단 로그인 메뉴에서 교육자 계정으로 로그인해주세요."
-            : "교육자(tutor) 권한 세션이 필요합니다. 상단에서 세션을 tutor로 설정해주세요.",
+            ? "로그인이 필요합니다. 상단 로그인 메뉴에서 튜터 계정으로 로그인해주세요."
+            : "튜터(tutor) 권한 세션이 필요합니다. 상단에서 세션을 tutor로 설정해주세요.",
         );
       } else {
         setErrorText(err instanceof Error ? err.message : "수업 목록을 불러오지 못했습니다.");
@@ -162,7 +162,7 @@ function TutorCoursesContent() {
           >
             내 개설 수업 관리
           </h1>
-          <p style={{ fontSize: "0.9rem", color: "var(--text-muted)", margin: "4px 0 0 0" }}>
+          <p style={{ fontSize: "0.9rem", color: "var(--ink-2)", margin: "4px 0 0 0" }}>
             작성한 커리큘럼의 심사·공개 상태를 제어하고 버전을 복제 관리합니다.
           </p>
         </div>
@@ -181,7 +181,7 @@ function TutorCoursesContent() {
           <div style={{ marginTop: "8px" }}>
             <Link href="/login">
               <Button size="sm" variant="outline">
-                교육자(tutor) 세션으로 전환하기 →
+                튜터(tutor) 세션으로 전환하기 →
               </Button>
             </Link>
           </div>
@@ -189,7 +189,7 @@ function TutorCoursesContent() {
       )}
 
       {isLoading ? (
-        <div style={{ padding: "40px", textAlign: "center", color: "var(--text-muted)" }}>
+        <div style={{ padding: "40px", textAlign: "center", color: "var(--ink-2)" }}>
           수업 목록을 불러오는 중입니다...
         </div>
       ) : courses.length === 0 ? (
@@ -232,7 +232,7 @@ function TutorCoursesContent() {
                       />
                       <StatusBadge label={getLifeZoneName(course.lifeZoneId)} tone="neutral" size="sm" />
                     </div>
-                    <span style={{ fontSize: "0.82rem", color: "var(--text-dim)" }}>ID: {course.id}</span>
+                    <span style={{ fontSize: "0.82rem", color: "var(--ink-3)", overflowWrap: "anywhere" }}>ID: {course.id}</span>
                   </div>
 
                   <h3 style={{ fontSize: "1.25rem", fontWeight: 600, marginTop: "10px", color: "var(--ink)" }}>
@@ -241,8 +241,16 @@ function TutorCoursesContent() {
                 </CardHeader>
 
                 <CardBody>
-                  <div style={{ display: "flex", gap: "20px", flexWrap: "wrap", fontSize: "0.875rem", color: "var(--ink-2)", marginBottom: "12px" }}>
-                    <span>희망가: <strong style={{ color: "var(--accent)" }}>{course.askingPrice.toLocaleString()}원</strong> (60분 기준)</span>
+                  <div style={{ display: "flex", gap: "12px 20px", flexWrap: "wrap", fontSize: "0.875rem", color: "var(--ink-2)", marginBottom: "12px" }}>
+                    <span>
+                      총 수업료:{" "}
+                      <strong style={{ color: "var(--ink)", fontFeatureSettings: '"tnum"' }}>
+                        총 {course.askingPrice.toLocaleString("ko-KR")}원
+                      </strong>
+                    </span>
+                    {course.totalMinutes ? (
+                      <span>1회 진행 시간: <strong>{course.totalMinutes}분</strong></span>
+                    ) : null}
                     <span>수업 형태: <strong>{getFormatBadgeLabel(course)}</strong></span>
                     {course.customTopic && (
                       <span>세부 분야: <strong>{course.customTopic}</strong></span>
@@ -252,14 +260,14 @@ function TutorCoursesContent() {
                   </div>
 
                   {course.sampleDescription && (
-                    <p style={{ fontSize: "0.84rem", color: "var(--text-muted)", background: "var(--bg-subtle)", padding: "8px 12px", borderRadius: "var(--radius-sm)", marginBottom: "8px" }}>
-                      📖 <strong>샘플 설명:</strong> {course.sampleDescription}
+                    <p style={{ fontSize: "0.84rem", color: "var(--ink-2)", background: "var(--surface-subtle)", border: "1px solid var(--line)", padding: "10px 14px", borderRadius: "var(--radius-md)", marginBottom: "8px" }}>
+                      <strong>샘플 설명:</strong> {course.sampleDescription}
                     </p>
                   )}
 
                   {course.expectedOutcome && (
-                    <p style={{ fontSize: "0.84rem", color: "var(--text-muted)", background: "var(--accent-light)", padding: "8px 12px", borderRadius: "var(--radius-sm)" }}>
-                      🎯 <strong>예상 결과물:</strong> {course.expectedOutcome}
+                    <p style={{ fontSize: "0.84rem", color: "var(--ink-2)", background: "var(--surface-subtle)", border: "1px solid var(--line)", padding: "10px 14px", borderRadius: "var(--radius-md)" }}>
+                      <strong>예상 결과물:</strong> {course.expectedOutcome}
                     </p>
                   )}
                 </CardBody>
@@ -284,7 +292,7 @@ function TutorCoursesContent() {
                             background: "var(--tone-warning-bg)",
                             color: "var(--tone-warning-text)",
                             fontSize: "0.8rem",
-                            fontWeight: 700,
+                            fontWeight: 600,
                           }}
                         >
                           관리자 심사 대기 중
@@ -340,7 +348,7 @@ function TutorCoursesContent() {
             left: 0,
             right: 0,
             bottom: 0,
-            backgroundColor: "rgba(15, 23, 42, 0.65)",
+            backgroundColor: "rgba(18, 19, 22, 0.56)",
             display: "flex",
             alignItems: "center",
             justifyContent: "center",
@@ -350,7 +358,8 @@ function TutorCoursesContent() {
         >
           <div
             style={{
-              background: "white",
+              background: "var(--surface)",
+              border: "1px solid var(--line)",
               borderRadius: "var(--radius-lg)",
               maxWidth: "540px",
               width: "100%",
@@ -360,17 +369,17 @@ function TutorCoursesContent() {
               overflowY: "auto",
             }}
           >
-            <h3 style={{ fontSize: "1.2rem", fontWeight: 700, marginBottom: "8px" }}>
+            <h3 style={{ fontSize: "1.2rem", fontWeight: 700, marginBottom: "8px", color: "var(--ink)" }}>
               커리큘럼 버전 이력: {selectedCourseForVersions.learningGoal}
             </h3>
-            <p style={{ fontSize: "0.82rem", color: "var(--text-muted)", marginBottom: "16px" }}>
+            <p style={{ fontSize: "0.82rem", color: "var(--ink-2)", marginBottom: "16px" }}>
               소유자 복제를 통해 관리된 버전 스냅샷 목록입니다. (과거 예약 사본에는 소급 적용되지 않음)
             </p>
 
             {isLoadingVersions ? (
-              <p style={{ color: "var(--text-muted)", padding: "20px 0" }}>버전 목록을 불러오는 중...</p>
+              <p style={{ color: "var(--ink-2)", padding: "20px 0" }}>버전 목록을 불러오는 중...</p>
             ) : versions.length === 0 ? (
-              <p style={{ color: "var(--text-muted)", padding: "20px 0" }}>
+              <p style={{ color: "var(--ink-2)", padding: "20px 0" }}>
                 아직 생성된 복제 버전이 없습니다. &apos;커리큘럼 복제&apos; 버튼으로 새 버전을 만드실 수 있습니다.
               </p>
             ) : (
@@ -379,20 +388,20 @@ function TutorCoursesContent() {
                   <div
                     key={v.id}
                     style={{
-                      border: "1px solid var(--border-subtle)",
+                      border: "1px solid var(--line)",
                       borderRadius: "var(--radius-md)",
                       padding: "12px 16px",
-                      background: "var(--bg-subtle)",
+                      background: "var(--surface-subtle)",
                     }}
                   >
-                    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                      <span style={{ fontWeight: 700 }}>버전 {v.version}</span>
-                      <span style={{ fontSize: "0.76rem", color: "var(--text-muted)" }}>
+                    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "8px" }}>
+                      <span style={{ fontWeight: 600, color: "var(--ink)" }}>버전 {v.version}</span>
+                      <span style={{ fontSize: "0.76rem", color: "var(--ink-3)" }}>
                         {new Date(v.createdAt).toLocaleString()}
                       </span>
                     </div>
                     {v.clonedFromCourseId && (
-                      <div style={{ fontSize: "0.76rem", color: "var(--text-muted)", marginTop: "4px" }}>
+                      <div style={{ fontSize: "0.76rem", color: "var(--ink-2)", marginTop: "4px", overflowWrap: "anywhere" }}>
                         복제 원본: {v.clonedFromCourseId}
                       </div>
                     )}
