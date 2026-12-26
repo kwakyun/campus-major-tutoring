@@ -19,7 +19,9 @@ import {
   buildCourseSearchQueryString,
   CAMPUS_FILTER_OPTIONS,
   CLASS_FORMAT_OPTIONS,
+  COURSE_SEARCH_DEBOUNCE_MS,
   COURSE_SEARCH_MAX_LENGTH,
+  COURSE_SEARCH_MIN_AUTO_LENGTH,
   DEFAULT_COURSE_SEARCH_STATE,
   hasActiveCourseFilters,
   parseCourseSearchParams,
@@ -43,6 +45,7 @@ function CoursesPageContent() {
   const [searchInput, setSearchInput] = useState<string>(
     () => parseCourseSearchParams(searchParams).q,
   );
+  const [isComposing, setIsComposing] = useState<boolean>(false);
 
   const [courses, setCourses] = useState<CourseRecord[]>([]);
   const [nextCursor, setNextCursor] = useState<string | null>(null);
@@ -77,20 +80,26 @@ function CoursesPageContent() {
     [pathname, router],
   );
 
-  // 검색창 입력 시 짧은 디바운스 후 URL ?q= 동기화 및 서버 검색
+  // IME 조합 중 자동검색 차단 · 380ms 디바운스 · 2글자 이상 또는 전체 삭제 시 서버 검색
   useEffect(() => {
+    if (isComposing) return;
+
     const trimmedInput = searchInput.trim().slice(0, COURSE_SEARCH_MAX_LENGTH);
     if (trimmedInput === appliedState.q.trim()) return;
+
+    if (trimmedInput.length > 0 && trimmedInput.length < COURSE_SEARCH_MIN_AUTO_LENGTH) {
+      return;
+    }
 
     const timer = window.setTimeout(() => {
       syncUrlAndApply({
         ...appliedState,
         q: trimmedInput,
       });
-    }, 280);
+    }, COURSE_SEARCH_DEBOUNCE_MS);
 
     return () => window.clearTimeout(timer);
-  }, [searchInput, appliedState, syncUrlAndApply]);
+  }, [searchInput, isComposing, appliedState, syncUrlAndApply]);
 
   // 참조 데이터(과목·생활권)는 마운트 시 1회 로드
   useEffect(() => {
@@ -172,6 +181,7 @@ function CoursesPageContent() {
 
   function handleSearchSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
+    setIsComposing(false);
     const trimmed = searchInput.trim().slice(0, COURSE_SEARCH_MAX_LENGTH);
     setSearchInput(trimmed);
     syncUrlAndApply({
@@ -181,6 +191,7 @@ function CoursesPageContent() {
   }
 
   function handleClearKeyword() {
+    setIsComposing(false);
     setSearchInput("");
     syncUrlAndApply({
       ...appliedState,
@@ -189,6 +200,7 @@ function CoursesPageContent() {
   }
 
   function handleSuggestionClick(keyword: string) {
+    setIsComposing(false);
     setSearchInput(keyword);
     syncUrlAndApply({
       ...appliedState,
@@ -241,6 +253,7 @@ function CoursesPageContent() {
   }
 
   function handleResetFilters() {
+    setIsComposing(false);
     setSearchInput("");
     syncUrlAndApply(DEFAULT_COURSE_SEARCH_STATE);
   }
@@ -263,6 +276,7 @@ function CoursesPageContent() {
     : undefined;
 
   const activeFiltersExist = hasActiveCourseFilters(appliedState);
+  const showSuggestionChips = !searchInput.trim() && !appliedState.q.trim();
   const primaryLifeZoneLabel =
     lifeZones[0]?.name ?? PNU_CAMPUS_OPTION.defaultLifeZoneName;
 
@@ -271,15 +285,16 @@ function CoursesPageContent() {
     display: "inline-flex",
     alignItems: "center",
     gap: "6px",
-    padding: "8px 14px",
+    minHeight: "38px",
+    padding: "8px 16px",
     borderRadius: "9999px",
     fontSize: "0.875rem",
     fontWeight: active ? 600 : 500,
-    background: active ? "var(--brand, #1E5B45)" : "var(--surface, #FFFFFF)",
-    color: active ? "#FFFFFF" : "var(--ink-2, #4B5058)",
+    background: active ? "var(--brand, #121316)" : "var(--surface, #FFFFFF)",
+    color: active ? "#FFFFFF" : "var(--ink-2, #2A2D32)",
     border: active
-      ? "1px solid var(--brand, #1E5B45)"
-      : "1px solid var(--line, #E5E3DB)",
+      ? "1px solid var(--brand, #121316)"
+      : "1px solid var(--line, #E8E6DF)",
     cursor: "pointer",
     transition: "background-color 180ms ease-out, color 180ms ease-out, border-color 180ms ease-out",
     whiteSpace: "nowrap" as const,
@@ -291,7 +306,7 @@ function CoursesPageContent() {
         display: "flex",
         flexDirection: "column",
         gap: "24px",
-        maxWidth: "1120px",
+        maxWidth: "var(--max-width, 1240px)",
         margin: "0 auto",
         wordBreak: "keep-all",
       }}
@@ -307,23 +322,43 @@ function CoursesPageContent() {
             gap: "8px",
           }}
         >
-          <div
-            style={{
-              display: "inline-flex",
-              alignItems: "center",
-              gap: "6px",
-              padding: "4px 12px",
-              borderRadius: "9999px",
-              background: "var(--brand-soft, #E6F0EA)",
-              color: "var(--brand, #1E5B45)",
-              fontSize: "0.8125rem",
-              fontWeight: 600,
-            }}
-          >
-            <span className="material-symbols-outlined" style={{ fontSize: "16px" }} aria-hidden="true">
-              menu_book
+          <div style={{ display: "inline-flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
+            <div
+              style={{
+                display: "inline-flex",
+                alignItems: "center",
+                gap: "6px",
+                padding: "4px 12px",
+                borderRadius: "9999px",
+                background: "var(--brand-soft, #D8EE6F)",
+                color: "var(--ink, #121316)",
+                border: "1px solid var(--lime-border, #BBD155)",
+                fontSize: "0.8125rem",
+                fontWeight: 600,
+              }}
+            >
+              <span className="material-symbols-outlined" style={{ fontSize: "16px" }} aria-hidden="true">
+                menu_book
+              </span>
+              <span>등록된 전공 수업 {courses.length}개</span>
+            </div>
+
+            <span
+              style={{
+                display: "inline-flex",
+                alignItems: "center",
+                gap: "4px",
+                padding: "4px 10px",
+                borderRadius: "9999px",
+                background: "var(--surface-subtle, #F5F3EC)",
+                color: "var(--ink-3, #525965)",
+                border: "1px solid var(--line, #E8E6DF)",
+                fontSize: "0.8125rem",
+                fontWeight: 500,
+              }}
+            >
+              {appliedState.q.trim() ? "관련도순" : "최신순"}
             </span>
-            <span>등록된 전공 수업 {courses.length}개</span>
           </div>
 
           <span
@@ -332,7 +367,7 @@ function CoursesPageContent() {
               alignItems: "center",
               gap: "4px",
               fontSize: "0.8125rem",
-              color: "var(--ink-3, #6B7280)",
+              color: "var(--ink-3, #525965)",
               fontWeight: 500,
             }}
           >
@@ -347,9 +382,9 @@ function CoursesPageContent() {
           style={{
             fontSize: "clamp(1.75rem, 3.5vw, 2.5rem)",
             fontWeight: 700,
-            lineHeight: 1.2,
+            lineHeight: 1.25,
             letterSpacing: "-0.02em",
-            color: "var(--ink, #14161A)",
+            color: "var(--ink, #121316)",
             margin: 0,
           }}
         >
@@ -358,17 +393,17 @@ function CoursesPageContent() {
         <p
           style={{
             fontSize: "0.9375rem",
-            color: "var(--ink-2, #4B5058)",
+            color: "var(--ink-2, #2A2D32)",
             margin: 0,
-            lineHeight: 1.6,
+            lineHeight: 1.65,
           }}
         >
           배우고 싶은 과목, 세부 주제, 툴 이름으로 바로 찾아보세요. 동의어와 영문 약어도 함께 검색됩니다.
         </p>
       </section>
 
-      {/* 1순위: 키워드 검색창 */}
-      <section aria-label="전공 수업 키워드 검색" style={{ display: "flex", flexDirection: "column", gap: "10px" }}>
+      {/* 1순위: 키워드 검색창 (Calm v5 완전 필) */}
+      <section aria-label="전공 수업 키워드 검색" style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
         <form
           onSubmit={handleSearchSubmit}
           role="search"
@@ -377,17 +412,17 @@ function CoursesPageContent() {
             alignItems: "center",
             gap: "8px",
             width: "100%",
-            padding: "8px 8px 8px 16px",
+            minHeight: "52px",
+            padding: "6px 6px 6px 18px",
             background: "var(--surface, #FFFFFF)",
-            border: "1px solid var(--line-strong, #C9C6BC)",
-            borderRadius: "12px",
-            boxShadow:
-              "0 1px 2px rgba(20, 22, 26, 0.04), 0 8px 24px -16px rgba(20, 22, 26, 0.12)",
+            border: "1px solid var(--line-strong, #D5D3CC)",
+            borderRadius: "9999px",
+            boxShadow: "0 4px 12px rgba(18, 19, 22, 0.04)",
           }}
         >
           <span
             className="material-symbols-outlined"
-            style={{ color: "var(--ink-3, #6B7280)", fontSize: "22px", flexShrink: 0 }}
+            style={{ color: "var(--ink-3, #525965)", fontSize: "22px", flexShrink: 0 }}
             aria-hidden="true"
           >
             search
@@ -397,8 +432,13 @@ function CoursesPageContent() {
             name="q"
             value={searchInput}
             maxLength={COURSE_SEARCH_MAX_LENGTH}
+            onCompositionStart={() => setIsComposing(true)}
+            onCompositionEnd={(e) => {
+              setIsComposing(false);
+              setSearchInput(e.currentTarget.value);
+            }}
             onChange={(e) => setSearchInput(e.target.value)}
-            placeholder="과목·주제·툴 검색 (예: 자구, 피그마, 파이썬, 미시경제학)"
+            placeholder="과목명, 주제, 툴 검색 (예: 자료구조, 회귀분석, 피그마)"
             aria-label="수업 키워드 검색"
             style={{
               flex: 1,
@@ -407,7 +447,7 @@ function CoursesPageContent() {
               background: "transparent",
               fontSize: "1rem",
               lineHeight: 1.5,
-              color: "var(--ink, #14161A)",
+              color: "var(--ink, #121316)",
               outline: "none",
               padding: "6px 0",
             }}
@@ -419,11 +459,11 @@ function CoursesPageContent() {
               aria-label="검색어 지우기"
               style={{
                 border: "none",
-                background: "var(--surface-subtle, #F3F2EC)",
-                color: "var(--ink-2, #4B5058)",
+                background: "var(--surface-subtle, #F5F3EC)",
+                color: "var(--ink-2, #2A2D32)",
                 borderRadius: "9999px",
-                width: "32px",
-                height: "32px",
+                width: "36px",
+                height: "36px",
                 display: "inline-flex",
                 alignItems: "center",
                 justifyContent: "center",
@@ -440,10 +480,11 @@ function CoursesPageContent() {
             type="submit"
             style={{
               border: "none",
-              background: "var(--brand, #1E5B45)",
+              background: "var(--brand, #121316)",
               color: "#FFFFFF",
-              borderRadius: "10px",
-              padding: "10px 18px",
+              borderRadius: "9999px",
+              minHeight: "44px",
+              padding: "10px 22px",
               fontSize: "0.9375rem",
               fontWeight: 600,
               cursor: "pointer",
@@ -455,38 +496,41 @@ function CoursesPageContent() {
           </button>
         </form>
 
-        {/* 추천 검색어 예시 칩 */}
-        <div
-          style={{
-            display: "flex",
-            alignItems: "center",
-            gap: "8px",
-            flexWrap: "wrap",
-            fontSize: "0.8125rem",
-            color: "var(--ink-3, #6B7280)",
-          }}
-        >
-          <span style={{ fontWeight: 500 }}>예시 키워드:</span>
-          {SEARCH_SUGGESTION_KEYWORDS.map((keyword) => (
-            <button
-              key={keyword}
-              type="button"
-              onClick={() => handleSuggestionClick(keyword)}
-              style={{
-                border: "1px solid var(--line, #E5E3DB)",
-                background: "var(--surface-subtle, #F3F2EC)",
-                color: "var(--ink-2, #4B5058)",
-                borderRadius: "9999px",
-                padding: "4px 12px",
-                fontSize: "0.8125rem",
-                fontWeight: 500,
-                cursor: "pointer",
-              }}
-            >
-              {keyword}
-            </button>
-          ))}
-        </div>
+        {/* 추천 검색어 예시 칩 (검색어가 있는 동안 숨김) */}
+        {showSuggestionChips && (
+          <div
+            data-testid="search-suggestion-row"
+            style={{
+              display: "flex",
+              alignItems: "center",
+              gap: "8px",
+              flexWrap: "wrap",
+              fontSize: "0.8125rem",
+              color: "var(--ink-3, #525965)",
+            }}
+          >
+            <span style={{ fontWeight: 500 }}>예시 키워드:</span>
+            {SEARCH_SUGGESTION_KEYWORDS.map((keyword) => (
+              <button
+                key={keyword}
+                type="button"
+                onClick={() => handleSuggestionClick(keyword)}
+                style={{
+                  border: "1px solid var(--line, #E8E6DF)",
+                  background: "var(--surface-subtle, #F5F3EC)",
+                  color: "var(--ink-2, #2A2D32)",
+                  borderRadius: "9999px",
+                  padding: "6px 14px",
+                  fontSize: "0.8125rem",
+                  fontWeight: 500,
+                  cursor: "pointer",
+                }}
+              >
+                {keyword}
+              </button>
+            ))}
+          </div>
+        )}
       </section>
 
       {/* 필터 칩 영역: 7대 계열 · 수업 형식 · 캠퍼스/생활권 · 접힌 과목 선택 */}
@@ -495,16 +539,17 @@ function CoursesPageContent() {
         style={{
           display: "flex",
           flexDirection: "column",
-          gap: "12px",
-          padding: "16px",
+          gap: "14px",
+          padding: "20px",
           background: "var(--surface, #FFFFFF)",
-          borderRadius: "16px",
-          border: "1px solid var(--line, #E5E3DB)",
+          borderRadius: "24px",
+          border: "1px solid var(--line, #E8E6DF)",
+          boxShadow: "0 4px 12px rgba(18, 19, 22, 0.04)",
         }}
       >
         {/* 7대 계열 필터 칩 */}
         <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
-          <span style={{ fontSize: "0.8125rem", fontWeight: 600, color: "var(--ink-3, #6B7280)" }}>
+          <span style={{ fontSize: "0.8125rem", fontWeight: 600, color: "var(--ink-3, #525965)" }}>
             계열
           </span>
           <div
@@ -538,11 +583,11 @@ function CoursesPageContent() {
             alignItems: "center",
             gap: "12px 20px",
             paddingTop: "12px",
-            borderTop: "1px solid var(--line, #E5E3DB)",
+            borderTop: "1px solid var(--line, #E8E6DF)",
           }}
         >
           <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
-            <span style={{ fontSize: "0.8125rem", fontWeight: 600, color: "var(--ink-3, #6B7280)" }}>
+            <span style={{ fontSize: "0.8125rem", fontWeight: 600, color: "var(--ink-3, #525965)" }}>
               수업 형식
             </span>
             {CLASS_FORMAT_OPTIONS.map((option) => (
@@ -559,7 +604,7 @@ function CoursesPageContent() {
           </div>
 
           <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
-            <span style={{ fontSize: "0.8125rem", fontWeight: 600, color: "var(--ink-3, #6B7280)" }}>
+            <span style={{ fontSize: "0.8125rem", fontWeight: 600, color: "var(--ink-3, #525965)" }}>
               캠퍼스 · 생활권
             </span>
             {CAMPUS_FILTER_OPTIONS.map((campus) => (
@@ -602,7 +647,7 @@ function CoursesPageContent() {
             flexWrap: "wrap",
             gap: "12px",
             paddingTop: "12px",
-            borderTop: "1px solid var(--line, #E5E3DB)",
+            borderTop: "1px solid var(--line, #E8E6DF)",
           }}
         >
           <details style={{ flex: "1 1 280px" }}>
@@ -611,7 +656,7 @@ function CoursesPageContent() {
                 cursor: "pointer",
                 fontSize: "0.875rem",
                 fontWeight: 500,
-                color: "var(--ink-2, #4B5058)",
+                color: "var(--ink-2, #2A2D32)",
                 listStylePosition: "outside",
               }}
             >
@@ -621,7 +666,7 @@ function CoursesPageContent() {
             <div style={{ marginTop: "10px", display: "flex", flexDirection: "column", gap: "6px" }}>
               <label
                 htmlFor="filter-subject"
-                style={{ fontSize: "0.8125rem", fontWeight: 500, color: "var(--ink-3, #6B7280)" }}
+                style={{ fontSize: "0.8125rem", fontWeight: 500, color: "var(--ink-3, #525965)" }}
               >
                 세부 과목으로 좁히기
               </label>
@@ -632,12 +677,13 @@ function CoursesPageContent() {
                 style={{
                   width: "100%",
                   maxWidth: "360px",
-                  padding: "10px 12px",
+                  minHeight: "44px",
+                  padding: "10px 16px",
                   fontSize: "1rem",
-                  borderRadius: "12px",
-                  border: "1px solid var(--line-strong, #C9C6BC)",
+                  borderRadius: "9999px",
+                  border: "1px solid var(--line-strong, #D5D3CC)",
                   background: "var(--surface, #FFFFFF)",
-                  color: "var(--ink, #14161A)",
+                  color: "var(--ink, #121316)",
                 }}
               >
                 <option value="">
@@ -661,13 +707,14 @@ function CoursesPageContent() {
               type="button"
               onClick={handleResetFilters}
               style={{
-                border: "1px solid var(--line-strong, #C9C6BC)",
+                border: "1px solid var(--line-strong, #D5D3CC)",
                 background: "var(--surface, #FFFFFF)",
-                color: "var(--ink-2, #4B5058)",
-                borderRadius: "12px",
-                padding: "8px 14px",
+                color: "var(--ink, #121316)",
+                borderRadius: "9999px",
+                minHeight: "40px",
+                padding: "8px 16px",
                 fontSize: "0.875rem",
-                fontWeight: 500,
+                fontWeight: 600,
                 cursor: "pointer",
               }}
             >
@@ -682,11 +729,11 @@ function CoursesPageContent() {
         <div
           role="alert"
           style={{
-            padding: "16px",
-            borderRadius: "12px",
+            padding: "16px 20px",
+            borderRadius: "16px",
             background: "var(--danger-soft, #FEE2E2)",
-            color: "var(--danger, #B91C1C)",
-            border: "1px solid var(--danger, #B91C1C)",
+            color: "var(--danger, #991B1B)",
+            border: "1px solid #FCA5A5",
             fontSize: "0.9375rem",
           }}
         >
@@ -699,9 +746,9 @@ function CoursesPageContent() {
         <div style={{ padding: "64px 0", textAlign: "center" }}>
           <div
             className="cmt-button__spinner"
-            style={{ width: "32px", height: "32px", margin: "0 auto 16px auto", color: "var(--brand, #1E5B45)" }}
+            style={{ width: "32px", height: "32px", margin: "0 auto 16px auto", color: "var(--brand, #121316)" }}
           />
-          <p style={{ color: "var(--ink-2, #4B5058)", fontSize: "0.9375rem" }}>
+          <p style={{ color: "var(--ink-2, #2A2D32)", fontSize: "0.9375rem" }}>
             전공 수업을 불러오는 중입니다...
           </p>
         </div>
@@ -711,10 +758,9 @@ function CoursesPageContent() {
             padding: "64px 24px",
             textAlign: "center",
             background: "var(--surface, #FFFFFF)",
-            borderRadius: "16px",
-            border: "1px solid var(--line, #E5E3DB)",
-            boxShadow:
-              "0 1px 2px rgba(20, 22, 26, 0.04), 0 8px 24px -16px rgba(20, 22, 26, 0.12)",
+            borderRadius: "24px",
+            border: "1px solid var(--line, #E8E6DF)",
+            boxShadow: "0 4px 12px rgba(18, 19, 22, 0.04)",
           }}
         >
           <div
@@ -723,12 +769,12 @@ function CoursesPageContent() {
               width: "56px",
               height: "56px",
               borderRadius: "50%",
-              background: "var(--surface-subtle, #F3F2EC)",
+              background: "var(--surface-subtle, #F5F3EC)",
               display: "flex",
               alignItems: "center",
               justifyContent: "center",
               margin: "0 auto 16px auto",
-              color: "var(--brand, #1E5B45)",
+              color: "var(--ink, #121316)",
             }}
           >
             <span className="material-symbols-outlined" style={{ fontSize: "28px" }}>
@@ -737,24 +783,24 @@ function CoursesPageContent() {
           </div>
           <h2
             style={{
-              fontSize: "1.25rem",
+              fontSize: "1.375rem",
               fontWeight: 700,
               margin: "0 0 8px 0",
-              color: "var(--ink, #14161A)",
+              color: "var(--ink, #121316)",
             }}
           >
             조건에 맞는 수업이 없어요
           </h2>
           <p
             style={{
-              color: "var(--ink-2, #4B5058)",
+              color: "var(--ink-2, #2A2D32)",
               fontSize: "0.9375rem",
               margin: "0 auto 24px auto",
               maxWidth: "460px",
-              lineHeight: 1.6,
+              lineHeight: 1.65,
             }}
           >
-            원하는 전공이나 주제가 아직 열리지 않았다면 학습 요청서를 남겨주세요. 조건에 맞는 튜터와 연결해 드립니다.
+            원하는 전공 주제와 총 예산을 남기면 맞는 전공 튜터를 찾아드려요.
           </p>
           <div style={{ display: "flex", gap: "12px", justifyContent: "center", flexWrap: "wrap" }}>
             <Link
@@ -763,9 +809,10 @@ function CoursesPageContent() {
                 display: "inline-flex",
                 alignItems: "center",
                 justifyContent: "center",
-                padding: "12px 22px",
-                borderRadius: "12px",
-                background: "var(--brand, #1E5B45)",
+                minHeight: "44px",
+                padding: "12px 24px",
+                borderRadius: "9999px",
+                background: "var(--brand, #121316)",
                 color: "#FFFFFF",
                 fontSize: "0.9375rem",
                 fontWeight: 600,
@@ -779,11 +826,12 @@ function CoursesPageContent() {
                 type="button"
                 onClick={handleResetFilters}
                 style={{
-                  padding: "12px 20px",
-                  borderRadius: "12px",
+                  minHeight: "44px",
+                  padding: "12px 22px",
+                  borderRadius: "9999px",
                   background: "var(--surface, #FFFFFF)",
-                  color: "var(--ink, #14161A)",
-                  border: "1px solid var(--line-strong, #C9C6BC)",
+                  color: "var(--ink, #121316)",
+                  border: "1px solid var(--line-strong, #D5D3CC)",
                   fontSize: "0.9375rem",
                   fontWeight: 600,
                   cursor: "pointer",
@@ -813,11 +861,12 @@ function CoursesPageContent() {
                 onClick={() => void handleLoadMore()}
                 disabled={isLoadingMore}
                 style={{
-                  padding: "12px 24px",
-                  borderRadius: "12px",
+                  minHeight: "44px",
+                  padding: "12px 28px",
+                  borderRadius: "9999px",
                   background: "var(--surface, #FFFFFF)",
-                  color: "var(--ink, #14161A)",
-                  border: "1px solid var(--line-strong, #C9C6BC)",
+                  color: "var(--ink, #121316)",
+                  border: "1px solid var(--line-strong, #D5D3CC)",
                   fontSize: "0.9375rem",
                   fontWeight: 600,
                   cursor: isLoadingMore ? "progress" : "pointer",
@@ -837,7 +886,7 @@ export default function CoursesPage() {
   return (
     <Suspense
       fallback={
-        <div style={{ padding: "48px 0", textAlign: "center", color: "var(--ink-2, #4B5058)" }}>
+        <div style={{ padding: "48px 0", textAlign: "center", color: "var(--ink-2, #2A2D32)" }}>
           전공 수업 목록을 불러오는 중입니다...
         </div>
       }

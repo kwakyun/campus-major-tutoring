@@ -1,6 +1,8 @@
 import type { ClassFormat, ListCoursesParams, TutorBadgeSummary } from "../api-client";
 
 export const COURSE_SEARCH_MAX_LENGTH = 100;
+export const COURSE_SEARCH_MIN_AUTO_LENGTH = 2;
+export const COURSE_SEARCH_DEBOUNCE_MS = 380;
 
 export const VALID_SEARCH_CATEGORIES = [
   "it",
@@ -44,11 +46,12 @@ export const CLASS_FORMAT_OPTIONS: readonly ClassFormatOption[] = [
 ];
 
 export const SEARCH_SUGGESTION_KEYWORDS: readonly string[] = [
-  "자구",
-  "피그마",
-  "파이썬",
-  "미시경제학",
-  "영어",
+  "공업수학",
+  "자료구조",
+  "회로이론",
+  "경제학원론",
+  "회계원리",
+  "유기화학",
 ];
 
 export const LIFE_ZONE_FALLBACK_LABEL = "생활권 미지정";

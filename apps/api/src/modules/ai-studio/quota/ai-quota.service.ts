@@ -40,7 +40,7 @@ export interface AssertQuotaOptions {
  * D-C4 확정 AI 쿼터 · 속도 제한 · 사용량 계측 서비스.
  * - 월 한도: 초안 20회 / 교재 2권 초과 시 429 AI_QUOTA_EXCEEDED
  * - 하드캡: 초안 30회 / 교재 3권 (어떤 경우에도 초과 불가)
- * - 속도 제한: 초안 시간당 5회, 교재 동시 잡 1개
+ * - 속도 제한: 초안 매 시간 5회, 교재 동시 잡 1개
  * - 차감 원칙: 성공한 LLM 생성만 차감(실패·타임아웃·재시도·규칙 기반 폴백은 0 차감)
  */
 @Injectable()
@@ -57,7 +57,7 @@ export class AiQuotaService {
   }
 
   /**
-   * LLM 생성 진입 전 월 한도·하드캡·시간당 제한을 검증한다.
+   * LLM 생성 진입 전 월 한도·하드캡·매 시간 제한을 검증한다.
    * 초과 시 429 AI_QUOTA_EXCEEDED를 던진다.
    */
   assertCanGenerate(tutorId: string, kind: AiUsageKind, options: AssertQuotaOptions = {}): void {
@@ -87,14 +87,14 @@ export class AiQuotaService {
       );
     }
 
-    // 3) 초안 시간당 속도 제한(5회/시간)
+    // 3) 초안 매 시간 속도 제한(매 시간 5회)
     if (kind === "curriculumDraft") {
       const oneHourAgo = new Date(now.getTime() - 60 * 60 * 1000).toISOString();
       const recentCount = this.repo.countBillableSince(tutorId, kind, oneHourAgo);
       if (recentCount >= AI_RATE_LIMITS.curriculumDraftPerHour) {
         throw new DomainError(
           "AI_QUOTA_EXCEEDED",
-          `시간당 AI 커리큘럼 초안 생성 한도(${AI_RATE_LIMITS.curriculumDraftPerHour}회)를 초과했습니다. 잠시 후 다시 시도해주세요.`,
+          `매 시간 AI 커리큘럼 초안 생성 한도(매 시간 ${AI_RATE_LIMITS.curriculumDraftPerHour}회)를 초과했습니다. 잠시 후 다시 시도해주세요.`,
         );
       }
     }
