@@ -12,13 +12,23 @@
 - 외부 노출 시 리버스 프록시(Nginx/Caddy 등)에서 TLS(HTTPS)를 종단하고, `.env`의 `NEXT_PUBLIC_API_BASE_URL` 및 `CORS_ALLOWED_ORIGINS`를 실제 도메인에 맞춘다.
 
 ### 1.2 환경변수 파일(`.env`) 준비
-저장소 루트에서 `.env.example`을 복사해 `.env`를 생성한다. **`.env` 파일은 절대 Git에 커밋하지 않는다.**
+저장소 루트에서 `.env.example`을 바탕으로 `.env`를 생성한다. **`.env` 파일은 절대 Git에 커밋하지 않는다.**
 
 ```bash
-cp .env.example .env
+# 값이 비어 있는 키의 줄 끝 주석을 지우면서 복사한다 (Linux / macOS / Git Bash)
+sed -E 's/^([A-Z0-9_]+=)[[:space:]]+#.*$/\1/' .env.example > .env
 ```
 
-아래 3개 비밀값은 기동 전 반드시 32바이트 이상 랜덤 값으로 교체한다:
+> **주의 — `cp`로 그대로 복사하지 않는다**: Docker Compose는 `KEY=     # 설명`처럼 값이 빈 줄의 주석을 **값으로 읽는다**. 그대로 복사하면 `POLICY_MIN_TOTAL_PRICE_KRW`가 숫자가 아니어서 결제·체크인이 실패하고, `COMPLETION_PSEUDO_PEPPER`에 공개된 주석 문자열이 들어간다.
+
+`.env.example`은 로컬 개발용이라 `APP_ENV=local`, `STORAGE_MODE=local`이다. 스테이징으로 띄우려면 `.env`에서 아래 두 값을 바꾼다:
+
+```dotenv
+APP_ENV=staging
+STORAGE_MODE=r2
+```
+
+아래 표에서 **필수**인 비밀값은 기동 전 반드시 교체한다. 랜덤 시크릿은 32바이트 이상으로 만든다:
 
 ```bash
 # 랜덤 시크릿 생성 예시 (Linux / macOS / Git Bash)
@@ -32,6 +42,25 @@ openssl rand -hex 32
 | `SEASON_PSEUDO_PEPPER` | **필수** | 시즌 배지 가명화 해시 페퍼 (`APP_ENV=production`에서 미설정 시 스냅샷 거부) |
 | `NEXT_PUBLIC_API_BASE_URL` | 도메인 사용 시 | 브라우저가 호출하는 API 주소 (기본 `http://localhost:4000`, Web 이미지 빌드 시점 `ARG`로 주입됨) |
 | `CORS_ALLOWED_ORIGINS` | 도메인 사용 시 | 웹 오리진 허용 목록 (기본 `http://localhost:3000`, 쉼표 구분) |
+
+#### V5.1 환경변수 (`APP_ENV=staging` / `production` 기준)
+
+| 환경변수 | 필수 여부 | compose 기본값 | 설명 |
+|---|---|---|---|
+| `STORAGE_MODE` | **필수** | `r2` | 학습방 첨부 저장소. staging/production에서 `local`은 부팅 거부 |
+| `R2_ACCOUNT_ID` · `R2_BUCKET` · `R2_ACCESS_KEY_ID` · `R2_SECRET_ACCESS_KEY` | **필수** | 없음 | Cloudflare R2 비공개 버킷 자격증명 4종 |
+| `R2_ENDPOINT` | 선택 | 없음 | 비우면 `https://<R2_ACCOUNT_ID>.r2.cloudflarestorage.com` |
+| `STORAGE_MAX_FILE_BYTES` · `STORAGE_MAX_ROOM_BYTES` · `STORAGE_SIGNED_URL_TTL_SECONDS` | 선택 | `20971520` · `209715200` · `300` | 파일당 20MB · 방당 200MB · 서명 URL 300초 |
+| `CHECKIN_CODE_SECRET` | **필수** | 없음 | 체크인 6자리 코드 HMAC 키 (32바이트 이상 랜덤). `.env.example`에 없으므로 직접 추가한다 |
+| `COMPLETION_PSEUDO_PEPPER` | **필수** | 없음 | 완료 증명 가명 ID 해시 페퍼 (32바이트 이상 랜덤) |
+| `POLICY_CHECKIN_MIN_ELAPSED_MIN` · `POLICY_CHECKIN_REMINDER_BEFORE_MIN` · `POLICY_CHECKIN_REMINDER_AFTER_MIN` · `POLICY_TUTOR_NOSHOW_GRACE_MIN` · `POLICY_DEPOSIT_RATE_PERCENT` · `POLICY_POST_CONFIRM_WINDOW_HOURS` · `POLICY_DISPUTE_GRACE_HOURS` · `POLICY_CANCEL_FREE_HOURS_BEFORE` · `POLICY_NOSHOW_STRIKE_LADDER` · `POLICY_REPEAT_PAIR_BOOKING_CAP_PER_SEASON` | **필수 (10종)** | 없음 | 팀이 확정한 정책값 |
+| `POLICY_MIN_TOTAL_PRICE_KRW` · `POLICY_ARCHIVE_RETENTION_MONTHS` | 미정 허용 | 없음 | 비워 두면 비활성 |
+| `COMPLETION_ANCHOR_MODE` · `COMPLETION_ANCHOR_CHAIN_ID` | 선택 | `off` · `84532` | 완료 증명 앵커. Base Sepolia 전용 |
+| `COMPLETION_ANCHOR_CONTRACT_ADDRESS` · `COMPLETION_ANCHOR_RPC_URL` | 앵커 사용 시 | 없음 | 배포한 `CompletionRegistry` 주소와 RPC |
+
+> **정책값 주의**: `.env.example`의 `POLICY_*` 숫자는 **미확정 제안값**이다. 그대로 두면 누락 검사를 통과하므로, 스테이징 전에 확정값인지 하나씩 확인한다.
+
+값을 준비하는 절차는 [`docs/qa/v5-1-release-checklist.md`](../qa/v5-1-release-checklist.md) §2(R2) · §3(완료 증명·시크릿) · §4(정책 확정값)를 따른다.
 
 > **참고 (`NEXT_PUBLIC_API_BASE_URL` 변경 시)**: Next.js 공개 환경변수는 빌드 시점에 번들에 포함되므로, 주소를 바꿨다면 `docker compose up -d --build web`으로 웹 이미지를 다시 빌드해야 한다.
 
@@ -48,7 +77,7 @@ docker compose up -d --build
 `docker-compose.yml`은 `depends_on` 헬스체크 조건을 통해 다음 순서로 안전하게 기동된다:
 
 1. **`postgres` (`postgres:16-alpine`)**: `pg_isready` 헬스체크가 `healthy`가 될 때까지 대기. 데이터는 명명 볼륨 `pgdata`에 영구 저장.
-2. **`migrate` (1회성 잡, `restart: "no"`)**: `postgres`가 `healthy`가 되면 `node scripts/run-migrations.mjs`를 실행해 `db/migrations/0001~0010*.sql`을 순서대로 멱등 적용한 뒤 종료 코드 `0`으로 완료.
+2. **`migrate` (1회성 잡, `restart: "no"`)**: `postgres`가 `healthy`가 되면 `node scripts/run-migrations.mjs`를 실행해 `db/migrations/0001~0012*.sql`을 순서대로 멱등 적용한 뒤 종료 코드 `0`으로 완료.
 3. **`api` (`apps/api/Dockerfile`, 포트 `4000`)**: `postgres(healthy)` 및 `migrate(completed_successfully)` 이후 기동. `PERSISTENCE_MODE=postgres`로 연결하며, 교재 PDF 출력 디렉터리 `/app/var/textbook-exports`는 명명 볼륨 `textbook-exports`에 마운트.
 4. **`web` (`apps/web/Dockerfile`, 포트 `3000`)**: `api(healthy)` 이후 기동.
 
@@ -122,11 +151,22 @@ docker compose down
 2. **`APP_ENV=production` 부팅 가드**
    - `APP_ENV=production`으로 실행 시 `AUTH_TEST_BYPASS=true`가 설정되어 있으면 API 서버가 부팅 단계에서 즉시 종료된다(`AUTH_TEST_BYPASS` 미설정 또는 `false` 유지 필수).
    - `APP_ENV=production`에서는 `SESSION_COOKIE_SECRET`과 `SEASON_PSEUDO_PEPPER`를 반드시 32바이트 이상 랜덤 시크릿으로 주입해야 한다.
-3. **온체인 앵커·SBT 테스트넷 전용 (Base Sepolia `84532`)**
-   - 기본값은 `SEASON_ANCHOR_MODE=off`, `SEASON_SBT_MODE=off`다.
+3. **V5.1 환경변수 가드 (`APP_ENV=staging` / `production`)**
+
+   | 상황 | API 동작 |
+   |---|---|
+   | `STORAGE_MODE=local` | **부팅 거부** |
+   | `STORAGE_MODE=r2`인데 R2 자격증명 4종 중 하나라도 없음 | **부팅 거부** (누락된 키 이름을 로그에 출력) |
+   | 필수 `POLICY_*` 10종 중 하나라도 없음 | 부팅되고 `/health`도 정상이지만, 결제 확정·체크인처럼 정책값을 읽는 요청이 `500`으로 실패 |
+
+   - `/health`가 정상이어도 정책값 누락은 드러나지 않는다. 기동 후 `docker compose logs api | grep "Missing required policy env"`로 확인하고, 예약 결제와 체크인을 한 번씩 실행해 본다.
+   - compose는 정책값과 비밀값에 기본값을 두지 않는다. 미확정 제안값이 운영 상수로 굳는 것을 막기 위해서다.
+   - `APP_ENV=local`로 띄우면 `STORAGE_MODE=local`을 쓸 수 있지만, 저장 경로에 볼륨이 없어 컨테이너를 다시 만들면 첨부 파일이 사라진다.
+4. **온체인 앵커·SBT 테스트넷 전용 (Base Sepolia `84532`)**
+   - 기본값은 `SEASON_ANCHOR_MODE=off`, `SEASON_SBT_MODE=off`, `COMPLETION_ANCHOR_MODE=off`다.
    - 테스트넷 검증을 켤 때도 **Base Sepolia(`chainId: 84532`) 전용**으로만 사용하며, **Base 메인넷(`chainId: 8453`) 배포·연동은 절대 금지**한다.
-4. **AI 제공자 기본 비활성 (`AI_PROVIDER_MODE=disabled`)**
+5. **AI 제공자 기본 비활성 (`AI_PROVIDER_MODE=disabled`)**
    - 기본값은 `disabled`(무료 규칙 기반 폴백)다. 유료 Gemini API를 활성화할 때만 `AI_PROVIDER_MODE=gemini`와 `GEMINI_API_KEY`를 주입한다(월 쿼터 초안 20·교재 2, 하드캡 30·3 적용).
-5. **런타임 참고 (`pg` 의존성 및 Typst PDF)**
+6. **런타임 참고 (`pg` 의존성 및 Typst PDF)**
    - `pg` 패키지가 루트 `devDependencies`에 위치하므로 `apps/api/Dockerfile`은 `--prod` 제거 없이 워크스페이스 전체 `node_modules`를 유지해 `PERSISTENCE_MODE=postgres` 런타임 안정성을 보장한다.
    - 컨테이너 이미지에 Typst 바이너리가 포함되지 않은 경우 AI② 교재 PDF 요청은 안전하게 폴백/실패 처리되며, 실 PDF 컴파일이 필요하면 `docs/qa/v4-release-checklist.md` §3 절차에 따라 Typst `0.14.2`를 배치한다.
