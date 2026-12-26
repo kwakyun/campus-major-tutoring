@@ -16,6 +16,7 @@
     "lint": "pnpm -r --if-present run lint",
     "test": "pnpm -r --if-present run test",
     "test:unit": "vitest run",
+    "test:e2e": "playwright test",
     "test:pg": "vitest run --passWithNoTests tests/integration/pg-",
     "db:migrate": "node scripts/run-migrations.mjs",
     "db:seed": "node scripts/run-seed.mjs",
@@ -25,6 +26,7 @@
     "test:blackbox": "pnpm --filter @campus-major-tutoring/api build && node tests/blackbox/run.mjs"
   },
   "devDependencies": {
+    "@playwright/test": "^1.66.1",
     "pg": "8.13.1",
     "typescript": "5.6.3",
     "vitest": "2.1.4",
