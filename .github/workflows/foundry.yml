@@ -25,10 +25,19 @@ jobs:
         uses: actions/checkout@v6
 
       - name: Install Foundry
+        env:
+          FOUNDRY_DIR: ${{ runner.temp }}/.foundry
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           curl -fsSL https://foundry.paradigm.xyz | bash
-          echo "$HOME/.foundry/bin" >> "$GITHUB_PATH"
-          "$HOME/.foundry/bin/foundryup"
+          FOUNDRY_BIN="${FOUNDRY_DIR}/bin"
+          if [ ! -x "${FOUNDRY_BIN}/foundryup" ] && [ -x "${XDG_CONFIG_HOME:-$HOME/.config}/.foundry/bin/foundryup" ]; then
+            FOUNDRY_BIN="${XDG_CONFIG_HOME:-$HOME/.config}/.foundry/bin"
+          elif [ ! -x "${FOUNDRY_BIN}/foundryup" ] && [ -x "${HOME}/.foundry/bin/foundryup" ]; then
+            FOUNDRY_BIN="${HOME}/.foundry/bin"
+          fi
+          echo "${FOUNDRY_BIN}" >> "$GITHUB_PATH"
+          "${FOUNDRY_BIN}/foundryup"
 
       - name: Verify Foundry version
         run: forge --version
