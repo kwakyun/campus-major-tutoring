@@ -2,7 +2,7 @@ import { Injectable, OnModuleInit } from "@nestjs/common";
 import { randomUUID } from "node:crypto";
 import { DomainError } from "../../common/errors";
 import { isUuid, toIsoString, toPgUuid } from "../../common/persistence/pg-id.util";
-import { enqueuePgWrite, flushPgWrites } from "../../common/persistence/pg-write-queue";
+import { flushPgWrites } from "../../common/persistence/pg-write-queue";
 import { PgPoolService } from "../../common/persistence/postgres";
 import type { ResettableForTest } from "../../common/resettable";
 import { normalizeSearchQuery, SEARCH_WEIGHTS } from "../../common/search/query-normalizer";
@@ -239,7 +239,7 @@ export class PgCoursesRepository
     this.curriculumVersions = [];
   }
 
-  create(tutorId: string, input: CreateCourseInput): CourseRecord {
+  async create(tutorId: string, input: CreateCourseInput): Promise<CourseRecord> {
     const now = new Date().toISOString();
     const capacity = input.capacity ?? 1;
     const courseId = randomUUID();
@@ -283,22 +283,39 @@ export class PgCoursesRepository
       createdAt: now,
     };
 
+    if (this.pool.isEnabled()) {
+      await this.persistCreate(record, versionRecord);
+    }
+
     this.courses.set(record.id, record);
     this.curriculumVersions.push(versionRecord);
-
-    enqueuePgWrite(this.pool, async () => {
-      await this.persistCreate(record, versionRecord);
-    });
-
     return record;
   }
 
-  findById(id: string): CourseRecord | undefined {
-    return this.courses.get(id);
+  async findById(id: string): Promise<CourseRecord | undefined> {
+    if (!this.pool.isEnabled() || !isUuid(id)) {
+      return this.courses.get(id);
+    }
+    const { rows } = await this.pool.query<CourseRow>(
+      `SELECT id, tutor_id, subject_id, category, custom_topic, class_format,
+              life_zone_id, target_audience, prerequisite_level, learning_goal,
+              unit_breakdown_json, total_minutes, expected_outcome, sample_description,
+              capacity, asking_price_amount, fee_bps, policy_version_id, status,
+              review_reason, curriculum_source, created_at, updated_at
+         FROM courses
+        WHERE id = $1
+        LIMIT 1`,
+      [toPgUuid(id)],
+    );
+    const row = rows[0];
+    if (!row) return undefined;
+    const rec = rowToCourse(row);
+    this.courses.set(rec.id, rec);
+    return rec;
   }
 
-  requireOwned(id: string, tutorId: string): CourseRecord {
-    const record = this.courses.get(id);
+  async requireOwned(id: string, tutorId: string): Promise<CourseRecord> {
+    const record = await this.findById(id);
     if (!record) throw new DomainError("NOT_FOUND", "수업을 찾을 수 없습니다.");
     if (record.tutorId !== tutorId) {
       throw new DomainError("FORBIDDEN", "본인 소유 수업만 수정할 수 있습니다.");
@@ -353,21 +370,74 @@ export class PgCoursesRepository
     return { items: page, nextCursor };
   }
 
-  listPublic(filter: ListPublicCoursesFilter): PublicCoursePage {
+  async listPublic(filter: ListPublicCoursesFilter): Promise<PublicCoursePage> {
+    if (this.pool.isEnabled()) {
+      await this.hydrate();
+    }
     return this.filterAndRankPublic([...this.courses.values()], filter);
   }
 
-  listByTutor(tutorId: string): CourseRecord[] {
-    return [...this.courses.values()].filter((c) => c.tutorId === tutorId);
+  async listByTutor(tutorId: string): Promise<CourseRecord[]> {
+    if (!this.pool.isEnabled() || !isUuid(tutorId)) {
+      return [...this.courses.values()].filter((c) => c.tutorId === tutorId);
+    }
+    const { rows } = await this.pool.query<CourseRow>(
+      `SELECT id, tutor_id, subject_id, category, custom_topic, class_format,
+              life_zone_id, target_audience, prerequisite_level, learning_goal,
+              unit_breakdown_json, total_minutes, expected_outcome, sample_description,
+              capacity, asking_price_amount, fee_bps, policy_version_id, status,
+              review_reason, curriculum_source, created_at, updated_at
+         FROM courses
+        WHERE tutor_id = $1
+        ORDER BY created_at ASC`,
+      [toPgUuid(tutorId)],
+    );
+    const items = rows.map(rowToCourse);
+    for (const rec of items) {
+      this.courses.set(rec.id, rec);
+    }
+    return items;
   }
 
-  listAll(status?: CourseStatus): CourseRecord[] {
-    const all = [...this.courses.values()];
-    return status ? all.filter((c) => c.status === status) : all;
+  async listAll(status?: CourseStatus): Promise<CourseRecord[]> {
+    if (!this.pool.isEnabled()) {
+      const all = [...this.courses.values()];
+      return status ? all.filter((c) => c.status === status) : all;
+    }
+    const { rows } = status
+      ? await this.pool.query<CourseRow>(
+          `SELECT id, tutor_id, subject_id, category, custom_topic, class_format,
+                  life_zone_id, target_audience, prerequisite_level, learning_goal,
+                  unit_breakdown_json, total_minutes, expected_outcome, sample_description,
+                  capacity, asking_price_amount, fee_bps, policy_version_id, status,
+                  review_reason, curriculum_source, created_at, updated_at
+             FROM courses
+            WHERE status = $1::course_status
+            ORDER BY created_at ASC`,
+          [status],
+        )
+      : await this.pool.query<CourseRow>(
+          `SELECT id, tutor_id, subject_id, category, custom_topic, class_format,
+                  life_zone_id, target_audience, prerequisite_level, learning_goal,
+                  unit_breakdown_json, total_minutes, expected_outcome, sample_description,
+                  capacity, asking_price_amount, fee_bps, policy_version_id, status,
+                  review_reason, curriculum_source, created_at, updated_at
+             FROM courses
+            ORDER BY created_at ASC`,
+        );
+    const items = rows.map(rowToCourse);
+    for (const rec of items) {
+      this.courses.set(rec.id, rec);
+    }
+    return items;
   }
 
-  adminReview(id: string, decision: "approve" | "reject", reason?: string): CourseRecord {
-    const record = this.courses.get(id);
+  async adminReview(
+    id: string,
+    decision: "approve" | "reject",
+    reason?: string,
+  ): Promise<CourseRecord> {
+    const record = await this.findById(id);
     if (!record) {
       throw new DomainError("NOT_FOUND", "수업을 찾을 수 없습니다.");
     }
@@ -382,15 +452,15 @@ export class PgCoursesRepository
     record.reviewReason = reason?.trim() || null;
     record.updatedAt = new Date().toISOString();
 
-    enqueuePgWrite(this.pool, async () => {
+    if (this.pool.isEnabled()) {
       await this.persistUpdate(record);
-    });
-
+    }
+    this.courses.set(record.id, record);
     return record;
   }
 
-  update(id: string, tutorId: string, patch: UpdateCourseInput): CourseRecord {
-    const record = this.requireOwned(id, tutorId);
+  async update(id: string, tutorId: string, patch: UpdateCourseInput): Promise<CourseRecord> {
+    const record = await this.requireOwned(id, tutorId);
 
     if (patch.status && patch.status !== record.status) {
       const allowed = COURSE_STATUS_TRANSITIONS[record.status];
@@ -430,19 +500,19 @@ export class PgCoursesRepository
 
     record.updatedAt = new Date().toISOString();
 
-    enqueuePgWrite(this.pool, async () => {
+    if (this.pool.isEnabled()) {
       await this.persistUpdate(record);
-    });
-
+    }
+    this.courses.set(record.id, record);
     return record;
   }
 
-  cloneVersion(
+  async cloneVersion(
     targetCourseId: string,
     tutorId: string,
     clonedFromCourseId: string | null,
-  ): CurriculumVersionRecord {
-    const target = this.requireOwned(targetCourseId, tutorId);
+  ): Promise<CurriculumVersionRecord> {
+    const target = await this.requireOwned(targetCourseId, tutorId);
 
     let snapshot: Record<string, unknown> = {
       learningGoal: target.learningGoal,
@@ -451,7 +521,7 @@ export class PgCoursesRepository
     };
 
     if (clonedFromCourseId) {
-      const source = this.requireOwned(clonedFromCourseId, tutorId);
+      const source = await this.requireOwned(clonedFromCourseId, tutorId);
       snapshot = {
         learningGoal: source.learningGoal,
         unitBreakdown: source.unitBreakdown,
@@ -459,9 +529,20 @@ export class PgCoursesRepository
       };
     }
 
-    const existingVersions = this.curriculumVersions.filter((v) => v.courseId === targetCourseId);
-    const nextVersion =
-      existingVersions.length > 0 ? Math.max(...existingVersions.map((v) => v.version)) + 1 : 1;
+    let nextVersion: number;
+    if (this.pool.isEnabled()) {
+      const { rows } = await this.pool.query<{ max_ver: number | string }>(
+        `SELECT COALESCE(MAX(version), 0) AS max_ver
+           FROM curriculum_versions
+          WHERE course_id = $1`,
+        [toPgUuid(targetCourseId)],
+      );
+      nextVersion = Number(rows[0]?.max_ver ?? 0) + 1;
+    } else {
+      const existingVersions = this.curriculumVersions.filter((v) => v.courseId === targetCourseId);
+      nextVersion =
+        existingVersions.length > 0 ? Math.max(...existingVersions.map((v) => v.version)) + 1 : 1;
+    }
 
     const record: CurriculumVersionRecord = {
       id: randomUUID(),
@@ -472,17 +553,27 @@ export class PgCoursesRepository
       createdBy: tutorId,
       createdAt: new Date().toISOString(),
     };
-    this.curriculumVersions.push(record);
 
-    enqueuePgWrite(this.pool, async () => {
+    if (this.pool.isEnabled()) {
       await this.persistVersion(record);
-    });
-
+    }
+    this.curriculumVersions.push(record);
     return record;
   }
 
-  listVersions(courseId: string): CurriculumVersionRecord[] {
-    return this.curriculumVersions.filter((v) => v.courseId === courseId);
+  async listVersions(courseId: string): Promise<CurriculumVersionRecord[]> {
+    if (!this.pool.isEnabled() || !isUuid(courseId)) {
+      return this.curriculumVersions.filter((v) => v.courseId === courseId);
+    }
+    const { rows } = await this.pool.query<CurriculumVersionRow>(
+      `SELECT id, course_id, version, content_snapshot_json,
+              cloned_from_course_id, created_by, created_at
+         FROM curriculum_versions
+        WHERE course_id = $1
+        ORDER BY version ASC`,
+      [toPgUuid(courseId)],
+    );
+    return rows.map(rowToVersion);
   }
 
   private async persistCreate(
@@ -602,34 +693,15 @@ export class PgCoursesRepository
   }
 
   async createAsync(tutorId: string, input: CreateCourseInput): Promise<CourseRecord> {
-    const record = this.create(tutorId, input);
-    await this.waitForPendingWrites();
-    return record;
+    return this.create(tutorId, input);
   }
 
   async findByIdAsync(id: string): Promise<CourseRecord | undefined> {
-    if (!isUuid(id)) return this.courses.get(id);
-    const { rows } = await this.pool.query<CourseRow>(
-      `SELECT id, tutor_id, subject_id, category, custom_topic, class_format,
-              life_zone_id, target_audience, prerequisite_level, learning_goal,
-              unit_breakdown_json, total_minutes, expected_outcome, sample_description,
-              capacity, asking_price_amount, fee_bps, policy_version_id, status,
-              review_reason, curriculum_source, created_at, updated_at
-         FROM courses
-        WHERE id = $1
-        LIMIT 1`,
-      [id],
-    );
-    const row = rows[0];
-    if (!row) return undefined;
-    const rec = rowToCourse(row);
-    this.courses.set(rec.id, rec);
-    return rec;
+    return this.findById(id);
   }
 
   async listPublicAsync(filter: ListPublicCoursesFilter): Promise<PublicCoursePage> {
-    await this.hydrate();
-    return this.filterAndRankPublic([...this.courses.values()], filter);
+    return this.listPublic(filter);
   }
 
   async updateAsync(
@@ -637,12 +709,7 @@ export class PgCoursesRepository
     tutorId: string,
     patch: UpdateCourseInput,
   ): Promise<CourseRecord> {
-    if (!this.courses.has(id)) {
-      await this.findByIdAsync(id);
-    }
-    const updated = this.update(id, tutorId, patch);
-    await this.waitForPendingWrites();
-    return updated;
+    return this.update(id, tutorId, patch);
   }
 
   async adminReviewAsync(
@@ -650,11 +717,6 @@ export class PgCoursesRepository
     decision: "approve" | "reject",
     reason?: string,
   ): Promise<CourseRecord> {
-    if (!this.courses.has(id)) {
-      await this.findByIdAsync(id);
-    }
-    const updated = this.adminReview(id, decision, reason);
-    await this.waitForPendingWrites();
-    return updated;
+    return this.adminReview(id, decision, reason);
   }
 }

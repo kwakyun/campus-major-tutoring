@@ -11,17 +11,17 @@ export class VerificationsController {
   constructor(private readonly verifications: VerificationsService) {}
 
   @Post()
-  create(@CurrentUser() user: SessionUser, @Body() body: { type?: VerificationRecord["type"]; evidenceKey?: string }) {
+  async create(@CurrentUser() user: SessionUser, @Body() body: { type?: VerificationRecord["type"]; evidenceKey?: string }) {
     return this.verifications.create(user, body);
   }
 
   @Get()
-  listMine(@CurrentUser() user: SessionUser) {
+  async listMine(@CurrentUser() user: SessionUser) {
     return this.verifications.listMine(user);
   }
 
   @Get(":id")
-  getOne(@Param("id") id: string, @CurrentUser() user: SessionUser) {
+  async getOne(@Param("id") id: string, @CurrentUser() user: SessionUser) {
     return this.verifications.getOne(user, id);
   }
 }

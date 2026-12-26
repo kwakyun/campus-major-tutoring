@@ -15,19 +15,19 @@ export class AdminController {
   constructor(private readonly admin: AdminService) {}
 
   @Get("overview")
-  getOverview() {
+  async getOverview() {
     return this.admin.getOverview();
   }
 
   @Get("verifications")
   @RequireOperatorPermission("ops.verification_review")
-  listVerifications(@Query("status") status?: VerificationStatus) {
+  async listVerifications(@Query("status") status?: VerificationStatus) {
     return this.admin.listVerifications(status);
   }
 
   @Post("verifications/:id/review")
   @RequireOperatorPermission("ops.verification_review")
-  reviewVerification(
+  async reviewVerification(
     @CurrentUser() user: SessionUser,
     @Param("id") id: string,
     @Body() body: { decision: "verified" | "rejected"; rejectionReason?: string },
@@ -37,13 +37,13 @@ export class AdminController {
 
   @Get("courses")
   @RequireOperatorPermission("ops.course_review")
-  listCourses(@Query("status") status?: CourseStatus) {
+  async listCourses(@Query("status") status?: CourseStatus) {
     return this.admin.listCourses(status);
   }
 
   @Post("courses/:id/review")
   @RequireOperatorPermission("ops.course_review")
-  reviewCourse(
+  async reviewCourse(
     @CurrentUser() user: SessionUser,
     @Param("id") id: string,
     @Body() body: { decision: "published" | "unpublished"; reason?: string },
@@ -53,20 +53,20 @@ export class AdminController {
 
   @Get("bookings")
   @RequireOperatorPermission("ops.finance")
-  listBookings(@Query("status") status?: string) {
+  async listBookings(@Query("status") status?: string) {
     return this.admin.listBookings(status);
   }
 
   @Get("reviews")
   @RequireOperatorPermission("ops.content_moderation")
-  listReviews(@Query("isHidden") isHidden?: string) {
+  async listReviews(@Query("isHidden") isHidden?: string) {
     const parsed = isHidden === "true" ? true : isHidden === "false" ? false : undefined;
     return this.admin.listReviews(parsed);
   }
 
   @Patch("reviews/:id/visibility")
   @RequireOperatorPermission("ops.content_moderation")
-  setReviewVisibility(
+  async setReviewVisibility(
     @CurrentUser() user: SessionUser,
     @Param("id") id: string,
     @Body() body: { isHidden: boolean; reason?: string },

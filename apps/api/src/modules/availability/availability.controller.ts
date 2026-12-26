@@ -12,14 +12,14 @@ export class TutorAvailabilityController {
 
   @Put()
   @UseGuards(SessionGuard)
-  setMine(@CurrentUser() user: SessionUser, @Body() body: { windows: TimeWindow[] }) {
-    return { windows: this.availability.setMine(user, body?.windows) };
+  async setMine(@CurrentUser() user: SessionUser, @Body() body: { windows: TimeWindow[] }) {
+    return { windows: await this.availability.setMine(user, body?.windows) };
   }
 
   @Get()
   @UseGuards(SessionGuard)
-  getMine(@CurrentUser() user: SessionUser) {
-    return { windows: this.availability.getWindows(user.userId) };
+  async getMine(@CurrentUser() user: SessionUser) {
+    return { windows: await this.availability.getWindows(user.userId) };
   }
 }
 
@@ -29,7 +29,7 @@ export class TutorPublicAvailabilityController {
   constructor(private readonly availability: AvailabilityService) {}
 
   @Get(":id/availability")
-  getPublic(@Param("id") id: string) {
-    return { tutorId: id, windows: this.availability.getWindows(id) };
+  async getPublic(@Param("id") id: string) {
+    return { tutorId: id, windows: await this.availability.getWindows(id) };
   }
 }

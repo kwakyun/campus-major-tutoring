@@ -25,11 +25,11 @@ export interface WaitlistEntriesRepositoryPort {
     learningRequestId: string,
     learnerId: string,
     input: CreateWaitlistInput,
-  ): { record: WaitlistEntryRecord; isNew: boolean };
-  findById(id: string): WaitlistEntryRecord | undefined;
-  withdraw(id: string, learnerId: string): WaitlistEntryRecord;
-  listByLearner(learnerId: string): WaitlistEntryRecord[];
-  listForAdmin(status?: string): WaitlistEntryRecord[];
+  ): Promise<{ record: WaitlistEntryRecord; isNew: boolean }>;
+  findById(id: string): Promise<WaitlistEntryRecord | undefined>;
+  withdraw(id: string, learnerId: string): Promise<WaitlistEntryRecord>;
+  listByLearner(learnerId: string): Promise<WaitlistEntryRecord[]>;
+  listForAdmin(status?: string): Promise<WaitlistEntryRecord[]>;
 }
 
 export const WAITLIST_REPOSITORY = Symbol("WAITLIST_REPOSITORY");

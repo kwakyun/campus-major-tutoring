@@ -414,22 +414,22 @@ describe.skipIf(!DATABASE_URL)("PG 트랜잭션 통합: 1:N 정원·중복·충�
         idemStore2.hydrate(),
       ]);
 
-      const loadedBooking = bookingRepo2.findById(firstWonBooking.id);
+      const loadedBooking = await bookingRepo2.findById(firstWonBooking.id);
       expect(loadedBooking?.status).toBe("completed");
 
-      const loadedObligation = billingRepo2.findObligationByBookingId(firstWonBooking.id);
+      const loadedObligation = await billingRepo2.findObligationByBookingId(firstWonBooking.id);
       expect(loadedObligation?.status).toBe("captured");
       expect(loadedObligation?.tutorTier).toBe("silver");
       expect(loadedObligation?.effectiveFeeBps).toBe(1000);
       expect(loadedObligation?.tutorPayoutAmount).toBe(27000);
 
-      const loadedTx = billingRepo2.findTransactionByIdempotencyKey(
+      const loadedTx = await billingRepo2.findTransactionByIdempotencyKey(
         firstWonBooking.id,
         payIdemKey,
       );
       expect(loadedTx?.receiptNo).toBe(canonicalReceipt);
 
-      const loadedReview = reviewRepo2.findByBookingId(firstWonBooking.id);
+      const loadedReview = await reviewRepo2.findByBookingId(firstWonBooking.id);
       expect(loadedReview?.id).toBe(wonReview?.id);
       expect(loadedReview?.rating).toBe(wonReview?.rating);
 

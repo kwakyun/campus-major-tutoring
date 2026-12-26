@@ -2,7 +2,7 @@ import { Injectable, OnModuleInit } from "@nestjs/common";
 import { randomUUID } from "node:crypto";
 import { DomainError } from "../../common/errors";
 import { isPgErrorCode, isUuid, toIsoOrNull, toIsoString, toPgUuid } from "../../common/persistence/pg-id.util";
-import { enqueuePgWrite, flushPgWrites } from "../../common/persistence/pg-write-queue";
+import { flushPgWrites } from "../../common/persistence/pg-write-queue";
 import { PgPoolService } from "../../common/persistence/postgres";
 import type { ResettableForTest } from "../../common/resettable";
 import type { TimeWindow } from "../course/course.types";
@@ -96,98 +96,36 @@ export class PgWaitlistEntriesRepository
     this.records.clear();
   }
 
-  create(
-    learningRequestId: string,
-    learnerId: string,
-    input: CreateWaitlistInput,
-  ): { record: WaitlistEntryRecord; isNew: boolean } {
-    const existing = [...this.records.values()].find(
-      (r) =>
-        r.learningRequestId === learningRequestId &&
-        r.learnerId === learnerId &&
-        ACTIVE_STATUSES.includes(r.status),
-    );
-    if (existing) {
-      return { record: existing, isNew: false };
-    }
-
-    const record: WaitlistEntryRecord = {
-      id: randomUUID(),
-      learningRequestId,
-      learnerId,
-      desiredWindows: input.desiredWindows ?? [],
-      alternativeTimeAccepted: input.alternativeTimeAccepted ?? false,
-      notifyConsent: input.notifyConsent ?? false,
-      status: "open",
-      createdAt: new Date().toISOString(),
-      expiresAt: null,
-    };
-    this.records.set(record.id, record);
-
-    enqueuePgWrite(this.pool, async () => {
-      await this.persistCreate(record);
-    });
-
-    return { record, isNew: true };
-  }
-
-  findById(id: string): WaitlistEntryRecord | undefined {
-    return this.records.get(id);
-  }
-
-  withdraw(id: string, learnerId: string): WaitlistEntryRecord {
-    const record = this.records.get(id);
-    if (!record) throw new DomainError("NOT_FOUND", "대기 신청을 찾을 수 없습니다.");
-    if (record.learnerId !== learnerId) {
-      throw new DomainError("FORBIDDEN", "본인 대기 신청만 철회할 수 있습니다.");
-    }
-    record.status = "withdrawn";
-
-    enqueuePgWrite(this.pool, async () => {
-      await this.pool.query(
-        `UPDATE waitlist_entries SET status = 'withdrawn'::waitlist_status WHERE id = $1`,
-        [toPgUuid(record.id)],
-      );
-    });
-
-    return record;
-  }
-
-  listByLearner(learnerId: string): WaitlistEntryRecord[] {
-    return [...this.records.values()].filter((r) => r.learnerId === learnerId);
-  }
-
-  listForAdmin(status?: string): WaitlistEntryRecord[] {
-    const all = [...this.records.values()];
-    return status ? all.filter((r) => r.status === status) : all;
-  }
-
-  private async persistCreate(record: WaitlistEntryRecord): Promise<void> {
-    await this.pool.query(
-      `INSERT INTO waitlist_entries (
-         id, learning_request_id, learner_id, desired_windows_json,
-         alternative_time_accepted, notify_consent, status, created_at, expires_at
-       ) VALUES ($1, $2, $3, $4::jsonb, $5, $6, $7::waitlist_status, $8, $9)
-       ON CONFLICT DO NOTHING`,
-      [
-        toPgUuid(record.id),
-        toPgUuid(record.learningRequestId),
-        toPgUuid(record.learnerId),
-        JSON.stringify(record.desiredWindows),
-        record.alternativeTimeAccepted,
-        record.notifyConsent,
-        record.status,
-        record.createdAt,
-        record.expiresAt,
-      ],
-    );
-  }
-
-  async createAsync(
+  async create(
     learningRequestId: string,
     learnerId: string,
     input: CreateWaitlistInput,
   ): Promise<{ record: WaitlistEntryRecord; isNew: boolean }> {
+    if (!this.pool.isEnabled()) {
+      const existing = [...this.records.values()].find(
+        (r) =>
+          r.learningRequestId === learningRequestId &&
+          r.learnerId === learnerId &&
+          ACTIVE_STATUSES.includes(r.status),
+      );
+      if (existing) {
+        return { record: existing, isNew: false };
+      }
+      const record: WaitlistEntryRecord = {
+        id: randomUUID(),
+        learningRequestId,
+        learnerId,
+        desiredWindows: input.desiredWindows ?? [],
+        alternativeTimeAccepted: input.alternativeTimeAccepted ?? false,
+        notifyConsent: input.notifyConsent ?? false,
+        status: "open",
+        createdAt: new Date().toISOString(),
+        expiresAt: null,
+      };
+      this.records.set(record.id, record);
+      return { record, isNew: true };
+    }
+
     const pgReqId = toPgUuid(learningRequestId);
     const pgLearnerId = toPgUuid(learnerId);
     const candidateId = randomUUID();
@@ -236,16 +174,89 @@ export class PgWaitlistEntriesRepository
     }
   }
 
-  async findByIdAsync(id: string): Promise<WaitlistEntryRecord | undefined> {
-    if (!isUuid(id)) return this.records.get(id);
+  async findById(id: string): Promise<WaitlistEntryRecord | undefined> {
+    if (!this.pool.isEnabled() || !isUuid(id)) {
+      return this.records.get(id);
+    }
     const { rows } = await this.pool.query<WaitlistRow>(
       `SELECT id, learning_request_id, learner_id, desired_windows_json,
               alternative_time_accepted, notify_consent, status, created_at, expires_at
          FROM waitlist_entries
         WHERE id = $1
         LIMIT 1`,
-      [id],
+      [toPgUuid(id)],
     );
-    return rows[0] ? rowToRecord(rows[0]) : undefined;
+    const row = rows[0];
+    if (!row) return undefined;
+    const rec = rowToRecord(row);
+    this.records.set(rec.id, rec);
+    return rec;
+  }
+
+  async withdraw(id: string, learnerId: string): Promise<WaitlistEntryRecord> {
+    const record = await this.findById(id);
+    if (!record) throw new DomainError("NOT_FOUND", "대기 신청을 찾을 수 없습니다.");
+    if (record.learnerId !== learnerId) {
+      throw new DomainError("FORBIDDEN", "본인 대기 신청만 철회할 수 있습니다.");
+    }
+    record.status = "withdrawn";
+    if (this.pool.isEnabled()) {
+      await this.pool.query(
+        `UPDATE waitlist_entries SET status = 'withdrawn'::waitlist_status WHERE id = $1`,
+        [toPgUuid(record.id)],
+      );
+    }
+    this.records.set(record.id, record);
+    return record;
+  }
+
+  async listByLearner(learnerId: string): Promise<WaitlistEntryRecord[]> {
+    if (!this.pool.isEnabled() || !isUuid(learnerId)) {
+      return [...this.records.values()].filter((r) => r.learnerId === learnerId);
+    }
+    const { rows } = await this.pool.query<WaitlistRow>(
+      `SELECT id, learning_request_id, learner_id, desired_windows_json,
+              alternative_time_accepted, notify_consent, status, created_at, expires_at
+         FROM waitlist_entries
+        WHERE learner_id = $1
+        ORDER BY created_at ASC`,
+      [toPgUuid(learnerId)],
+    );
+    return rows.map(rowToRecord);
+  }
+
+  async listForAdmin(status?: string): Promise<WaitlistEntryRecord[]> {
+    if (!this.pool.isEnabled()) {
+      const all = [...this.records.values()];
+      return status ? all.filter((r) => r.status === status) : all;
+    }
+    const { rows } = status
+      ? await this.pool.query<WaitlistRow>(
+          `SELECT id, learning_request_id, learner_id, desired_windows_json,
+                  alternative_time_accepted, notify_consent, status, created_at, expires_at
+             FROM waitlist_entries
+            WHERE status = $1::waitlist_status
+            ORDER BY created_at ASC`,
+          [status],
+        )
+      : await this.pool.query<WaitlistRow>(
+          `SELECT id, learning_request_id, learner_id, desired_windows_json,
+                  alternative_time_accepted, notify_consent, status, created_at, expires_at
+             FROM waitlist_entries
+            ORDER BY created_at ASC`,
+        );
+    return rows.map(rowToRecord);
+  }
+
+  async createAsync(
+    learningRequestId: string,
+    learnerId: string,
+    input: CreateWaitlistInput,
+  ): Promise<{ record: WaitlistEntryRecord; isNew: boolean }> {
+    return this.create(learningRequestId, learnerId, input);
+  }
+
+  async findByIdAsync(id: string): Promise<WaitlistEntryRecord | undefined> {
+    return this.findById(id);
   }
 }

@@ -1,7 +1,7 @@
 import { Injectable, OnModuleInit } from "@nestjs/common";
 import { DomainError } from "../../common/errors";
 import { isUuid, toIsoString, toPgUuid } from "../../common/persistence/pg-id.util";
-import { enqueuePgWrite, flushPgWrites } from "../../common/persistence/pg-write-queue";
+import { flushPgWrites } from "../../common/persistence/pg-write-queue";
 import { PgPoolService } from "../../common/persistence/postgres";
 import type { ResettableForTest } from "../../common/resettable";
 import type { TimeWindow } from "../course/course.types";
@@ -138,25 +138,41 @@ export class PgTutorAvailabilityRepository
     this.windowsByTutor.clear();
   }
 
-  setWindows(tutorId: string, windows: TimeWindow[]): TimeWindow[] {
+  async setWindows(tutorId: string, windows: TimeWindow[]): Promise<TimeWindow[]> {
     const merged = normalizeAndMerge(windows);
-    this.windowsByTutor.set(tutorId, merged);
-
-    enqueuePgWrite(this.pool, async () => {
+    if (this.pool.isEnabled()) {
       await this.persistSetWindows(tutorId, merged);
-    });
-
+    }
+    this.windowsByTutor.set(tutorId, merged);
     return merged;
   }
 
-  getWindows(tutorId: string): TimeWindow[] {
-    return this.windowsByTutor.get(tutorId) ?? [];
+  async getWindows(tutorId: string): Promise<TimeWindow[]> {
+    if (!this.pool.isEnabled() || !isUuid(tutorId)) {
+      return this.windowsByTutor.get(tutorId) ?? [];
+    }
+    const { rows } = await this.pool.query<AvailabilityRow>(
+      `SELECT tutor_id, start_at, end_at, start_raw, end_raw
+         FROM tutor_availability_windows
+        WHERE tutor_id = $1 AND start_at IS NOT NULL AND end_at IS NOT NULL
+        ORDER BY start_at ASC`,
+      [toPgUuid(tutorId)],
+    );
+    const windows = rows
+      .map((row) => ({
+        start: row.start_raw ?? (row.start_at ? toIsoString(row.start_at) : ""),
+        end: row.end_raw ?? (row.end_at ? toIsoString(row.end_at) : ""),
+      }))
+      .filter((w) => w.start.length > 0 && w.end.length > 0);
+    this.windowsByTutor.set(tutorId, windows);
+    return windows;
   }
 
-  hasAvailabilityOverlapping(tutorId: string, window: TimeWindow): boolean {
+  async hasAvailabilityOverlapping(tutorId: string, window: TimeWindow): Promise<boolean> {
     if (!isValidWindow(window)) return false;
     const target = toInterval(window);
-    return this.getWindows(tutorId).some((w) => intervalsOverlap(toInterval(w), target));
+    const windows = await this.getWindows(tutorId);
+    return windows.some((w) => intervalsOverlap(toInterval(w), target));
   }
 
   private async persistSetWindows(tutorId: string, merged: TimeWindow[]): Promise<void> {
@@ -188,28 +204,10 @@ export class PgTutorAvailabilityRepository
   }
 
   async setWindowsAsync(tutorId: string, windows: TimeWindow[]): Promise<TimeWindow[]> {
-    const merged = normalizeAndMerge(windows);
-    await this.persistSetWindows(tutorId, merged);
-    this.windowsByTutor.set(tutorId, merged);
-    return merged;
+    return this.setWindows(tutorId, windows);
   }
 
   async getWindowsAsync(tutorId: string): Promise<TimeWindow[]> {
-    if (!isUuid(tutorId)) return this.getWindows(tutorId);
-    const { rows } = await this.pool.query<AvailabilityRow>(
-      `SELECT tutor_id, start_at, end_at, start_raw, end_raw
-         FROM tutor_availability_windows
-        WHERE tutor_id = $1 AND start_at IS NOT NULL AND end_at IS NOT NULL
-        ORDER BY start_at ASC`,
-      [tutorId],
-    );
-    const windows = rows
-      .map((row) => ({
-        start: row.start_raw ?? (row.start_at ? toIsoString(row.start_at) : ""),
-        end: row.end_raw ?? (row.end_at ? toIsoString(row.end_at) : ""),
-      }))
-      .filter((w) => w.start.length > 0 && w.end.length > 0);
-    this.windowsByTutor.set(tutorId, windows);
-    return windows;
+    return this.getWindows(tutorId);
   }
 }

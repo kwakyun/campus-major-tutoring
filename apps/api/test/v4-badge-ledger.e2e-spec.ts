@@ -273,7 +273,7 @@ describe("V4 W2-F 시즌 배지 원장 E2E (공개 API · ops.badge_admin 권한
       }
     }
 
-    badgeLedgerService.computeAndSaveSnapshot("2027-S1", badgeAdminUserId, {
+    await badgeLedgerService.computeAndSaveSnapshot("2027-S1", badgeAdminUserId, {
       rehearsal: false,
       reason: "E2E 35명 활성 시즌 검증",
       activitiesOverride: activeBookings,

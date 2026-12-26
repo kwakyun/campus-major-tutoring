@@ -13,13 +13,13 @@ export class SubscriptionController {
   constructor(private readonly subscriptions: SubscriptionService) {}
 
   @Get()
-  getMine(@CurrentUser() user: SessionUser) {
+  async getMine(@CurrentUser() user: SessionUser) {
     return this.subscriptions.getMine(user.userId);
   }
 
   @Post("subscribe")
   @HttpCode(200)
-  subscribe(
+  async subscribe(
     @CurrentUser() user: SessionUser,
     @Body() body?: { paymentMethod?: PaymentMethod },
   ) {
@@ -28,7 +28,7 @@ export class SubscriptionController {
 
   @Post("cancel")
   @HttpCode(200)
-  cancel(@CurrentUser() user: SessionUser) {
+  async cancel(@CurrentUser() user: SessionUser) {
     return this.subscriptions.cancelSubscription(user.userId);
   }
 }

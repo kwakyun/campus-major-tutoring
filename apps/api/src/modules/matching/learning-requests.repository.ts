@@ -80,7 +80,7 @@ export class LearningRequestsRepository implements ResettableForTest, LearningRe
     this.seq = 1000;
   }
 
-  create(learnerId: string, input: CreateLearningRequestInput): LearningRequestRecord {
+  async create(learnerId: string, input: CreateLearningRequestInput): Promise<LearningRequestRecord> {
     const record: LearningRequestRecord = {
       id: `learning-request-${this.seq++}`,
       learnerId,
@@ -101,11 +101,14 @@ export class LearningRequestsRepository implements ResettableForTest, LearningRe
     return record;
   }
 
-  findById(id: string): LearningRequestRecord | undefined {
+  async findById(id: string): Promise<LearningRequestRecord | undefined> {
     return this.records.get(id);
   }
 
-  requireOwnedOrOperator(id: string, user: { userId: string; roles: string[]; operatorPermissions?: string[] }): LearningRequestRecord {
+  async requireOwnedOrOperator(
+    id: string,
+    user: { userId: string; roles: string[]; operatorPermissions?: string[] },
+  ): Promise<LearningRequestRecord> {
     const record = this.records.get(id);
     if (!record) throw new DomainError("NOT_FOUND", "학습 요청을 찾을 수 없습니다.");
 
@@ -117,17 +120,17 @@ export class LearningRequestsRepository implements ResettableForTest, LearningRe
     return record;
   }
 
-  listByLearner(learnerId: string): LearningRequestRecord[] {
+  async listByLearner(learnerId: string): Promise<LearningRequestRecord[]> {
     return [...this.records.values()].filter((r) => r.learnerId === learnerId);
   }
 
-  listForAdmin(status?: string): LearningRequestRecord[] {
+  async listForAdmin(status?: string): Promise<LearningRequestRecord[]> {
     const all = [...this.records.values()];
     return status ? all.filter((r) => r.status === status) : all;
   }
 
   /** 학습자 본인의 철회만 허용한다(운영자는 assist()로 별도 처리). */
-  withdraw(id: string, learnerId: string): LearningRequestRecord {
+  async withdraw(id: string, learnerId: string): Promise<LearningRequestRecord> {
     const record = this.records.get(id);
     if (!record) throw new DomainError("NOT_FOUND", "학습 요청을 찾을 수 없습니다.");
     if (record.learnerId !== learnerId) {
@@ -139,12 +142,12 @@ export class LearningRequestsRepository implements ResettableForTest, LearningRe
 
   /** 운영자 매칭 보조 — 상태 전이 + 실패 사유·메모 기록(허위 매칭 생성 금지: 후보를 직접
    * 만들어내지 않고 상태·사유만 남긴다). */
-  assist(
+  async assist(
     id: string,
     nextStatus: LearningRequestStatus,
     reason: MatchingFailureReason | null,
     note: string | null,
-  ): LearningRequestRecord {
+  ): Promise<LearningRequestRecord> {
     const record = this.records.get(id);
     if (!record) throw new DomainError("NOT_FOUND", "학습 요청을 찾을 수 없습니다.");
 

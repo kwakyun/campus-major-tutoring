@@ -1,6 +1,6 @@
 import { Injectable, OnModuleInit } from "@nestjs/common";
 import { toIsoString, toPgUuid } from "../../common/persistence/pg-id.util";
-import { enqueuePgWrite, flushPgWrites } from "../../common/persistence/pg-write-queue";
+import { flushPgWrites } from "../../common/persistence/pg-write-queue";
 import { PgPoolService } from "../../common/persistence/postgres";
 import type { ResettableForTest } from "../../common/resettable";
 import type { BillingRepositoryPort } from "./billing.repository.port";
@@ -164,59 +164,125 @@ export class PgBillingRepository
     this.transactions = [];
   }
 
-  saveObligation(obligation: PaymentObligationRecord): void {
+  async saveObligation(obligation: PaymentObligationRecord): Promise<void> {
     const snapshot = { ...obligation };
-    this.obligations.set(snapshot.bookingId, snapshot);
-
-    enqueuePgWrite(this.pool, async () => {
+    if (this.pool.isEnabled()) {
       await this.persistSaveObligation(snapshot);
-    });
+    }
+    this.obligations.set(snapshot.bookingId, snapshot);
   }
 
-  findObligationByBookingId(bookingId: string): PaymentObligationRecord | undefined {
-    return this.obligations.get(bookingId);
+  async findObligationByBookingId(bookingId: string): Promise<PaymentObligationRecord | undefined> {
+    if (!this.pool.isEnabled()) {
+      return this.obligations.get(bookingId);
+    }
+    const { rows } = await this.pool.query<ObligationRow>(
+      `SELECT id, external_id, booking_id, booking_external_id, payer_id, tutor_id,
+              amount, learner_fee_amount, educator_fee_bps, educator_fee_amount,
+              tutor_payout_amount, deposit_amount, tutor_tier, base_fee_bps,
+              discount_bps, effective_fee_bps, domain_status, created_at, updated_at
+         FROM payment_obligations
+        WHERE (booking_id = $1 OR booking_external_id = $2)
+          AND purpose = 'tuition'::payment_purpose
+        LIMIT 1`,
+      [toPgUuid(bookingId), bookingId],
+    );
+    const row = rows[0];
+    if (!row) return undefined;
+    const rec = rowToObligation(row);
+    this.obligations.set(rec.bookingId, rec);
+    return rec;
   }
 
-  listObligationsByTutorId(tutorId: string): PaymentObligationRecord[] {
-    return [...this.obligations.values()]
-      .filter((o) => o.tutorId === tutorId)
-      .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+  async listObligationsByTutorId(tutorId: string): Promise<PaymentObligationRecord[]> {
+    if (!this.pool.isEnabled()) {
+      return [...this.obligations.values()]
+        .filter((o) => o.tutorId === tutorId)
+        .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+    }
+    const { rows } = await this.pool.query<ObligationRow>(
+      `SELECT id, external_id, booking_id, booking_external_id, payer_id, tutor_id,
+              amount, learner_fee_amount, educator_fee_bps, educator_fee_amount,
+              tutor_payout_amount, deposit_amount, tutor_tier, base_fee_bps,
+              discount_bps, effective_fee_bps, domain_status, created_at, updated_at
+         FROM payment_obligations
+        WHERE tutor_id = $1 AND purpose = 'tuition'::payment_purpose
+        ORDER BY created_at DESC`,
+      [toPgUuid(tutorId)],
+    );
+    return rows.map(rowToObligation);
   }
 
-  saveTransaction(tx: PaymentTransactionRecord): void {
+  async saveTransaction(tx: PaymentTransactionRecord): Promise<void> {
     const snapshot = { ...tx };
+    if (this.pool.isEnabled()) {
+      await this.persistSaveTransaction(snapshot);
+    }
     const idx = this.transactions.findIndex((item) => item.id === snapshot.id);
     if (idx >= 0) {
       this.transactions[idx] = snapshot;
     } else {
       this.transactions.push(snapshot);
     }
-
-    enqueuePgWrite(this.pool, async () => {
-      await this.persistSaveTransaction(snapshot);
-    });
   }
 
-  findLatestTransactionByBookingId(bookingId: string): PaymentTransactionRecord | undefined {
-    for (let i = this.transactions.length - 1; i >= 0; i -= 1) {
-      if (this.transactions[i].bookingId === bookingId) {
-        return this.transactions[i];
+  async findLatestTransactionByBookingId(
+    bookingId: string,
+  ): Promise<PaymentTransactionRecord | undefined> {
+    if (!this.pool.isEnabled()) {
+      for (let i = this.transactions.length - 1; i >= 0; i -= 1) {
+        if (this.transactions[i].bookingId === bookingId) {
+          return this.transactions[i];
+        }
       }
+      return undefined;
     }
-    return undefined;
+    const { rows } = await this.pool.query<TransactionRow>(
+      `SELECT id, external_id, booking_id, booking_external_id, idempotency_key,
+              gateway_mode, payment_method, amount, receipt_no, status, created_at, updated_at
+         FROM payment_transactions
+        WHERE booking_id = $1 OR booking_external_id = $2
+        ORDER BY created_at DESC
+        LIMIT 1`,
+      [toPgUuid(bookingId), bookingId],
+    );
+    return rows[0] ? rowToTransaction(rows[0]) : undefined;
   }
 
-  findTransactionByIdempotencyKey(
+  async findTransactionByIdempotencyKey(
     bookingId: string,
     idempotencyKey: string,
-  ): PaymentTransactionRecord | undefined {
-    return this.transactions.find(
-      (tx) => tx.bookingId === bookingId && tx.idempotencyKey === idempotencyKey,
+  ): Promise<PaymentTransactionRecord | undefined> {
+    if (!this.pool.isEnabled()) {
+      return this.transactions.find(
+        (tx) => tx.bookingId === bookingId && tx.idempotencyKey === idempotencyKey,
+      );
+    }
+    const { rows } = await this.pool.query<TransactionRow>(
+      `SELECT id, external_id, booking_id, booking_external_id, idempotency_key,
+              gateway_mode, payment_method, amount, receipt_no, status, created_at, updated_at
+         FROM payment_transactions
+        WHERE (booking_id = $1 OR booking_external_id = $2)
+          AND idempotency_key = $3
+        LIMIT 1`,
+      [toPgUuid(bookingId), bookingId, idempotencyKey],
     );
+    return rows[0] ? rowToTransaction(rows[0]) : undefined;
   }
 
-  listTransactionsByBookingId(bookingId: string): PaymentTransactionRecord[] {
-    return this.transactions.filter((tx) => tx.bookingId === bookingId);
+  async listTransactionsByBookingId(bookingId: string): Promise<PaymentTransactionRecord[]> {
+    if (!this.pool.isEnabled()) {
+      return this.transactions.filter((tx) => tx.bookingId === bookingId);
+    }
+    const { rows } = await this.pool.query<TransactionRow>(
+      `SELECT id, external_id, booking_id, booking_external_id, idempotency_key,
+              gateway_mode, payment_method, amount, receipt_no, status, created_at, updated_at
+         FROM payment_transactions
+        WHERE booking_id = $1 OR booking_external_id = $2
+        ORDER BY created_at ASC`,
+      [toPgUuid(bookingId), bookingId],
+    );
+    return rows.map(rowToTransaction);
   }
 
   private async persistSaveObligation(obligation: PaymentObligationRecord): Promise<void> {
@@ -321,29 +387,14 @@ export class PgBillingRepository
   }
 
   async saveObligationAsync(obligation: PaymentObligationRecord): Promise<PaymentObligationRecord> {
-    await this.persistSaveObligation(obligation);
-    this.obligations.set(obligation.bookingId, { ...obligation });
+    await this.saveObligation(obligation);
     return { ...obligation };
   }
 
   async findObligationByBookingIdAsync(
     bookingId: string,
   ): Promise<PaymentObligationRecord | undefined> {
-    const { rows } = await this.pool.query<ObligationRow>(
-      `SELECT id, external_id, booking_id, booking_external_id, payer_id, tutor_id,
-              amount, learner_fee_amount, educator_fee_bps, educator_fee_amount,
-              tutor_payout_amount, deposit_amount, tutor_tier, base_fee_bps,
-              discount_bps, effective_fee_bps, domain_status, created_at, updated_at
-         FROM payment_obligations
-        WHERE booking_id = $1 AND purpose = 'tuition'::payment_purpose
-        LIMIT 1`,
-      [toPgUuid(bookingId)],
-    );
-    const row = rows[0];
-    if (!row) return undefined;
-    const rec = rowToObligation(row);
-    this.obligations.set(rec.bookingId, rec);
-    return rec;
+    return this.findObligationByBookingId(bookingId);
   }
 
   /**
@@ -401,14 +452,6 @@ export class PgBillingRepository
   async listTransactionsByBookingIdAsync(
     bookingId: string,
   ): Promise<PaymentTransactionRecord[]> {
-    const { rows } = await this.pool.query<TransactionRow>(
-      `SELECT id, external_id, booking_id, booking_external_id, idempotency_key,
-              gateway_mode, payment_method, amount, receipt_no, status, created_at, updated_at
-         FROM payment_transactions
-        WHERE booking_id = $1
-        ORDER BY created_at ASC`,
-      [toPgUuid(bookingId)],
-    );
-    return rows.map(rowToTransaction);
+    return this.listTransactionsByBookingId(bookingId);
   }
 }

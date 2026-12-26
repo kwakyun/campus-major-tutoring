@@ -14,7 +14,7 @@ export class ReviewsController {
   @HttpCode(201)
   @UseGuards(SessionGuard, RolesGuard)
   @RequireRoles("learner")
-  createReview(
+  async createReview(
     @Param("id") bookingId: string,
     @CurrentUser() user: SessionUser,
     @Body() body: CreateReviewInput,
@@ -23,26 +23,26 @@ export class ReviewsController {
   }
 
   @Get("courses/:id/reviews")
-  listByCourse(@Param("id") courseId: string) {
+  async listByCourse(@Param("id") courseId: string) {
     return this.reviews.listByCourse(courseId);
   }
 
   @Get("tutors/:id/reviews")
-  listByTutor(@Param("id") tutorId: string) {
+  async listByTutor(@Param("id") tutorId: string) {
     return this.reviews.listByTutor(tutorId);
   }
 
   @Get("student/reviews")
   @UseGuards(SessionGuard, RolesGuard)
   @RequireRoles("learner")
-  listStudentReviews(@CurrentUser() user: SessionUser) {
+  async listStudentReviews(@CurrentUser() user: SessionUser) {
     return this.reviews.listByLearner(user);
   }
 
   @Get("tutor/reviews")
   @UseGuards(SessionGuard, RolesGuard)
   @RequireRoles("tutor")
-  listTutorReviews(@CurrentUser() user: SessionUser) {
+  async listTutorReviews(@CurrentUser() user: SessionUser) {
     return this.reviews.listReceivedByTutor(user);
   }
 }

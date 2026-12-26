@@ -45,21 +45,21 @@ export interface CreateLearningRequestInput {
 }
 
 export interface LearningRequestsRepositoryPort {
-  create(learnerId: string, input: CreateLearningRequestInput): LearningRequestRecord;
-  findById(id: string): LearningRequestRecord | undefined;
+  create(learnerId: string, input: CreateLearningRequestInput): Promise<LearningRequestRecord>;
+  findById(id: string): Promise<LearningRequestRecord | undefined>;
   requireOwnedOrOperator(
     id: string,
     user: { userId: string; roles: string[]; operatorPermissions?: string[] },
-  ): LearningRequestRecord;
-  listByLearner(learnerId: string): LearningRequestRecord[];
-  listForAdmin(status?: string): LearningRequestRecord[];
-  withdraw(id: string, learnerId: string): LearningRequestRecord;
+  ): Promise<LearningRequestRecord>;
+  listByLearner(learnerId: string): Promise<LearningRequestRecord[]>;
+  listForAdmin(status?: string): Promise<LearningRequestRecord[]>;
+  withdraw(id: string, learnerId: string): Promise<LearningRequestRecord>;
   assist(
     id: string,
     nextStatus: LearningRequestStatus,
     reason: MatchingFailureReason | null,
     note: string | null,
-  ): LearningRequestRecord;
+  ): Promise<LearningRequestRecord>;
 }
 
 export const LEARNING_REQUESTS_REPOSITORY = Symbol("LEARNING_REQUESTS_REPOSITORY");

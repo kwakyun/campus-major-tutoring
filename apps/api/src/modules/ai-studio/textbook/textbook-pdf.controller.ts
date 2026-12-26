@@ -29,24 +29,24 @@ export class TextbookPdfController {
 
   @Get(":id/textbook-pdf/:exportId")
   @UseGuards(SessionGuard)
-  getExport(
+  async getExport(
     @CurrentUser() user: SessionUser,
     @Param("id") courseId: string,
     @Param("exportId") exportId: string,
-  ): TextbookExportView {
+  ): Promise<TextbookExportView> {
     return this.textbookPdf.getExport(user, courseId, exportId);
   }
 
   @Get(":id/textbook-pdf/:exportId/download")
   @UseGuards(SessionGuard)
-  downloadExport(
+  async downloadExport(
     @CurrentUser() user: SessionUser,
     @Param("id") courseId: string,
     @Param("exportId") exportId: string,
     @Res() res: Response,
-  ): void {
+  ): Promise<void> {
     // 소유권 및 ready 상태 검증을 먼저 수행해 DomainError(403/404/409)가 예외 필터로 전달되게 한다.
-    const { buffer, fileName } = this.textbookPdf.getDownloadFile(user, courseId, exportId);
+    const { buffer, fileName } = await this.textbookPdf.getDownloadFile(user, courseId, exportId);
     res.setHeader("Content-Type", "application/pdf");
     res.setHeader("Content-Disposition", `attachment; filename="${fileName.replace(/"/g, "")}"`);
     res.status(200).send(buffer);

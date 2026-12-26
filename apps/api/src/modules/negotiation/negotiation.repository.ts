@@ -25,7 +25,7 @@ export class NegotiationRepository implements NegotiationRepositoryPort, Resetta
   }
 
   /** 예약이 생긴 협의방을 agreed로 바꾼다. 이후 새 제안서를 받지 않는다. */
-  markAgreed(conversationId: string, bookingId?: string): void {
+  async markAgreed(conversationId: string, bookingId?: string): Promise<void> {
     const conv = this.conversations.get(conversationId);
     if (!conv) return;
     conv.status = "agreed";
@@ -35,13 +35,13 @@ export class NegotiationRepository implements NegotiationRepositoryPort, Resetta
     conv.updatedAt = new Date().toISOString();
   }
 
-  createConversation(
+  async createConversation(
     courseId: string,
     tutorId: string,
     learnerId: string,
     learningRequestId?: string,
     courseTitle?: string,
-  ): ConversationRecord {
+  ): Promise<ConversationRecord> {
     // [F-02] 자기 거래(Self-dealing) 원천 차단
     if (tutorId === learnerId) {
       throw new DomainError(
@@ -78,7 +78,7 @@ export class NegotiationRepository implements NegotiationRepositoryPort, Resetta
     this.messagesByConversation.set(id, []);
 
     // 시스템 환영 메시지 생성
-    this.addMessage(
+    await this.addMessage(
       id,
       "system",
       "system",
@@ -88,23 +88,23 @@ export class NegotiationRepository implements NegotiationRepositoryPort, Resetta
     return conv;
   }
 
-  getConversation(id: string): ConversationRecord | undefined {
+  async getConversation(id: string): Promise<ConversationRecord | undefined> {
     return this.conversations.get(id);
   }
 
-  listConversationsByUser(userId: string): ConversationRecord[] {
+  async listConversationsByUser(userId: string): Promise<ConversationRecord[]> {
     return Array.from(this.conversations.values()).filter(
       (c) => c.learnerId === userId || c.tutorId === userId,
     );
   }
 
-  addMessage(
+  async addMessage(
     conversationId: string,
     senderId: string,
     senderRole: "learner" | "tutor" | "system",
     text: string,
     proposalId?: string,
-  ): ChatMessageRecord {
+  ): Promise<ChatMessageRecord> {
     if (typeof text !== "string" || !text.trim() || text.length > 5000) {
       throw new DomainError("VALIDATION_ERROR", "메시지는 1~5000자로 입력해주세요.");
     }
@@ -129,16 +129,16 @@ export class NegotiationRepository implements NegotiationRepositoryPort, Resetta
     return msg;
   }
 
-  getMessages(conversationId: string): ChatMessageRecord[] {
+  async getMessages(conversationId: string): Promise<ChatMessageRecord[]> {
     return this.messagesByConversation.get(conversationId) ?? [];
   }
 
-  createProposal(
+  async createProposal(
     conversationId: string,
     proposedBy: string,
     isTutor: boolean,
     input: CreateProposalInput,
-  ): ProposalRecord {
+  ): Promise<ProposalRecord> {
     const conv = this.conversations.get(conversationId);
     if (!conv) {
       throw new DomainError("NOT_FOUND", "해당 협의방을 찾을 수 없습니다.");
@@ -201,7 +201,7 @@ export class NegotiationRepository implements NegotiationRepositoryPort, Resetta
     conv.currentProposalId = proposalId;
 
     // 제안 생성 시스템 메시지 추가
-    this.addMessage(
+    await this.addMessage(
       conversationId,
       proposedBy,
       isTutor ? "tutor" : "learner",
@@ -212,11 +212,15 @@ export class NegotiationRepository implements NegotiationRepositoryPort, Resetta
     return proposal;
   }
 
-  getProposal(proposalId: string): ProposalRecord | undefined {
+  async getProposal(proposalId: string): Promise<ProposalRecord | undefined> {
     return this.proposals.get(proposalId);
   }
 
-  agreeProposal(proposalId: string, userId: string, isTutor: boolean): ProposalRecord {
+  async agreeProposal(
+    proposalId: string,
+    userId: string,
+    isTutor: boolean,
+  ): Promise<ProposalRecord> {
     const proposal = this.proposals.get(proposalId);
     if (!proposal) {
       throw new DomainError("NOT_FOUND", "해당 제안서를 찾을 수 없습니다.");
@@ -244,7 +248,7 @@ export class NegotiationRepository implements NegotiationRepositoryPort, Resetta
     // 양측 모두 동의 시 합의 완료(agreed) 상태로 전이
     if (proposal.agreedByLearner && proposal.agreedByTutor) {
       proposal.status = "agreed";
-      this.addMessage(
+      await this.addMessage(
         conv.id,
         "system",
         "system",
@@ -252,7 +256,7 @@ export class NegotiationRepository implements NegotiationRepositoryPort, Resetta
         proposal.id,
       );
     } else {
-      this.addMessage(
+      await this.addMessage(
         conv.id,
         userId,
         isTutor ? "tutor" : "learner",
@@ -264,7 +268,11 @@ export class NegotiationRepository implements NegotiationRepositoryPort, Resetta
     return proposal;
   }
 
-  markRead(conversationId: string, userId: string, readAt: string = new Date().toISOString()): ChatReadStateRecord {
+  async markRead(
+    conversationId: string,
+    userId: string,
+    readAt: string = new Date().toISOString(),
+  ): Promise<ChatReadStateRecord> {
     const key = `${conversationId}:${userId}`;
     const record: ChatReadStateRecord = {
       conversationId,
@@ -275,7 +283,7 @@ export class NegotiationRepository implements NegotiationRepositoryPort, Resetta
     return record;
   }
 
-  getReadState(conversationId: string, userId: string): ChatReadStateRecord | undefined {
+  async getReadState(conversationId: string, userId: string): Promise<ChatReadStateRecord | undefined> {
     return this.readStates.get(`${conversationId}:${userId}`);
   }
 }

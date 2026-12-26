@@ -24,7 +24,10 @@ export class VerificationsService {
     @Optional() @Inject(USER_REPOSITORY) private readonly users?: UserRepositoryPort,
   ) {}
 
-  create(user: SessionUser, body: { type?: VerificationType; evidenceKey?: string }): VerificationRecord {
+  async create(
+    user: SessionUser,
+    body: { type?: VerificationType; evidenceKey?: string },
+  ): Promise<VerificationRecord> {
     if (!body?.type || !body?.evidenceKey) {
       throw new DomainError("VALIDATION_ERROR", "type과 evidenceKey는 필수입니다.");
     }
@@ -34,13 +37,13 @@ export class VerificationsService {
     return this.repo.create(user.userId, body.type, body.evidenceKey);
   }
 
-  listMine(user: SessionUser): VerificationRecord[] {
+  async listMine(user: SessionUser): Promise<VerificationRecord[]> {
     return this.repo.listByUser(user.userId);
   }
 
   /** 본인 또는 심사 담당 운영자만 조회할 수 있다(authorization.md §2). */
-  getOne(user: SessionUser, id: string): VerificationRecord {
-    const record = this.repo.findById(id);
+  async getOne(user: SessionUser, id: string): Promise<VerificationRecord> {
+    const record = await this.repo.findById(id);
     if (!record) throw new DomainError("NOT_FOUND", "인증 신청을 찾을 수 없습니다.");
     const isOwner = record.userId === user.userId;
     const isReviewer = user.roles.includes("operator") && user.operatorPermissions?.includes("ops.verification_review");
@@ -53,15 +56,15 @@ export class VerificationsService {
   /**
    * 공개 배지: status=verified인 기록만 내보낸다(IMP-01-R9).
    */
-  listVerifiedBadges(userId: string): VerificationBadge[] {
-    return this.repo
-      .listByUser(userId)
+  async listVerifiedBadges(userId: string): Promise<VerificationBadge[]> {
+    const records = await this.repo.listByUser(userId);
+    return records
       .filter((r) => r.status === "verified")
       .map((r) => ({ type: r.type, status: "verified" as const }));
   }
 
   /** Track F(AdminModule) 전용 전체 인증 신청 목록 조회 */
-  listAllForAdmin(status?: VerificationStatus): VerificationRecord[] {
+  async listAllForAdmin(status?: VerificationStatus): Promise<VerificationRecord[]> {
     return this.repo.listAll(status);
   }
 
@@ -80,7 +83,7 @@ export class VerificationsService {
       throw new DomainError("VALIDATION_ERROR", "인증 반려 시 반려 사유(rejectionReason)를 입력해야 합니다.");
     }
 
-    const updated = this.repo.updateReview(id, reviewerId, decision, trimmedReason || null);
+    const updated = await this.repo.updateReview(id, reviewerId, decision, trimmedReason || null);
     if (!updated) {
       throw new DomainError("NOT_FOUND", "인증 신청을 찾을 수 없습니다.");
     }

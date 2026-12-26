@@ -23,12 +23,12 @@ export class BookingController {
 
   /** 새 예약은 201, 같은 협의방·제안서의 재요청은 기존 예약과 200 (IMP-02-R9). */
   @Post()
-  createBooking(
+  async createBooking(
     @CurrentUser() user: SessionUser,
     @Body() body: CreateBookingInput,
     @Res({ passthrough: true }) res: Response,
   ) {
-    const { created, response } = this.bookings.createBooking(
+    const { created, response } = await this.bookings.createBooking(
       body?.conversationId,
       body?.proposalId,
       user.userId,
@@ -38,17 +38,17 @@ export class BookingController {
   }
 
   @Get()
-  listMyBookings(@CurrentUser() user: SessionUser) {
+  async listMyBookings(@CurrentUser() user: SessionUser) {
     return this.bookings.listBookingsByUser(user.userId);
   }
 
   @Get(":id")
-  getBooking(@CurrentUser() user: SessionUser, @Param("id") id: string) {
+  async getBooking(@CurrentUser() user: SessionUser, @Param("id") id: string) {
     return this.bookings.getBookingDetail(id, user.userId);
   }
 
   @Post(":id/pay")
-  payBooking(
+  async payBooking(
     @CurrentUser() user: SessionUser,
     @Param("id") id: string,
     @Body() body: PayBookingInput,
@@ -58,12 +58,12 @@ export class BookingController {
   }
 
   @Post(":id/complete")
-  completeBooking(@CurrentUser() user: SessionUser, @Param("id") id: string) {
+  async completeBooking(@CurrentUser() user: SessionUser, @Param("id") id: string) {
     return this.bookings.completeBooking(id, user.userId);
   }
 
   @Post(":id/cancel")
-  cancelBooking(
+  async cancelBooking(
     @CurrentUser() user: SessionUser,
     @Param("id") id: string,
     @Body() body?: CancelBookingInput,

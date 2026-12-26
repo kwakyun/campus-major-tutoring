@@ -105,7 +105,7 @@ describe.skipIf(!DATABASE_URL)("PG 통합: 수업 검색·가능시간·학습�
     const coursesRepo1 = new PgCoursesRepository(pool);
     await coursesRepo1.hydrate();
 
-    const groupCourse = coursesRepo1.create(tutor.userId, {
+    const groupCourse = await coursesRepo1.create(tutor.userId, {
       subjectId: SEED_SUBJECT_CS,
       category: "it",
       customTopic: `자료구조 집중 ${suffix}`,
@@ -119,7 +119,7 @@ describe.skipIf(!DATABASE_URL)("PG 통합: 수업 검색·가능시간·학습�
     });
     createdCourseIds.push(groupCourse.id);
 
-    const designCourse = coursesRepo1.create(tutor.userId, {
+    const designCourse = await coursesRepo1.create(tutor.userId, {
       subjectId: SEED_SUBJECT_DESIGN,
       category: "design",
       customTopic: `Figma 오토레이아웃 ${suffix}`,
@@ -132,16 +132,16 @@ describe.skipIf(!DATABASE_URL)("PG 통합: 수업 검색·가능시간·학습�
     });
     createdCourseIds.push(designCourse.id);
 
-    coursesRepo1.update(groupCourse.id, tutor.userId, { status: "pending_review" });
-    coursesRepo1.adminReview(groupCourse.id, "approve", "심사 승인");
-    coursesRepo1.update(designCourse.id, tutor.userId, { status: "pending_review" });
-    coursesRepo1.adminReview(designCourse.id, "approve", "심사 승인");
-    const clonedVersion = coursesRepo1.cloneVersion(groupCourse.id, tutor.userId, groupCourse.id);
+    await coursesRepo1.update(groupCourse.id, tutor.userId, { status: "pending_review" });
+    await coursesRepo1.adminReview(groupCourse.id, "approve", "심사 승인");
+    await coursesRepo1.update(designCourse.id, tutor.userId, { status: "pending_review" });
+    await coursesRepo1.adminReview(designCourse.id, "approve", "심사 승인");
+    const clonedVersion = await coursesRepo1.cloneVersion(groupCourse.id, tutor.userId, groupCourse.id);
     expect(clonedVersion.version).toBe(2);
 
     // 가능 시간 병합 저장
     const availRepo1 = new PgTutorAvailabilityRepository(pool);
-    const merged = availRepo1.setWindows(tutor.userId, [
+    const merged = await availRepo1.setWindows(tutor.userId, [
       { start: "2026-10-19T18:00:00+09:00", end: "2026-10-19T20:00:00+09:00" },
       { start: "2026-10-19T19:00:00+09:00", end: "2026-10-19T21:00:00+09:00" },
     ]);
@@ -150,7 +150,7 @@ describe.skipIf(!DATABASE_URL)("PG 통합: 수업 검색·가능시간·학습�
     // 학습 요청(totalBudgetAmount 포함) + 대기 신청(중복 방지)
     const lrRepo1 = new PgLearningRequestsRepository(pool);
     const wlRepo1 = new PgWaitlistEntriesRepository(pool);
-    const req = lrRepo1.create(learner.userId, {
+    const req = await lrRepo1.create(learner.userId, {
       goal: `자료구조 기말 대비 ${suffix}`,
       lifeZoneId: SEED_LIFE_ZONE_ID,
       totalBudgetAmount: 180000,
@@ -175,7 +175,7 @@ describe.skipIf(!DATABASE_URL)("PG 통합: 수업 검색·가능시간·학습�
     const subRepo1 = new PgSubscriptionRepository(pool);
     const now = new Date();
     const end = new Date(now.getTime() + 30 * 24 * 60 * 60 * 1000);
-    subRepo1.save({
+    await subRepo1.save({
       tutorId: tutor.userId,
       planCode: "pro_monthly",
       status: "active",
@@ -186,7 +186,7 @@ describe.skipIf(!DATABASE_URL)("PG 통합: 수업 검색·가능시간·학습�
     });
 
     const auditRepo1 = new PgAdminAuditRepository(pool);
-    const audit = auditRepo1.record({
+    const audit = await auditRepo1.record({
       actionType: "course_review",
       targetId: groupCourse.id,
       reviewerId: operator.userId,
@@ -217,7 +217,7 @@ describe.skipIf(!DATABASE_URL)("PG 통합: 수업 검색·가능시간·학습�
       ]);
 
       // W1 동의어 검색 ("자구" -> 자료구조) + classFormat + campusId 필터 검증
-      const searchRes = coursesRepo2.listPublic({
+      const searchRes = await coursesRepo2.listPublic({
         q: "자구",
         category: "it",
         classFormat: "group",
@@ -226,30 +226,30 @@ describe.skipIf(!DATABASE_URL)("PG 통합: 수업 검색·가능시간·학습�
       expect(searchRes.items.some((c) => c.id === groupCourse.id)).toBe(true);
       expect(searchRes.items.every((c) => c.classFormat === "group")).toBe(true);
 
-      const figmaSearch = coursesRepo2.listPublic({ q: "피그마", category: "design" });
+      const figmaSearch = await coursesRepo2.listPublic({ q: "피그마", category: "design" });
       expect(figmaSearch.items.some((c) => c.id === designCourse.id)).toBe(true);
-      expect(coursesRepo2.listVersions(groupCourse.id)).toHaveLength(2);
+      expect(await coursesRepo2.listVersions(groupCourse.id)).toHaveLength(2);
 
       // 가능 시간
-      const loadedWindows = availRepo2.getWindows(tutor.userId);
+      const loadedWindows = await availRepo2.getWindows(tutor.userId);
       expect(loadedWindows).toHaveLength(1);
       expect(
-        availRepo2.hasAvailabilityOverlapping(tutor.userId, {
+        await availRepo2.hasAvailabilityOverlapping(tutor.userId, {
           start: "2026-10-19T19:30:00+09:00",
           end: "2026-10-19T20:30:00+09:00",
         }),
       ).toBe(true);
 
       // 학습 요청 total_budget_amount_krw + 대기
-      const loadedReq = lrRepo2.findById(req.id);
+      const loadedReq = await lrRepo2.findById(req.id);
       expect(loadedReq?.totalBudgetAmount).toBe(180000);
-      expect(wlRepo2.findById(wlFirst.record.id)?.notifyConsent).toBe(true);
+      expect((await wlRepo2.findById(wlFirst.record.id))?.notifyConsent).toBe(true);
 
       // 구독 + 감사 로그
-      const loadedSub = subRepo2.findByTutorId(tutor.userId);
+      const loadedSub = await subRepo2.findByTutorId(tutor.userId);
       expect(loadedSub?.planCode).toBe("pro_monthly");
       expect(loadedSub?.monthlyPriceKrw).toBe(9900);
-      expect(auditRepo2.listByTarget(groupCourse.id).some((a) => a.id === audit.id)).toBe(true);
+      expect((await auditRepo2.listByTarget(groupCourse.id)).some((a) => a.id === audit.id)).toBe(true);
     } finally {
       await restartedPool.onModuleDestroy();
     }

@@ -33,9 +33,9 @@ export class RecommendationsService implements ResettableForTest {
     this.eventQueue = [];
   }
 
-  findRecommendations(query: RecommendationQuery): RecommendationResponse {
+  async findRecommendations(query: RecommendationQuery): Promise<RecommendationResponse> {
     // 1. CandidateQueryService로 1차 유효 후보 조회 (생활권 및 과목 기준 필터, 비공개/차단 제외)
-    const rawCandidates = this.courses.findCandidates({
+    const rawCandidates = await this.courses.findCandidates({
       subjectId: query.subjectId,
       lifeZoneId: query.lifeZoneId,
       desiredWindows: query.desiredWindows,
@@ -114,7 +114,7 @@ export class RecommendationsService implements ResettableForTest {
       failureReason = "현재 선택하신 조건(과목/시간/생활권)에 완전히 부합하는 개설 수업이 없습니다.";
 
       // 해당 과목 또는 생활권에 개설된 수업의 교육자 가용시간을 검색하여 대체 시간으로 제안
-      const altWindows = this.findAlternativeSlots(query.lifeZoneId, query.subjectId);
+      const altWindows = await this.findAlternativeSlots(query.lifeZoneId, query.subjectId);
       if (altWindows.length > 0) {
         alternativeTimeSlots = altWindows;
       }
@@ -135,8 +135,11 @@ export class RecommendationsService implements ResettableForTest {
     };
   }
 
-  private findAlternativeSlots(lifeZoneId: string, subjectId?: string): AlternativeTimeSlot[] {
-    const { items: allCourses } = this.courses.listPublic({
+  private async findAlternativeSlots(
+    lifeZoneId: string,
+    subjectId?: string,
+  ): Promise<AlternativeTimeSlot[]> {
+    const { items: allCourses } = await this.courses.listPublic({
       lifeZoneId,
       subjectId,
       limit: 10,
@@ -146,7 +149,7 @@ export class RecommendationsService implements ResettableForTest {
     const seen = new Set<string>();
 
     for (const c of allCourses) {
-      const tutorWindows = this.availability.getWindows(c.tutorId);
+      const tutorWindows = await this.availability.getWindows(c.tutorId);
       for (const w of tutorWindows) {
         const key = `${w.start}-${w.end}`;
         if (!seen.has(key)) {

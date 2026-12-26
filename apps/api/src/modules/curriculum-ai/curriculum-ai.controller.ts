@@ -38,7 +38,7 @@ export class CurriculumAiController {
       throw new DomainError("FORBIDDEN", "tutor 역할이 필요합니다.");
     }
 
-    this.subscriptions.requireProPlan(user.userId);
+    await this.subscriptions.requireProPlan(user.userId);
 
     if (!body?.topic || !body.topic.trim()) {
       throw new DomainError("VALIDATION_ERROR", "topic(가르치고 싶은 분야)을 입력해주세요.");

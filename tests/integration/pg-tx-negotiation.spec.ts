@@ -151,7 +151,7 @@ describe.skipIf(!DATABASE_URL)("PG 트랜잭션 통합: 협의·재제안·동�
     }
 
     // 읽음 상태 저장 + 재시작 시뮬레이션
-    negRepo.markRead(conv.id, learner.userId);
+    await negRepo.markRead(conv.id, learner.userId);
     await negRepo.flush();
 
     const restartedPool = new PgPoolService({ connectionString: DATABASE_URL });
@@ -159,11 +159,11 @@ describe.skipIf(!DATABASE_URL)("PG 트랜잭션 통합: 협의·재제안·동�
       const negRepo2 = new PgNegotiationRepository(restartedPool);
       await negRepo2.hydrate();
 
-      const loadedConv = negRepo2.getConversation(conv.id);
+      const loadedConv = await negRepo2.getConversation(conv.id);
       expect(loadedConv?.currentProposalId).toBe(prop2.id);
       expect(loadedConv?.currentVersion).toBe(2);
-      expect(negRepo2.getProposal(prop2.id)?.status).toBe("agreed");
-      expect(negRepo2.getReadState(conv.id, learner.userId)).toBeDefined();
+      expect((await negRepo2.getProposal(prop2.id))?.status).toBe("agreed");
+      expect(await negRepo2.getReadState(conv.id, learner.userId)).toBeDefined();
 
       const msgs = await negRepo2.getMessagesAsync(conv.id);
       const agreedSystemMsgs = msgs.filter((m) => m.text.includes("최종 합의되었습니다"));

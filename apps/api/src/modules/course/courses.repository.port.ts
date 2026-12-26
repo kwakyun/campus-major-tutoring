@@ -57,20 +57,20 @@ export interface PublicCoursePage {
 }
 
 export interface CoursesRepositoryPort {
-  create(tutorId: string, input: CreateCourseInput): CourseRecord;
-  findById(id: string): CourseRecord | undefined;
-  requireOwned(id: string, tutorId: string): CourseRecord;
-  listPublic(filter: ListPublicCoursesFilter): PublicCoursePage;
-  listByTutor(tutorId: string): CourseRecord[];
-  listAll(status?: CourseStatus): CourseRecord[];
-  adminReview(id: string, decision: "approve" | "reject", reason?: string): CourseRecord;
-  update(id: string, tutorId: string, patch: UpdateCourseInput): CourseRecord;
+  create(tutorId: string, input: CreateCourseInput): Promise<CourseRecord>;
+  findById(id: string): Promise<CourseRecord | undefined>;
+  requireOwned(id: string, tutorId: string): Promise<CourseRecord>;
+  listPublic(filter: ListPublicCoursesFilter): Promise<PublicCoursePage>;
+  listByTutor(tutorId: string): Promise<CourseRecord[]>;
+  listAll(status?: CourseStatus): Promise<CourseRecord[]>;
+  adminReview(id: string, decision: "approve" | "reject", reason?: string): Promise<CourseRecord>;
+  update(id: string, tutorId: string, patch: UpdateCourseInput): Promise<CourseRecord>;
   cloneVersion(
     targetCourseId: string,
     tutorId: string,
     clonedFromCourseId: string | null,
-  ): CurriculumVersionRecord;
-  listVersions(courseId: string): CurriculumVersionRecord[];
+  ): Promise<CurriculumVersionRecord>;
+  listVersions(courseId: string): Promise<CurriculumVersionRecord[]>;
 }
 
 export const COURSES_REPOSITORY = Symbol("COURSES_REPOSITORY");

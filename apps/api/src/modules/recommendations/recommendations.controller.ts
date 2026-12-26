@@ -21,13 +21,13 @@ export class RecommendationsController {
   constructor(private readonly recommendationsService: RecommendationsService) {}
 
   @Get()
-  getRecommendations(
+  async getRecommendations(
     @Query("lifeZoneId") lifeZoneId?: string,
     @Query("subjectId") subjectId?: string,
     @Query("goal") goal?: string,
     @Query("level") level?: string,
     @Query("desiredWindows") desiredWindowsJson?: string,
-  ): RecommendationResponse {
+  ): Promise<RecommendationResponse> {
     if (!lifeZoneId) {
       throw new BadRequestException("lifeZoneId는 추천 검색의 필수 조건입니다.");
     }
@@ -54,7 +54,7 @@ export class RecommendationsController {
 
   @Post("query")
   @HttpCode(HttpStatus.OK)
-  queryRecommendationsPost(@Body() body: RecommendationQuery): RecommendationResponse {
+  async queryRecommendationsPost(@Body() body: RecommendationQuery): Promise<RecommendationResponse> {
     if (!body || !body.lifeZoneId) {
       throw new BadRequestException("lifeZoneId는 필수 조건입니다.");
     }

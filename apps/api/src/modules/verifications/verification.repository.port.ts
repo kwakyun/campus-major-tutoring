@@ -19,14 +19,14 @@ export const VERIFICATION_REPOSITORY = Symbol("VERIFICATION_REPOSITORY");
  * 신원·학력 확인(Verification) 저장소 포트.
  */
 export interface VerificationRepositoryPort {
-  create(userId: string, type: VerificationType, evidenceKey: string): VerificationRecord;
-  listByUser(userId: string): VerificationRecord[];
-  findById(id: string): VerificationRecord | undefined;
-  listAll(status?: VerificationStatus): VerificationRecord[];
+  create(userId: string, type: VerificationType, evidenceKey: string): Promise<VerificationRecord>;
+  listByUser(userId: string): Promise<VerificationRecord[]>;
+  findById(id: string): Promise<VerificationRecord | undefined>;
+  listAll(status?: VerificationStatus): Promise<VerificationRecord[]>;
   updateReview(
     id: string,
     reviewerId: string,
     decision: "verified" | "rejected",
     rejectionReason?: string | null,
-  ): VerificationRecord | undefined;
+  ): Promise<VerificationRecord | undefined>;
 }

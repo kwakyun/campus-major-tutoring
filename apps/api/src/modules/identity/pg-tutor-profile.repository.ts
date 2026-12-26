@@ -1,6 +1,6 @@
 import { Injectable, OnModuleInit } from "@nestjs/common";
 import { isUuid, toIsoString, toPgUuid } from "../../common/persistence/pg-id.util";
-import { enqueuePgWrite, flushPgWrites } from "../../common/persistence/pg-write-queue";
+import { flushPgWrites } from "../../common/persistence/pg-write-queue";
 import { PgPoolService } from "../../common/persistence/postgres";
 import type { ResettableForTest } from "../../common/resettable";
 import type {
@@ -16,7 +16,7 @@ type TutorProfileRow = {
   self_reported_major: string | null;
   self_reported_career_json: unknown;
   updated_at: Date | string;
-}
+};
 
 function parseCareer(raw: unknown): TutorCareerItem[] {
   if (!Array.isArray(raw)) return [];
@@ -40,7 +40,7 @@ function rowToRecord(row: TutorProfileRow): TutorProfileRecord {
 
 /**
  * 교육자 자기기재 프로필(tutor_profiles) PostgreSQL 어댑터.
- * 동기 포트 호환(hydrate + write-through)과 네이티브 async PG 메서드를 함께 제공한다.
+ * 모든 포트 메서드가 pool.isEnabled() 시 직접 await SQL을 수행한다.
  */
 @Injectable()
 export class PgTutorProfileRepository
@@ -82,8 +82,11 @@ export class PgTutorProfileRepository
     this.cache.clear();
   }
 
-  upsert(userId: string, input: UpsertTutorProfileRecordInput): TutorProfileRecord {
-    const existing = this.cache.get(userId);
+  async upsert(
+    userId: string,
+    input: UpsertTutorProfileRecordInput,
+  ): Promise<TutorProfileRecord> {
+    const existing = await this.findByUserId(userId);
     const record: TutorProfileRecord = {
       userId,
       selfReportedSchool: input.selfReportedSchool ?? existing?.selfReportedSchool ?? null,
@@ -93,17 +96,30 @@ export class PgTutorProfileRepository
         : existing?.selfReportedCareer.map((c) => ({ ...c })) ?? [],
       updatedAt: new Date().toISOString(),
     };
-    this.cache.set(userId, record);
-
-    enqueuePgWrite(this.pool, async () => {
+    if (this.pool.isEnabled()) {
       await this.persistUpsert(record);
-    });
-
+    }
+    this.cache.set(userId, record);
     return record;
   }
 
-  findByUserId(userId: string): TutorProfileRecord | undefined {
-    return this.cache.get(userId);
+  async findByUserId(userId: string): Promise<TutorProfileRecord | undefined> {
+    if (!this.pool.isEnabled() || !isUuid(userId)) {
+      return this.cache.get(userId);
+    }
+    const { rows } = await this.pool.query<TutorProfileRow>(
+      `SELECT user_id, self_reported_school, self_reported_major,
+              self_reported_career_json, updated_at
+         FROM tutor_profiles
+        WHERE user_id = $1
+        LIMIT 1`,
+      [toPgUuid(userId)],
+    );
+    const row = rows[0];
+    if (!row) return undefined;
+    const record = rowToRecord(row);
+    this.cache.set(record.userId, record);
+    return record;
   }
 
   private async persistUpsert(record: TutorProfileRecord): Promise<void> {
@@ -131,37 +147,10 @@ export class PgTutorProfileRepository
     userId: string,
     input: UpsertTutorProfileRecordInput,
   ): Promise<TutorProfileRecord> {
-    const existing = await this.findByUserIdAsync(userId);
-    const record: TutorProfileRecord = {
-      userId,
-      selfReportedSchool: input.selfReportedSchool ?? existing?.selfReportedSchool ?? null,
-      selfReportedMajor: input.selfReportedMajor ?? existing?.selfReportedMajor ?? null,
-      selfReportedCareer: input.selfReportedCareer
-        ? input.selfReportedCareer.map((c) => ({ ...c }))
-        : existing?.selfReportedCareer.map((c) => ({ ...c })) ?? [],
-      updatedAt: new Date().toISOString(),
-    };
-    await this.persistUpsert(record);
-    this.cache.set(userId, record);
-    return record;
+    return this.upsert(userId, input);
   }
 
   async findByUserIdAsync(userId: string): Promise<TutorProfileRecord | undefined> {
-    if (!isUuid(userId)) {
-      return this.cache.get(userId);
-    }
-    const { rows } = await this.pool.query<TutorProfileRow>(
-      `SELECT user_id, self_reported_school, self_reported_major,
-              self_reported_career_json, updated_at
-         FROM tutor_profiles
-        WHERE user_id = $1
-        LIMIT 1`,
-      [userId],
-    );
-    const row = rows[0];
-    if (!row) return undefined;
-    const record = rowToRecord(row);
-    this.cache.set(record.userId, record);
-    return record;
+    return this.findByUserId(userId);
   }
 }

@@ -28,7 +28,7 @@ export class ReviewsService {
       throw new DomainError("VALIDATION_ERROR", "별점은 1에서 5 사이의 정수여야 합니다.");
     }
 
-    const booking = this.bookings.requireParticipant(bookingId, user.userId);
+    const booking = await this.bookings.requireParticipant(bookingId, user.userId);
     if (booking.learnerId !== user.userId) {
       throw new DomainError("FORBIDDEN", "본인이 수강한 예약에 대해서만 후기를 작성할 수 있습니다.");
     }
@@ -40,7 +40,7 @@ export class ReviewsService {
       );
     }
 
-    const existing = this.reviews.findByBookingId(bookingId);
+    const existing = await this.reviews.findByBookingId(bookingId);
     if (existing) {
       throw new DomainError("CONDITION_NOT_MET", "이미 이 예약에 대한 후기를 작성했습니다.");
     }
@@ -71,22 +71,22 @@ export class ReviewsService {
     });
   }
 
-  listByCourse(courseId: string): ReviewRecord[] {
+  async listByCourse(courseId: string): Promise<ReviewRecord[]> {
     return this.reviews.listByCourse(courseId, false);
   }
 
-  listByTutor(tutorId: string): ReviewRecord[] {
+  async listByTutor(tutorId: string): Promise<ReviewRecord[]> {
     return this.reviews.listByTutor(tutorId, false);
   }
 
-  listByLearner(user: SessionUser): ReviewRecord[] {
+  async listByLearner(user: SessionUser): Promise<ReviewRecord[]> {
     if (!user.roles.includes("learner")) {
       throw new DomainError("FORBIDDEN", "학습자(learner) 역할이 필요합니다.");
     }
     return this.reviews.listByLearner(user.userId);
   }
 
-  listReceivedByTutor(user: SessionUser): ReviewRecord[] {
+  async listReceivedByTutor(user: SessionUser): Promise<ReviewRecord[]> {
     if (!user.roles.includes("tutor")) {
       throw new DomainError("FORBIDDEN", "튜터(tutor) 역할이 필요합니다.");
     }
@@ -94,21 +94,21 @@ export class ReviewsService {
   }
 
   /** Track F(AdminModule) 전용 전체 후기 목록 조회 */
-  listAllForAdmin(): ReviewRecord[] {
+  async listAllForAdmin(): Promise<ReviewRecord[]> {
     return this.reviews.listAllForAdmin();
   }
 
   /** Track F(AdminModule) 전용 후기 숨김/노출 제어 */
-  setVisibilityForAdmin(reviewId: string, isHidden: boolean): ReviewRecord {
-    const updated = this.reviews.updateVisibility(reviewId, isHidden);
+  async setVisibilityForAdmin(reviewId: string, isHidden: boolean): Promise<ReviewRecord> {
+    const updated = await this.reviews.updateVisibility(reviewId, isHidden);
     if (!updated) {
       throw new DomainError("NOT_FOUND", "후기를 찾을 수 없습니다.");
     }
     return updated;
   }
 
-  getTutorReviewStats(tutorId: string): TutorReviewStats {
-    const items = this.reviews.listByTutor(tutorId, false);
+  async getTutorReviewStats(tutorId: string): Promise<TutorReviewStats> {
+    const items = await this.reviews.listByTutor(tutorId, false);
     const reviewCount = items.length;
     if (reviewCount === 0) {
       return { tutorId, reviewCount: 0, averageRating: null };

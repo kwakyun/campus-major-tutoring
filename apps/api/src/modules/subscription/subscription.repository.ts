@@ -39,12 +39,12 @@ export class InMemorySubscriptionRepository implements SubscriptionRepositoryPor
     });
   }
 
-  findByTutorId(tutorId: string): SubscriptionRecord | undefined {
+  async findByTutorId(tutorId: string): Promise<SubscriptionRecord | undefined> {
     const found = this.records.get(tutorId);
     return found ? { ...found } : undefined;
   }
 
-  save(record: SubscriptionRecord): SubscriptionRecord {
+  async save(record: SubscriptionRecord): Promise<SubscriptionRecord> {
     const copy = { ...record };
     this.records.set(record.tutorId, copy);
     return { ...copy };

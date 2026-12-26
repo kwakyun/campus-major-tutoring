@@ -13,46 +13,46 @@ export class BookingRepository implements BookingRepositoryPort, ResettableForTe
     this.occupations = [];
   }
 
-  save(booking: BookingRecord): void {
+  async save(booking: BookingRecord): Promise<void> {
     this.bookings.set(booking.id, booking);
   }
 
-  findById(id: string): BookingRecord | undefined {
+  async findById(id: string): Promise<BookingRecord | undefined> {
     return this.bookings.get(id);
   }
 
   /** IMP-02-R9: 같은 협의방·같은 제안서로 이미 만든 예약. */
-  findByConversationAndProposal(
+  async findByConversationAndProposal(
     conversationId: string,
     proposalId: string,
-  ): BookingRecord | undefined {
+  ): Promise<BookingRecord | undefined> {
     for (const b of this.bookings.values()) {
       if (b.conversationId === conversationId && b.proposalId === proposalId) return b;
     }
     return undefined;
   }
 
-  listByUser(userId: string): BookingRecord[] {
+  async listByUser(userId: string): Promise<BookingRecord[]> {
     return [...this.bookings.values()]
       .filter((b) => b.learnerId === userId || b.tutorId === userId)
       .sort((a, b) => new Date(a.scheduledStart).getTime() - new Date(b.scheduledStart).getTime());
   }
 
-  listAll(): BookingRecord[] {
+  async listAll(): Promise<BookingRecord[]> {
     return [...this.bookings.values()].sort(
       (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
     );
   }
 
-  listOccupationsByTutor(tutorId: string): TimeSlotOccupation[] {
+  async listOccupationsByTutor(tutorId: string): Promise<TimeSlotOccupation[]> {
     return this.occupations.filter((o) => o.tutorId === tutorId);
   }
 
-  addOccupation(occupation: TimeSlotOccupation): void {
+  async addOccupation(occupation: TimeSlotOccupation): Promise<void> {
     this.occupations.push(occupation);
   }
 
-  releaseOccupationByBooking(bookingId: string): void {
+  async releaseOccupationByBooking(bookingId: string): Promise<void> {
     this.occupations = this.occupations.filter((o) => o.bookingId !== bookingId);
   }
 }

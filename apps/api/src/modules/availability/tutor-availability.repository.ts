@@ -3,6 +3,7 @@ import { intervalsOverlap, mergeOverlappingIntervals, type TimeInterval } from "
 import { DomainError } from "../../common/errors";
 import { ResettableForTest } from "../../common/resettable";
 import { TimeWindow } from "../course/course.types";
+import type { TutorAvailabilityRepositoryPort } from "./tutor-availability.repository.port";
 
 /**
  * 교육자 가능 시간 저장소.
@@ -35,7 +36,9 @@ const SEED_WINDOWS: Record<string, TimeWindow[]> = {
 };
 
 @Injectable()
-export class TutorAvailabilityRepository implements ResettableForTest {
+export class TutorAvailabilityRepository
+  implements TutorAvailabilityRepositoryPort, ResettableForTest
+{
   private windowsByTutor = new Map<string, TimeWindow[]>();
 
   constructor() {
@@ -49,7 +52,7 @@ export class TutorAvailabilityRepository implements ResettableForTest {
   }
 
   /** 겹치거나 맞닿은 구간을 병합해서 저장한다. 입력 문자열(시간대 표기 포함)은 그대로 보존한다. */
-  setWindows(tutorId: string, windows: TimeWindow[]): TimeWindow[] {
+  async setWindows(tutorId: string, windows: TimeWindow[]): Promise<TimeWindow[]> {
     for (const w of windows) {
       if (!isValidWindow(w)) {
         throw new DomainError("VALIDATION_ERROR", `잘못된 시간 구간입니다: ${w.start} ~ ${w.end}`);
@@ -71,14 +74,15 @@ export class TutorAvailabilityRepository implements ResettableForTest {
     return merged;
   }
 
-  getWindows(tutorId: string): TimeWindow[] {
+  async getWindows(tutorId: string): Promise<TimeWindow[]> {
     return this.windowsByTutor.get(tutorId) ?? [];
   }
 
   /** 특정 시간대와 겹치는 가능 시간이 있는지. 잘못된 구간은 겹치지 않는 것으로 본다. */
-  hasAvailabilityOverlapping(tutorId: string, window: TimeWindow): boolean {
+  async hasAvailabilityOverlapping(tutorId: string, window: TimeWindow): Promise<boolean> {
     if (!isValidWindow(window)) return false;
     const target = toInterval(window);
-    return this.getWindows(tutorId).some((w) => intervalsOverlap(toInterval(w), target));
+    const windows = await this.getWindows(tutorId);
+    return windows.some((w) => intervalsOverlap(toInterval(w), target));
   }
 }

@@ -42,21 +42,21 @@ export class BookingService {
    * 최종 합의된 제안서로 예약과 납부 의무를 만든다.
    * created=false면 같은 협의방·제안서로 이미 만든 예약을 그대로 돌려준 것이다(IMP-02-R9).
    */
-  createBooking(
+  async createBooking(
     conversationId: string,
     proposalId: string,
     requestedByUserId: string,
-  ): { created: boolean; response: CreateBookingResponse } {
-    const conv = this.negotiation.requireParticipant(conversationId, requestedByUserId);
+  ): Promise<{ created: boolean; response: CreateBookingResponse }> {
+    const conv = await this.negotiation.requireParticipant(conversationId, requestedByUserId);
 
-    const existing = this.bookings.findByConversationAndProposal(conversationId, proposalId);
+    const existing = await this.bookings.findByConversationAndProposal(conversationId, proposalId);
     if (existing) {
-      const obligation = this.billing.getObligationByBooking(existing.id);
+      const obligation = await this.billing.getObligationByBooking(existing.id);
       if (!obligation) throw new Error(`납부 의무가 없는 예약입니다: ${existing.id}`);
       return { created: false, response: { booking: existing, obligation } };
     }
 
-    const proposal = this.negotiation.findProposal(proposalId);
+    const proposal = await this.negotiation.findProposal(proposalId);
     if (!proposal || proposal.conversationId !== conversationId) {
       throw new DomainError("NOT_FOUND", "제안서를 찾을 수 없습니다.");
     }
@@ -70,58 +70,7 @@ export class BookingService {
       );
     }
 
-    // IMP-04 & V3 1:N 그룹 정원 검증:
-    // - 타 수업 또는 비동일·어긋나게 겹치는 시간 점유 -> 409 SCHEDULE_CONFLICT
-    // - 동일 courseId + 정확히 같은 [scheduledStart, scheduledEnd) 슬롯:
-    //   * 동일 학습자 중복 예약 -> 409 CONDITION_NOT_MET
-    //   * 1:1(capacity <= 1) 수업 타 학습자 충돌 -> 409 SCHEDULE_CONFLICT
-    //   * 1:N(capacity > 1) 그룹 수업 정원 초과 -> 409 CONDITION_NOT_MET
-    //   * 정원 미만 -> 동시 예약 허용
-    const capacity = this.courses?.getCourseCapacity(conv.courseId) ?? 1;
-    const requested = interval(proposal.scheduledStart, proposal.scheduledEnd);
-    const requestedStartMs = requested.startAt.getTime();
-    const requestedEndMs = requested.endAt.getTime();
-    const tutorOccupations = this.bookings.listOccupationsByTutor(conv.tutorId);
-
-    const sameSlotOccupations = [];
-    const otherOccupations = [];
-    for (const occ of tutorOccupations) {
-      if (
-        occ.courseId === conv.courseId &&
-        Date.parse(occ.start) === requestedStartMs &&
-        Date.parse(occ.end) === requestedEndMs
-      ) {
-        sameSlotOccupations.push(occ);
-      } else {
-        otherOccupations.push(occ);
-      }
-    }
-
-    const hasOtherConflict = otherOccupations.some((occ) =>
-      intervalsOverlap(interval(occ.start, occ.end), requested),
-    );
-    if (hasOtherConflict) {
-      throw new DomainError(
-        "SCHEDULE_CONFLICT",
-        "교육자의 해당 시간대에 이미 다른 예약이 확정되어 있어 시간을 점유할 수 없습니다.",
-      );
-    }
-
-    if (sameSlotOccupations.some((occ) => occ.learnerId === conv.learnerId)) {
-      throw new DomainError("CONDITION_NOT_MET", "이미 해당 회차에 예약한 학습자입니다.");
-    }
-
-    if (capacity <= 1 && sameSlotOccupations.length >= 1) {
-      throw new DomainError(
-        "SCHEDULE_CONFLICT",
-        "교육자의 해당 시간대에 이미 다른 예약이 확정되어 있어 시간을 점유할 수 없습니다.",
-      );
-    }
-
-    if (sameSlotOccupations.length >= capacity) {
-      throw new DomainError("CONDITION_NOT_MET", `수업 정원(${capacity}명)이 모두 마감되었습니다.`);
-    }
-
+    const capacity = this.courses ? await this.courses.getCourseCapacity(conv.courseId) : 1;
     const now = new Date().toISOString();
     const booking: BookingRecord = {
       id: `bk-${randomUUID()}`,
@@ -140,45 +89,105 @@ export class BookingService {
       createdAt: now,
       updatedAt: now,
     };
-    this.bookings.save(booking);
-    this.bookings.addOccupation({
-      id: `occ-${randomUUID()}`,
-      tutorId: conv.tutorId,
-      courseId: conv.courseId,
-      learnerId: conv.learnerId,
-      bookingId: booking.id,
-      start: proposal.scheduledStart,
-      end: proposal.scheduledEnd,
-    });
-    const obligation = this.billing.createPaymentObligation({
-      bookingId: booking.id,
-      learnerId: conv.learnerId,
-      tutorId: conv.tutorId,
-      agreedPriceAmount: proposal.agreedPriceAmount,
-    });
 
-    // IMP-05: 협의방 상태 변경은 negotiation 모듈이 이벤트를 받아 스스로 한다.
-    const event: BookingCreatedEvent = {
-      eventType: "BookingCreated",
-      eventId: randomUUID(),
-      occurredAt: now,
-      bookingId: booking.id,
-      conversationId,
-      proposalId,
-      tutorId: conv.tutorId,
-      learnerId: conv.learnerId,
-      scheduledStart: booking.scheduledStart,
-      scheduledEnd: booking.scheduledEnd,
-      agreedPriceAmount: booking.agreedPriceAmount,
-    };
-    this.events.publish(event);
-    this.logger.log(`[BookingCreated] ${booking.id} (obligation ${obligation.id})`);
+    return this.uow.runInTransaction(async () => {
+      if (this.bookings.reserveSlotAndSaveBooking) {
+        // PG 어댑터(및 원자적 예약 지원 저장소)는 pg_advisory_xact_lock + FOR UPDATE로 정원·중복·충돌을 원자적으로 검증한다.
+        await this.bookings.reserveSlotAndSaveBooking(booking, capacity);
+      } else {
+        // IMP-04 & V3 1:N 그룹 정원 검증:
+        // - 타 수업 또는 비동일·어긋나게 겹치는 시간 점유 -> 409 SCHEDULE_CONFLICT
+        // - 동일 courseId + 정확히 같은 [scheduledStart, scheduledEnd) 슬롯:
+        //   * 동일 학습자 중복 예약 -> 409 CONDITION_NOT_MET
+        //   * 1:1(capacity <= 1) 수업 타 학습자 충돌 -> 409 SCHEDULE_CONFLICT
+        //   * 1:N(capacity > 1) 그룹 수업 정원 초과 -> 409 CONDITION_NOT_MET
+        //   * 정원 미만 -> 동시 예약 허용
+        const requested = interval(proposal.scheduledStart, proposal.scheduledEnd);
+        const requestedStartMs = requested.startAt.getTime();
+        const requestedEndMs = requested.endAt.getTime();
+        const tutorOccupations = await this.bookings.listOccupationsByTutor(conv.tutorId);
 
-    return { created: true, response: { booking, obligation } };
+        const sameSlotOccupations = [];
+        const otherOccupations = [];
+        for (const occ of tutorOccupations) {
+          if (
+            occ.courseId === conv.courseId &&
+            Date.parse(occ.start) === requestedStartMs &&
+            Date.parse(occ.end) === requestedEndMs
+          ) {
+            sameSlotOccupations.push(occ);
+          } else {
+            otherOccupations.push(occ);
+          }
+        }
+
+        const hasOtherConflict = otherOccupations.some((occ) =>
+          intervalsOverlap(interval(occ.start, occ.end), requested),
+        );
+        if (hasOtherConflict) {
+          throw new DomainError(
+            "SCHEDULE_CONFLICT",
+            "교육자의 해당 시간대에 이미 다른 예약이 확정되어 있어 시간을 점유할 수 없습니다.",
+          );
+        }
+
+        if (sameSlotOccupations.some((occ) => occ.learnerId === conv.learnerId)) {
+          throw new DomainError("CONDITION_NOT_MET", "이미 해당 회차에 예약한 학습자입니다.");
+        }
+
+        if (capacity <= 1 && sameSlotOccupations.length >= 1) {
+          throw new DomainError(
+            "SCHEDULE_CONFLICT",
+            "교육자의 해당 시간대에 이미 다른 예약이 확정되어 있어 시간을 점유할 수 없습니다.",
+          );
+        }
+
+        if (sameSlotOccupations.length >= capacity) {
+          throw new DomainError("CONDITION_NOT_MET", `수업 정원(${capacity}명)이 모두 마감되었습니다.`);
+        }
+
+        await this.bookings.save(booking);
+        await this.bookings.addOccupation({
+          id: `occ-${randomUUID()}`,
+          tutorId: conv.tutorId,
+          courseId: conv.courseId,
+          learnerId: conv.learnerId,
+          bookingId: booking.id,
+          start: proposal.scheduledStart,
+          end: proposal.scheduledEnd,
+        });
+      }
+
+      const obligation = await this.billing.createPaymentObligation({
+        bookingId: booking.id,
+        learnerId: conv.learnerId,
+        tutorId: conv.tutorId,
+        agreedPriceAmount: proposal.agreedPriceAmount,
+      });
+
+      // IMP-05-R3: 협의방 상태 변경은 negotiation 모듈이 이벤트를 받아 응답 전 완료한다.
+      const event: BookingCreatedEvent = {
+        eventType: "BookingCreated",
+        eventId: randomUUID(),
+        occurredAt: now,
+        bookingId: booking.id,
+        conversationId,
+        proposalId,
+        tutorId: conv.tutorId,
+        learnerId: conv.learnerId,
+        scheduledStart: booking.scheduledStart,
+        scheduledEnd: booking.scheduledEnd,
+        agreedPriceAmount: booking.agreedPriceAmount,
+      };
+      await this.events.publish(event);
+      this.logger.log(`[BookingCreated] ${booking.id} (obligation ${obligation.id})`);
+
+      return { created: true, response: { booking, obligation } };
+    });
   }
 
-  requireParticipant(bookingId: string, userId: string): BookingRecord {
-    const booking = this.bookings.findById(bookingId);
+  async requireParticipant(bookingId: string, userId: string): Promise<BookingRecord> {
+    const booking = await this.bookings.findById(bookingId);
     if (!booking) throw new DomainError("NOT_FOUND", "예약을 찾을 수 없습니다.");
     if (booking.learnerId !== userId && booking.tutorId !== userId) {
       throw new DomainError("FORBIDDEN", "본인이 참여한 예약만 조회할 수 있습니다.");
@@ -186,21 +195,27 @@ export class BookingService {
     return booking;
   }
 
-  getBookingDetail(bookingId: string, userId: string): BookingDetailResponse {
-    const booking = this.requireParticipant(bookingId, userId);
-    const obligation = this.billing.getObligationByBooking(bookingId) ?? null;
-    const latestTransaction = this.billing.getLatestTransactionByBooking(bookingId) ?? null;
-    return { booking, obligation, latestTransaction };
+  async getBookingDetail(bookingId: string, userId: string): Promise<BookingDetailResponse> {
+    const booking = await this.requireParticipant(bookingId, userId);
+    const [obligation, latestTransaction] = await Promise.all([
+      this.billing.getObligationByBooking(bookingId),
+      this.billing.getLatestTransactionByBooking(bookingId),
+    ]);
+    return {
+      booking,
+      obligation: obligation ?? null,
+      latestTransaction: latestTransaction ?? null,
+    };
   }
 
   /**
    * Track E(ReviewsService) 등 외부 모듈에서 후기 자격 검증을 위해 사용하는 읽기 전용 조회 메서드.
    */
-  getBookingForReview(bookingId: string): BookingRecord | undefined {
+  async getBookingForReview(bookingId: string): Promise<BookingRecord | undefined> {
     return this.bookings.findById(bookingId);
   }
 
-  listBookingsByUser(userId: string): BookingRecord[] {
+  async listBookingsByUser(userId: string): Promise<BookingRecord[]> {
     return this.bookings.listByUser(userId);
   }
 
@@ -213,7 +228,7 @@ export class BookingService {
     input: PayBookingInput = {},
     idempotencyKey?: string,
   ): Promise<BookingDetailResponse> {
-    const b = this.requireParticipant(bookingId, requestedByUserId);
+    const b = await this.requireParticipant(bookingId, requestedByUserId);
     if (b.learnerId !== requestedByUserId) {
       throw new DomainError("FORBIDDEN", "예약한 학습자만 결제를 진행할 수 있습니다.");
     }
@@ -240,12 +255,12 @@ export class BookingService {
     };
 
     if (trimmedKey) {
-      const cached = this.idempotency.checkExisting(
+      const cached = (await this.idempotency.checkExistingAsync(
         requestedByUserId,
         `booking-pay:${bookingId}`,
         trimmedKey,
         idempotencyBody,
-      ) as BookingDetailResponse | null;
+      )) as BookingDetailResponse | null;
       if (cached) {
         return cached;
       }
@@ -274,7 +289,7 @@ export class BookingService {
       b.paidAt = transaction.createdAt;
       b.freelancerNoticeAccepted = true;
       b.updatedAt = transaction.createdAt;
-      this.bookings.save(b);
+      await this.bookings.save(b);
 
       return {
         booking: b,
@@ -284,7 +299,7 @@ export class BookingService {
     });
 
     if (trimmedKey) {
-      this.idempotency.save(
+      await this.idempotency.saveAsync(
         requestedByUserId,
         `booking-pay:${bookingId}`,
         trimmedKey,
@@ -303,7 +318,7 @@ export class BookingService {
     bookingId: string,
     requestedByUserId: string,
   ): Promise<BookingDetailResponse> {
-    const b = this.requireParticipant(bookingId, requestedByUserId);
+    const b = await this.requireParticipant(bookingId, requestedByUserId);
 
     if (b.status === "completed") {
       return this.getBookingDetail(bookingId, requestedByUserId);
@@ -318,7 +333,7 @@ export class BookingService {
       b.status = "completed";
       b.completedAt = now;
       b.updatedAt = now;
-      this.bookings.save(b);
+      await this.bookings.save(b);
 
       this.logger.log(`[BookingCompleted] ${bookingId} by ${requestedByUserId}`);
       return {
@@ -337,7 +352,7 @@ export class BookingService {
     requestedByUserId: string,
     reason?: string,
   ): Promise<BookingDetailResponse> {
-    const b = this.requireParticipant(bookingId, requestedByUserId);
+    const b = await this.requireParticipant(bookingId, requestedByUserId);
 
     if (b.status === "canceled") {
       return this.getBookingDetail(bookingId, requestedByUserId);
@@ -348,14 +363,14 @@ export class BookingService {
 
     return this.uow.runInTransaction(async () => {
       const { obligation, transaction } = await this.billing.refundEscrow(bookingId, reason);
-      this.bookings.releaseOccupationByBooking(bookingId);
+      await this.bookings.releaseOccupationByBooking(bookingId);
 
       const now = new Date().toISOString();
       b.status = "canceled";
       b.canceledAt = now;
       b.cancelReason = reason?.trim() || undefined;
       b.updatedAt = now;
-      this.bookings.save(b);
+      await this.bookings.save(b);
 
       this.logger.log(`[BookingCanceled] ${bookingId} by ${requestedByUserId}`);
       return {

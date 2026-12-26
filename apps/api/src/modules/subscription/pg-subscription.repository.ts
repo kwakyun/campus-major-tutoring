@@ -1,7 +1,7 @@
 import { Injectable, OnModuleInit } from "@nestjs/common";
 import { randomUUID } from "node:crypto";
 import { isUuid, toIsoOrNull, toPgUuid } from "../../common/persistence/pg-id.util";
-import { enqueuePgWrite, flushPgWrites } from "../../common/persistence/pg-write-queue";
+import { flushPgWrites } from "../../common/persistence/pg-write-queue";
 import { PgPoolService } from "../../common/persistence/postgres";
 import type { ResettableForTest } from "../../common/resettable";
 import type {
@@ -79,19 +79,33 @@ export class PgSubscriptionRepository
     this.records.clear();
   }
 
-  findByTutorId(tutorId: string): SubscriptionRecord | undefined {
-    const found = this.records.get(tutorId);
-    return found ? { ...found } : undefined;
+  async findByTutorId(tutorId: string): Promise<SubscriptionRecord | undefined> {
+    if (!this.pool.isEnabled() || !isUuid(tutorId)) {
+      const found = this.records.get(tutorId);
+      return found ? { ...found } : undefined;
+    }
+    const { rows } = await this.pool.query<SubscriptionRow>(
+      `SELECT user_id, plan_code, status, monthly_price_krw,
+              current_period_start, current_period_end, receipt_no
+         FROM tutor_subscriptions
+        WHERE user_id = $1
+        ORDER BY seq DESC
+        LIMIT 1`,
+      [toPgUuid(tutorId)],
+    );
+    const row = rows[0];
+    if (!row) return undefined;
+    const rec = rowToRecord(row);
+    this.records.set(rec.tutorId, rec);
+    return { ...rec };
   }
 
-  save(record: SubscriptionRecord): SubscriptionRecord {
+  async save(record: SubscriptionRecord): Promise<SubscriptionRecord> {
     const copy = { ...record };
-    this.records.set(copy.tutorId, copy);
-
-    enqueuePgWrite(this.pool, async () => {
+    if (this.pool.isEnabled()) {
       await this.persistSave(copy);
-    });
-
+    }
+    this.records.set(copy.tutorId, copy);
     return { ...copy };
   }
 
@@ -115,26 +129,10 @@ export class PgSubscriptionRepository
   }
 
   async saveAsync(record: SubscriptionRecord): Promise<SubscriptionRecord> {
-    await this.persistSave(record);
-    this.records.set(record.tutorId, { ...record });
-    return { ...record };
+    return this.save(record);
   }
 
   async findByTutorIdAsync(tutorId: string): Promise<SubscriptionRecord | undefined> {
-    if (!isUuid(tutorId)) return this.findByTutorId(tutorId);
-    const { rows } = await this.pool.query<SubscriptionRow>(
-      `SELECT user_id, plan_code, status, monthly_price_krw,
-              current_period_start, current_period_end, receipt_no
-         FROM tutor_subscriptions
-        WHERE user_id = $1
-        ORDER BY seq DESC
-        LIMIT 1`,
-      [tutorId],
-    );
-    const row = rows[0];
-    if (!row) return undefined;
-    const rec = rowToRecord(row);
-    this.records.set(rec.tutorId, rec);
-    return { ...rec };
+    return this.findByTutorId(tutorId);
   }
 }

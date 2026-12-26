@@ -12,24 +12,24 @@ export class TutorProfileController {
 
   @Post("tutor/profile")
   @UseGuards(SessionGuard)
-  upsert(@CurrentUser() user: SessionUser, @Body() body: UpsertTutorProfileInput) {
+  async upsert(@CurrentUser() user: SessionUser, @Body() body: UpsertTutorProfileInput) {
     return this.profiles.upsert(user, body);
   }
 
   @Get("tutor/tier")
   @UseGuards(SessionGuard, RolesGuard)
   @RequireRoles("tutor")
-  getMyTier(@CurrentUser() user: SessionUser): TutorTierSummary {
+  async getMyTier(@CurrentUser() user: SessionUser): Promise<TutorTierSummary> {
     return this.profiles.getMyTier(user.userId);
   }
 
   @Get("tutors")
-  listPublicSummaries(@Query("ids") ids?: string) {
+  async listPublicSummaries(@Query("ids") ids?: string) {
     return this.profiles.listPublicSummaries(ids);
   }
 
   @Get("tutors/:id")
-  getPublicProfile(@Param("id") id: string) {
+  async getPublicProfile(@Param("id") id: string) {
     return this.profiles.getPublicProfile(id);
   }
 }

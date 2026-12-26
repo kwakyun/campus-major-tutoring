@@ -126,14 +126,18 @@ export class DemandInsightsService {
     private readonly reference: ReferenceService,
   ) {}
 
-  getInsights(lifeZoneId?: string, now: Date = new Date()): DemandInsightList {
+  async getInsights(lifeZoneId?: string, now: Date = new Date()): Promise<DemandInsightList> {
     const normalizedZone = lifeZoneId?.trim() || undefined;
     if (normalizedZone) {
       this.reference.requireLifeZone(normalizedZone);
     }
 
     const cutoffMs = now.getTime() - DEMAND_WINDOW_DAYS * 24 * 60 * 60 * 1000;
-    const allRequests = this.matching.listRequestsForAdmin();
+    const [allRequests, allWaitlists, openCourses] = await Promise.all([
+      this.matching.listRequestsForAdmin(),
+      this.matching.listWaitlistForAdmin(),
+      this.collectAllPublicCourses(normalizedZone),
+    ]);
     const recentRequests = allRequests.filter((req) => {
       if (req.status === "withdrawn") return false;
       if (normalizedZone && req.lifeZoneId !== normalizedZone) return false;
@@ -141,9 +145,9 @@ export class DemandInsightsService {
       return Number.isFinite(createdMs) && createdMs >= cutoffMs;
     });
 
-    const activeWaitlists = this.matching
-      .listWaitlistForAdmin()
-      .filter((w) => w.status === "open" || w.status === "notified");
+    const activeWaitlists = allWaitlists.filter(
+      (w) => w.status === "open" || w.status === "notified",
+    );
     const waitlistByRequestId = new Map<string, number>();
     for (const entry of activeWaitlists) {
       waitlistByRequestId.set(
@@ -152,7 +156,6 @@ export class DemandInsightsService {
       );
     }
 
-    const openCourses = this.collectAllPublicCourses(normalizedZone);
     const subjectNameById = new Map(
       this.reference.listSubjects().map((s) => [s.id, s.name]),
     );
@@ -326,12 +329,12 @@ export class DemandInsightsService {
     };
   }
 
-  private collectAllPublicCourses(lifeZoneId?: string): CourseRecord[] {
+  private async collectAllPublicCourses(lifeZoneId?: string): Promise<CourseRecord[]> {
     const collected: CourseRecord[] = [];
     let cursor: string | undefined;
 
     for (let page = 0; page < 10; page += 1) {
-      const res = this.courses.listPublic({
+      const res = await this.courses.listPublic({
         lifeZoneId,
         cursor,
         limit: 50,

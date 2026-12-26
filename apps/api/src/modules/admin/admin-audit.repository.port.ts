@@ -25,7 +25,7 @@ export const ADMIN_AUDIT_REPOSITORY = Symbol("ADMIN_AUDIT_REPOSITORY");
  * course_review_audits 및 운영 감사 이력을 Postgres 어댑터로 교체 가능하게 분리한다.
  */
 export interface AdminAuditRepositoryPort {
-  record(input: CreateAdminAuditInput): AdminAuditRecord;
-  listAll(): AdminAuditRecord[];
-  listByTarget(targetId: string): AdminAuditRecord[];
+  record(input: CreateAdminAuditInput): Promise<AdminAuditRecord>;
+  listAll(): Promise<AdminAuditRecord[]>;
+  listByTarget(targetId: string): Promise<AdminAuditRecord[]>;
 }

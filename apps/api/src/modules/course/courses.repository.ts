@@ -478,7 +478,7 @@ export class CoursesRepository implements CoursesRepositoryPort, ResettableForTe
     }
   }
 
-  create(tutorId: string, input: CreateCourseInput): CourseRecord {
+  async create(tutorId: string, input: CreateCourseInput): Promise<CourseRecord> {
     const now = new Date().toISOString();
     const capacity = input.capacity ?? 1;
     const record: CourseRecord = {
@@ -526,12 +526,12 @@ export class CoursesRepository implements CoursesRepositoryPort, ResettableForTe
     return record;
   }
 
-  findById(id: string): CourseRecord | undefined {
+  async findById(id: string): Promise<CourseRecord | undefined> {
     return this.courses.get(id);
   }
 
   /** 소유자 검사는 호출자(컨트롤러)가 아니라 여기서 강제해 검사 누락을 막는다. */
-  requireOwned(id: string, tutorId: string): CourseRecord {
+  async requireOwned(id: string, tutorId: string): Promise<CourseRecord> {
     const record = this.courses.get(id);
     if (!record) throw new DomainError("NOT_FOUND", "수업을 찾을 수 없습니다.");
     if (record.tutorId !== tutorId) {
@@ -592,7 +592,7 @@ export class CoursesRepository implements CoursesRepositoryPort, ResettableForTe
     return score;
   }
 
-  listPublic(filter: ListPublicCoursesFilter): PublicCoursePage {
+  async listPublic(filter: ListPublicCoursesFilter): Promise<PublicCoursePage> {
     validateListPublicFilter(filter);
 
     const limit = filter.limit && filter.limit > 0 ? Math.min(filter.limit, 50) : 20;
@@ -644,11 +644,11 @@ export class CoursesRepository implements CoursesRepositoryPort, ResettableForTe
     return { items: page, nextCursor };
   }
 
-  listByTutor(tutorId: string): CourseRecord[] {
+  async listByTutor(tutorId: string): Promise<CourseRecord[]> {
     return [...this.courses.values()].filter((c) => c.tutorId === tutorId);
   }
 
-  listAll(status?: CourseStatus): CourseRecord[] {
+  async listAll(status?: CourseStatus): Promise<CourseRecord[]> {
     const all = [...this.courses.values()];
     if (status) {
       return all.filter((c) => c.status === status);
@@ -656,7 +656,11 @@ export class CoursesRepository implements CoursesRepositoryPort, ResettableForTe
     return all;
   }
 
-  adminReview(id: string, decision: "approve" | "reject", reason?: string): CourseRecord {
+  async adminReview(
+    id: string,
+    decision: "approve" | "reject",
+    reason?: string,
+  ): Promise<CourseRecord> {
     const record = this.courses.get(id);
     if (!record) {
       throw new DomainError("NOT_FOUND", "수업을 찾을 수 없습니다.");
@@ -674,8 +678,8 @@ export class CoursesRepository implements CoursesRepositoryPort, ResettableForTe
     return record;
   }
 
-  update(id: string, tutorId: string, patch: UpdateCourseInput): CourseRecord {
-    const record = this.requireOwned(id, tutorId);
+  async update(id: string, tutorId: string, patch: UpdateCourseInput): Promise<CourseRecord> {
+    const record = await this.requireOwned(id, tutorId);
 
     if (patch.status && patch.status !== record.status) {
       const allowed = COURSE_STATUS_TRANSITIONS[record.status];
@@ -723,12 +727,12 @@ export class CoursesRepository implements CoursesRepositoryPort, ResettableForTe
    * (data-model.md §6, openapi.yaml `/tutor/courses/{courseId}/versions` 403 사례).
    * 새 버전은 대상 course(courseId)에 추가되며, clonedFromCourseId로 계보를 남긴다.
    */
-  cloneVersion(
+  async cloneVersion(
     targetCourseId: string,
     tutorId: string,
     clonedFromCourseId: string | null,
-  ): CurriculumVersionRecord {
-    const target = this.requireOwned(targetCourseId, tutorId);
+  ): Promise<CurriculumVersionRecord> {
+    const target = await this.requireOwned(targetCourseId, tutorId);
 
     let snapshot: Record<string, unknown> = {
       learningGoal: target.learningGoal,
@@ -739,7 +743,7 @@ export class CoursesRepository implements CoursesRepositoryPort, ResettableForTe
     if (clonedFromCourseId) {
       // 타인의 course를 원본으로 지정하는 시도는 여기서 차단한다 — FK만으로는
       // 막을 수 없어 서비스 계층 검사가 필요하다는 db/migrations/0002 주석과 일치.
-      const source = this.requireOwned(clonedFromCourseId, tutorId);
+      const source = await this.requireOwned(clonedFromCourseId, tutorId);
       snapshot = {
         learningGoal: source.learningGoal,
         unitBreakdown: source.unitBreakdown,
@@ -763,7 +767,7 @@ export class CoursesRepository implements CoursesRepositoryPort, ResettableForTe
     return record;
   }
 
-  listVersions(courseId: string): CurriculumVersionRecord[] {
+  async listVersions(courseId: string): Promise<CurriculumVersionRecord[]> {
     return this.curriculumVersions.filter((v) => v.courseId === courseId);
   }
 }

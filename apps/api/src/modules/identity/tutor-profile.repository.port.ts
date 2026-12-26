@@ -18,8 +18,8 @@ export interface UpsertTutorProfileRecordInput {
 }
 
 export interface TutorProfileRepositoryPort {
-  upsert(userId: string, input: UpsertTutorProfileRecordInput): TutorProfileRecord;
-  findByUserId(userId: string): TutorProfileRecord | undefined;
+  upsert(userId: string, input: UpsertTutorProfileRecordInput): Promise<TutorProfileRecord>;
+  findByUserId(userId: string): Promise<TutorProfileRecord | undefined>;
 }
 
 export const TUTOR_PROFILE_REPOSITORY = Symbol("TUTOR_PROFILE_REPOSITORY");

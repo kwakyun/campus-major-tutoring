@@ -228,7 +228,7 @@ describe("V4 W2-F 시즌 배지 원장 통합 검증 (정책·집계·어뷰징�
     expect(distTotal).toBe(bundle.snapshot.totalEligible);
   });
 
-  it("V4F-W2F-02 shadow 모드: 활동 튜터 30명 미만이면 rehearsal=true 강제 및 공개 배지 API items=[]", () => {
+  it("V4F-W2F-02 shadow 모드: 활동 튜터 30명 미만이면 rehearsal=true 강제 및 공개 배지 API items=[]", async () => {
     const repo = new BadgeLedgerRepository();
     const anchor = new SeasonMerkleAnchorAdapter({ mode: "dry-run" });
     const service = new BadgeLedgerService(repo, anchor);
@@ -245,7 +245,7 @@ describe("V4 W2-F 시즌 배지 원장 통합 검증 (정책·집계·어뷰징�
         }),
     );
 
-    const snapshot = service.computeAndSaveSnapshot("2027-S1", "badge-admin-1", {
+    const snapshot = await service.computeAndSaveSnapshot("2027-S1", "badge-admin-1", {
       rehearsal: false, // false로 요청해도 30명 미만이면 shadow 강제
       activitiesOverride: bookings,
     });
