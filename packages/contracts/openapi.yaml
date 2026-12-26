@@ -1292,7 +1292,6 @@ paths:
               schema: { $ref: '#/components/schemas/Error' }
   /tutor/demand-insights:
     get:
-      x-status: planned
       x-milestone: V4-W2-E
       summary: Pro 튜터용 수요 기반 개설 추천 클러스터 조회(무료 403)
       parameters:
@@ -1308,7 +1307,6 @@ paths:
         "403": { $ref: '#/components/responses/Forbidden' }
   /tutor/ai-usage:
     get:
-      x-status: planned
       x-milestone: V4-W2-E
       summary: 로그인한 튜터 본인의 월간 AI 사용량 및 쿼터 요약 조회
       responses:
@@ -1319,7 +1317,6 @@ paths:
         "403": { $ref: '#/components/responses/Forbidden' }
   /tutor/courses/{id}/textbook-pdf:
     post:
-      x-status: planned
       x-milestone: M7
       summary: Pro 월구독 튜터용 커리큘럼 기반 AI PDF 교재 생성
       parameters:
@@ -1360,7 +1357,6 @@ paths:
               schema: { $ref: '#/components/schemas/Error' }
   /tutor/courses/{id}/textbook-pdf/{exportId}:
     get:
-      x-status: planned
       x-milestone: V4-W2-E
       summary: 교재 PDF 생성 작업 상태 조회(소유 튜터)
       parameters:
@@ -1385,7 +1381,6 @@ paths:
               schema: { $ref: '#/components/schemas/Error' }
   /tutor/courses/{id}/textbook-pdf/{exportId}/download:
     get:
-      x-status: planned
       x-milestone: V4-W2-E
       summary: 생성 완료된 교재 PDF 파일 다운로드(소유 튜터)
       parameters:

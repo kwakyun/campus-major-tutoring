@@ -22,7 +22,7 @@ export class CurriculumAiController {
   @Post("draft")
   @HttpCode(200)
   @UseGuards(SessionGuard)
-  generateDraft(
+  async generateDraft(
     @CurrentUser() user: SessionUser,
     @Body()
     body: {
@@ -46,6 +46,7 @@ export class CurriculumAiController {
     if (body.subjectId) this.reference.requireSubject(body.subjectId);
 
     return this.drafts.generateDraft({
+      tutorId: user.userId,
       topic: body.topic,
       category: body.category,
       subjectId: body.subjectId,
