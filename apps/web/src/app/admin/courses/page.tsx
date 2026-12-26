@@ -81,7 +81,7 @@ export default function AdminCoursesPage() {
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: "20px" }}>
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: "12px" }}>
-        <h2 style={{ margin: 0, fontSize: "1.35rem", fontWeight: 800, color: "var(--charcoal-deep)" }}>
+        <h2 style={{ margin: 0, fontSize: "1.35rem", fontWeight: 700, color: "var(--ink)" }}>
           튜터 개설 수업 공개 심사
         </h2>
         <div className="cmt-tabs" role="tablist" aria-label="수업 상태 필터">
@@ -122,15 +122,15 @@ export default function AdminCoursesPage() {
                 <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", flexWrap: "wrap", gap: "12px" }}>
                   <div style={{ display: "flex", flexDirection: "column", gap: "6px", flex: 1 }}>
                     <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
-                      <span style={{ fontWeight: 800, fontSize: "1.05rem", color: "var(--charcoal-deep)" }}>
+                      <span style={{ fontWeight: 600, fontSize: "1.05rem", color: "var(--ink)" }}>
                         {course.learningGoal}
                       </span>
                       <StatusBadge label={course.status} size="sm" />
                       <FreelancerNotice variant="badge" />
                     </div>
                     <div style={{ fontSize: "0.875rem", color: "var(--text-muted)" }}>
-                      튜터 ID: <strong>{course.tutorId}</strong> · 수업료{" "}
-                      <strong>₩{course.askingPrice.toLocaleString()}원</strong> ({course.totalMinutes}분)
+                      튜터 ID: <strong>{course.tutorId}</strong> · 총 수업료{" "}
+                      <strong>총 {course.askingPrice.toLocaleString()}원</strong> ({course.totalMinutes}분)
                     </div>
                   </div>
 
@@ -173,7 +173,7 @@ export default function AdminCoursesPage() {
       {rejectTarget && (
         <div className="cmt-modal-overlay" role="dialog" aria-modal="true" aria-labelledby="reject-course-title">
           <form onSubmit={handleRejectSubmit} className="cmt-modal-content" style={{ maxWidth: "440px" }}>
-            <h3 id="reject-course-title" style={{ margin: "0 0 12px 0", fontSize: "1.15rem", fontWeight: 800 }}>
+            <h3 id="reject-course-title" style={{ margin: "0 0 12px 0", fontSize: "1.15rem", fontWeight: 700 }}>
               수업 공개 반려 사유 입력
             </h3>
             <p style={{ margin: "0 0 12px 0", fontSize: "0.875rem", color: "var(--text-muted)" }}>

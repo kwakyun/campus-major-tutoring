@@ -1,4 +1,8 @@
-export type AdminAuditActionType = "verification_review" | "course_review" | "review_moderation";
+export type AdminAuditActionType =
+  | "verification_review"
+  | "course_review"
+  | "review_moderation"
+  | "safety_queue_resolve";
 
 export interface AdminAuditRecord {
   id: string;

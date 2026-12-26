@@ -11,6 +11,7 @@ const ADMIN_NAV_ITEMS = [
   { href: "/admin/courses", label: "수업 심사" },
   { href: "/admin/matching", label: "매칭 보조" },
   { href: "/admin/bookings", label: "거래 모니터링" },
+  { href: "/admin/safety", label: "안전·분쟁 대기열" },
   { href: "/admin/reviews", label: "후기 관리" },
 ];
 
@@ -26,8 +27,8 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
             flexDirection: "column",
             gap: "14px",
             padding: "20px 24px",
-            background: "var(--charcoal-deep)",
-            color: "var(--bg-surface)",
+            background: "var(--ink)",
+            color: "var(--surface)",
             borderRadius: "var(--radius-lg)",
           }}
         >
@@ -35,24 +36,24 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
             <div style={{ display: "flex", alignItems: "center", gap: "10px", flexWrap: "wrap" }}>
               <span
                 style={{
-                  background: "var(--electric-chartreuse)",
-                  color: "var(--charcoal-deep)",
+                  background: "var(--brand-soft)",
+                  color: "var(--ink)",
                   padding: "4px 10px",
                   borderRadius: "var(--radius-full)",
                   fontSize: "0.75rem",
-                  fontWeight: 800,
+                  fontWeight: 600,
                   whiteSpace: "nowrap",
                   flexShrink: 0,
                 }}
               >
                 OPERATOR CONSOLE
               </span>
-              <h1 style={{ margin: 0, fontSize: "1.25rem", fontWeight: 800, color: "var(--bg-surface)" }}>
+              <h1 style={{ margin: 0, fontSize: "1.25rem", fontWeight: 700, color: "var(--surface)" }}>
                 전공한시간 운영 관리 포털
               </h1>
             </div>
             <span style={{ fontSize: "0.84rem", color: "rgba(255,255,255,0.82)" }}>
-              인증·수업 심사·매칭·정산 모니터링
+              인증·수업 심사·매칭·안전 대기열·정산 모니터링
             </span>
           </div>
 
@@ -71,9 +72,9 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
                     padding: "8px 14px",
                     borderRadius: "var(--radius-full)",
                     fontSize: "0.875rem",
-                    fontWeight: 700,
-                    background: isActive ? "var(--electric-chartreuse)" : "rgba(255,255,255,0.1)",
-                    color: isActive ? "var(--charcoal-deep)" : "var(--bg-surface)",
+                    fontWeight: 600,
+                    background: isActive ? "var(--brand-soft)" : "rgba(255,255,255,0.1)",
+                    color: isActive ? "var(--ink)" : "var(--surface)",
                     transition: "all 0.15s ease",
                   }}
                 >

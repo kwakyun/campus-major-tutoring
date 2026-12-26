@@ -1,4 +1,5 @@
-import { Body, Controller, Get, Param, Post, UseGuards } from "@nestjs/common";
+import { Body, Controller, Get, Headers, Param, Post, Req, UseGuards } from "@nestjs/common";
+import type { Request } from "express";
 import { CurrentUser } from "../auth/current-user.decorator";
 import { SessionGuard } from "../auth/session.guard";
 import { SessionUser } from "../auth/session-user";
@@ -31,7 +32,20 @@ export class NegotiationController {
   }
 
   @Post(":id/messages")
-  async sendMessage(@CurrentUser() user: SessionUser, @Param("id") id: string, @Body() body: SendMessageInput) {
+  async sendMessage(
+    @CurrentUser() user: SessionUser,
+    @Param("id") id: string,
+    @Body() body: SendMessageInput,
+    @Headers("x-device-id") deviceId?: string,
+    @Headers("x-forwarded-for") forwardedFor?: string,
+    @Req() req?: Request,
+  ) {
+    const firstForwardedIp = forwardedFor?.split(",")[0]?.trim();
+    await this.negotiation.observeUserSignal(user.userId, {
+      deviceId,
+      clientIp: firstForwardedIp || req?.ip || undefined,
+      explicitForwardedIp: Boolean(firstForwardedIp),
+    });
     return this.negotiation.sendMessage(user, id, body?.text);
   }
 
@@ -41,12 +55,38 @@ export class NegotiationController {
   }
 
   @Post(":id/proposals")
-  async createProposal(@CurrentUser() user: SessionUser, @Param("id") id: string, @Body() body: CreateProposalInput) {
+  async createProposal(
+    @CurrentUser() user: SessionUser,
+    @Param("id") id: string,
+    @Body() body: CreateProposalInput,
+    @Headers("x-device-id") deviceId?: string,
+    @Headers("x-forwarded-for") forwardedFor?: string,
+    @Req() req?: Request,
+  ) {
+    const firstForwardedIp = forwardedFor?.split(",")[0]?.trim();
+    await this.negotiation.observeUserSignal(user.userId, {
+      deviceId,
+      clientIp: firstForwardedIp || req?.ip || undefined,
+      explicitForwardedIp: Boolean(firstForwardedIp),
+    });
     return this.negotiation.createProposal(user, id, body);
   }
 
   @Post(":id/proposals/:proposalId/agree")
-  async agreeProposal(@CurrentUser() user: SessionUser, @Param("id") id: string, @Param("proposalId") proposalId: string) {
+  async agreeProposal(
+    @CurrentUser() user: SessionUser,
+    @Param("id") id: string,
+    @Param("proposalId") proposalId: string,
+    @Headers("x-device-id") deviceId?: string,
+    @Headers("x-forwarded-for") forwardedFor?: string,
+    @Req() req?: Request,
+  ) {
+    const firstForwardedIp = forwardedFor?.split(",")[0]?.trim();
+    await this.negotiation.observeUserSignal(user.userId, {
+      deviceId,
+      clientIp: firstForwardedIp || req?.ip || undefined,
+      explicitForwardedIp: Boolean(firstForwardedIp),
+    });
     return this.negotiation.agreeProposal(user, id, proposalId);
   }
 }

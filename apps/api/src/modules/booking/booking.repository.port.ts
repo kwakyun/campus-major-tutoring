@@ -16,6 +16,7 @@ export interface BookingRepositoryPort {
   listAll(): Promise<BookingRecord[]>;
   listOccupationsByTutor(tutorId: string): Promise<TimeSlotOccupation[]>;
   addOccupation(occupation: TimeSlotOccupation): Promise<void>;
+  updateOccupationByBooking(bookingId: string, start: string, end: string): Promise<void>;
   releaseOccupationByBooking(bookingId: string): Promise<void>;
   reserveSlotAndSaveBooking?(
     booking: BookingRecord,

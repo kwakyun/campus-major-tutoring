@@ -279,6 +279,87 @@ export class BillingService {
   }
 
   /**
+   * 학습자 노쇼·운영 분쟁 부분 환불: 지정된 환불액만 학습자에게 환불하고
+   * 나머지 금액(보증금 비율 보상 등)은 튜터 보상으로 귀속(중복 몰수 0).
+   */
+  async partialRefundEscrow(
+    bookingId: string,
+    refundAmount: number,
+    reason?: string,
+  ): Promise<{
+    obligation?: PaymentObligationRecord;
+    transaction?: PaymentTransactionRecord;
+    refundedAmount: number;
+    tutorCompensationAmount: number;
+  }> {
+    const ob = await this.repo.findObligationByBookingId(bookingId);
+    if (!ob) {
+      return { refundedAmount: 0, tutorCompensationAmount: 0 };
+    }
+
+    if (!Number.isFinite(refundAmount) || refundAmount < 0 || refundAmount > ob.totalAmount) {
+      throw new DomainError(
+        "VALIDATION_ERROR",
+        "부분 환불 금액은 0원 이상 총 결제 금액 이하여야 합니다.",
+      );
+    }
+
+    const latestTx = await this.repo.findLatestTransactionByBookingId(bookingId);
+    const safeRefund = Math.floor(refundAmount);
+    const tutorCompensationAmount = ob.totalAmount - safeRefund;
+    const now = new Date().toISOString();
+
+    if (ob.status === "pending") {
+      ob.status = "cancelled";
+      ob.updatedAt = now;
+      await this.repo.saveObligation(ob);
+      return {
+        obligation: ob,
+        transaction: latestTx,
+        refundedAmount: 0,
+        tutorCompensationAmount: 0,
+      };
+    }
+
+    if (ob.status === "refunded" || ob.status === "cancelled") {
+      return {
+        obligation: ob,
+        transaction: latestTx,
+        refundedAmount: safeRefund,
+        tutorCompensationAmount,
+      };
+    }
+
+    const refundResult = await this.gateway.refundEscrow({
+      bookingId,
+      transactionId: latestTx?.id,
+      amount: safeRefund,
+      reason,
+    });
+
+    ob.status = "refunded";
+    ob.tutorPayoutAmount = tutorCompensationAmount;
+    ob.updatedAt = refundResult.refundedAt;
+    await this.repo.saveObligation(ob);
+
+    if (latestTx) {
+      latestTx.status = "refunded";
+      latestTx.updatedAt = refundResult.refundedAt;
+      await this.repo.saveTransaction(latestTx);
+    }
+
+    this.logger.log(
+      `[EscrowPartialRefunded] Booking ${bookingId} -> Refund ₩${safeRefund}, TutorComp ₩${tutorCompensationAmount}`,
+    );
+    return {
+      obligation: ob,
+      transaction: latestTx,
+      refundedAmount: safeRefund,
+      tutorCompensationAmount,
+    };
+  }
+
+  /**
    * 튜터 정산 원장 요약 조회 (GET /tutor/settlements)
    */
   async getTutorSettlements(tutorId: string): Promise<TutorSettlementSummary> {

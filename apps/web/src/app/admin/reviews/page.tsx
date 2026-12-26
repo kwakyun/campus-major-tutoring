@@ -60,7 +60,7 @@ export default function AdminReviewsPage() {
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: "20px" }}>
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: "12px" }}>
-        <h2 style={{ margin: 0, fontSize: "1.35rem", fontWeight: 800, color: "var(--charcoal-deep)" }}>
+        <h2 style={{ margin: 0, fontSize: "1.35rem", fontWeight: 700, color: "var(--ink)" }}>
           수업 후기 블라인드 모더레이션
         </h2>
         <div className="cmt-tabs" role="tablist" aria-label="후기 노출 필터">
@@ -100,7 +100,7 @@ export default function AdminReviewsPage() {
               <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", flexWrap: "wrap", gap: "16px" }}>
                 <div style={{ display: "flex", flexDirection: "column", gap: "6px", flex: 1 }}>
                   <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
-                    <span style={{ fontWeight: 800, color: "var(--charcoal-deep)" }}>
+                    <span style={{ fontWeight: 700, color: "var(--ink)" }}>
                       ★ {review.rating}.0
                     </span>
                     <span style={{ fontSize: "0.92rem", fontWeight: 700, color: "var(--charcoal-deep)" }}>

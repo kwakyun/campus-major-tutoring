@@ -8,6 +8,7 @@ const BOOKING_TABS = [
   { key: "all", label: "전체" },
   { key: "pending_payment", label: "결제 대기" },
   { key: "confirmed", label: "예약 확정" },
+  { key: "disputed", label: "분쟁 검토 중" },
   { key: "completed", label: "수업 완료" },
   { key: "canceled", label: "취소/환불" },
 ] as const;
@@ -38,7 +39,7 @@ export default function AdminBookingsPage() {
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: "20px" }}>
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: "12px" }}>
-        <h2 style={{ margin: 0, fontSize: "1.35rem", fontWeight: 800, color: "var(--charcoal-deep)" }}>
+        <h2 style={{ margin: 0, fontSize: "1.35rem", fontWeight: 700, color: "var(--ink)" }}>
           전체 예약 · 에스크로 거래 모니터링
         </h2>
         <div className="cmt-tabs" role="tablist" aria-label="예약 상태 필터">
@@ -80,7 +81,7 @@ export default function AdminBookingsPage() {
                 <th>수업 목표</th>
                 <th>학습자 / 프리랜서 튜터</th>
                 <th>일시</th>
-                <th>수업료</th>
+                <th>총 수업료</th>
                 <th>결제/영수증</th>
                 <th>상태</th>
               </tr>
@@ -96,7 +97,7 @@ export default function AdminBookingsPage() {
                   <td>
                     {new Date(b.scheduledStart).toLocaleDateString("ko-KR")} ({b.totalMinutes}분)
                   </td>
-                  <td>₩{b.agreedPriceAmount.toLocaleString()}원</td>
+                  <td>총 {b.agreedPriceAmount.toLocaleString()}원</td>
                   <td>{b.receiptNo ? `${b.paymentMethod ?? "escrow"} (${b.receiptNo})` : "미결제"}</td>
                   <td>
                     <StatusBadge label={b.status} size="sm" />
