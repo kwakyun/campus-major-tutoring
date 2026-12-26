@@ -112,6 +112,12 @@ jobs:
       - name: Run PostgreSQL integration tests
         run: pnpm test:pg
 
+      - name: Run pilot demo seed (fictional data)
+        run: pnpm db:seed:demo
+
+      - name: Verify pilot demo seed idempotency
+        run: pnpm db:seed:demo
+
   browser-e2e:
     name: Playwright Browser E2E
     runs-on: ubuntu-latest
@@ -151,3 +157,21 @@ jobs:
           name: playwright-report
           path: playwright-report/
           retention-days: 7
+
+  staging-packaging:
+    name: Staging Docker Compose & Image Build
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Validate docker-compose.yml
+        run: docker compose config -q
+
+      - name: Build API Docker image
+        run: docker build -f apps/api/Dockerfile -t cmt-api:ci .
+
+      - name: Build Web Docker image
+        run: docker build -f apps/web/Dockerfile --build-arg NEXT_PUBLIC_API_BASE_URL=http://localhost:4000 -t cmt-web:ci .
