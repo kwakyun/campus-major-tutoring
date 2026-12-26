@@ -130,7 +130,7 @@ export default function ProposalEditPage() {
   if (!authLoading && !user) {
     return (
       <div className="cmt-empty-state" style={{ marginTop: "40px" }}>
-        <h2 style={{ fontSize: "1.15rem", fontWeight: 800, color: "var(--charcoal-deep)", margin: 0 }}>
+        <h2 style={{ fontSize: "1.15rem", fontWeight: 700, color: "var(--ink)", margin: 0 }}>
           로그인이 필요합니다
         </h2>
         <Link href={`/login?next=${encodeURIComponent(`/chat/${chatId}/proposal-edit`)}`}>
@@ -142,7 +142,7 @@ export default function ProposalEditPage() {
 
   if (isLoading) {
     return (
-      <div style={{ padding: "60px 0", textAlign: "center", color: "var(--text-muted)" }}>
+      <div style={{ padding: "60px 0", textAlign: "center", color: "var(--ink-2)" }}>
         제안서 양식을 준비하는 중입니다...
       </div>
     );
@@ -155,8 +155,8 @@ export default function ProposalEditPage() {
         <Link
           href={`/chat/${chatId}`}
           style={{
-            background: "var(--bg-ivory)",
-            color: "var(--charcoal-deep)",
+            background: "var(--surface-subtle)",
+            color: "var(--ink)",
             width: "36px",
             height: "36px",
             borderRadius: "50%",
@@ -170,7 +170,7 @@ export default function ProposalEditPage() {
             arrow_back
           </span>
         </Link>
-        <span style={{ fontSize: "0.95rem", fontWeight: 800, color: "var(--charcoal-deep)" }}>
+        <span style={{ fontSize: "0.95rem", fontWeight: 700, color: "var(--ink)" }}>
           {previousProposal ? `조건 수정 제안 (v${previousProposal.version + 1})` : "새 수업 조건 제안서 작성"}
         </span>
         <div style={{ width: "36px" }} />
@@ -186,35 +186,35 @@ export default function ProposalEditPage() {
       {previousProposal && (
         <details
           style={{
-            background: "var(--bg-ivory)",
+            background: "var(--surface-subtle)",
             borderRadius: "var(--radius-lg)",
             overflow: "hidden",
-            border: "1px solid var(--border-subtle)",
+            border: "1px solid var(--line)",
           }}
         >
           <summary
             style={{
               padding: "16px 20px",
-              fontWeight: 700,
+              fontWeight: 600,
               fontSize: "0.9rem",
               cursor: "pointer",
               display: "flex",
               alignItems: "center",
               justifyContent: "space-between",
-              color: "var(--charcoal-deep)",
+              color: "var(--ink)",
               userSelect: "none",
             }}
           >
             <span>이전 제안서 (v{previousProposal.version} · 참고용)</span>
-            <span style={{ fontSize: "0.82rem", color: "var(--text-muted)" }}>열어보기 ▼</span>
+            <span style={{ fontSize: "0.82rem", color: "var(--ink-2)" }}>열어보기 ▼</span>
           </summary>
-          <div style={{ padding: "0 20px 16px 20px", fontSize: "0.875rem", color: "var(--text-muted)" }}>
-            <div style={{ background: "var(--bg-surface)", padding: "12px 16px", borderRadius: "var(--radius-md)" }}>
-              <div style={{ fontWeight: 700, color: "var(--charcoal-deep)", marginBottom: "4px" }}>
+          <div style={{ padding: "0 20px 16px 20px", fontSize: "0.875rem", color: "var(--ink-2)" }}>
+            <div style={{ background: "var(--surface)", padding: "12px 16px", borderRadius: "var(--radius-md)" }}>
+              <div style={{ fontWeight: 600, color: "var(--ink)", marginBottom: "4px" }}>
                 {previousProposal.learningGoal}
               </div>
               <div>
-                {previousProposal.totalMinutes}분 · ₩{previousProposal.agreedPriceAmount.toLocaleString()}원 ·{" "}
+                {previousProposal.totalMinutes}분 · 총 {previousProposal.agreedPriceAmount.toLocaleString()}원 ·{" "}
                 {new Date(previousProposal.scheduledStart).toLocaleString("ko-KR")} · {previousProposal.location}
               </div>
             </div>
@@ -225,7 +225,7 @@ export default function ProposalEditPage() {
       <form onSubmit={handleSubmit} style={{ display: "flex", flexDirection: "column", gap: "24px" }}>
         {/* 1. Lesson Date & Time */}
         <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
-          <label htmlFor="proposal-start-time" style={{ fontSize: "0.95rem", fontWeight: 800, color: "var(--charcoal-deep)" }}>
+          <label htmlFor="proposal-start-time" style={{ fontSize: "0.95rem", fontWeight: 700, color: "var(--ink)" }}>
             1. 수업 일시 선택
           </label>
           <input
@@ -237,9 +237,9 @@ export default function ProposalEditPage() {
             style={{
               padding: "12px 16px",
               borderRadius: "var(--radius-md)",
-              border: "1px solid var(--border-subtle)",
-              background: "var(--bg-surface)",
-              color: "var(--charcoal-deep)",
+              border: "1px solid var(--line-strong)",
+              background: "var(--surface)",
+              color: "var(--ink)",
               fontSize: "0.95rem",
             }}
           />
@@ -247,7 +247,7 @@ export default function ProposalEditPage() {
 
         {/* 2. Lesson Duration */}
         <div style={{ display: "flex", flexDirection: "column", gap: "10px" }}>
-          <label style={{ fontSize: "0.95rem", fontWeight: 800, color: "var(--charcoal-deep)" }}>
+          <label style={{ fontSize: "0.95rem", fontWeight: 700, color: "var(--ink)" }}>
             2. 수업 시간 선택
           </label>
           <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: "10px" }}>
@@ -261,10 +261,10 @@ export default function ProposalEditPage() {
                   style={{
                     padding: "14px 8px",
                     borderRadius: "var(--radius-full)",
-                    border: "1px solid var(--border-subtle)",
-                    background: isSelected ? "var(--charcoal-deep)" : "var(--bg-ivory)",
-                    color: isSelected ? "var(--bg-surface)" : "var(--charcoal-deep)",
-                    fontWeight: 700,
+                    border: "1px solid var(--line)",
+                    background: isSelected ? "var(--ink)" : "var(--surface-subtle)",
+                    color: isSelected ? "var(--bg)" : "var(--ink)",
+                    fontWeight: 600,
                     fontSize: "0.9rem",
                     cursor: "pointer",
                   }}
@@ -278,7 +278,7 @@ export default function ProposalEditPage() {
 
         {/* 3. Learning Goal */}
         <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
-          <label htmlFor="proposal-goal" style={{ fontSize: "0.95rem", fontWeight: 800, color: "var(--charcoal-deep)" }}>
+          <label htmlFor="proposal-goal" style={{ fontSize: "0.95rem", fontWeight: 700, color: "var(--ink)" }}>
             3. 학습 목표 및 범위 ({courseTitle})
           </label>
           <textarea
@@ -292,10 +292,10 @@ export default function ProposalEditPage() {
               width: "100%",
               padding: "14px 16px",
               borderRadius: "var(--radius-lg)",
-              border: "1px solid var(--border-subtle)",
-              background: "var(--bg-surface)",
+              border: "1px solid var(--line-strong)",
+              background: "var(--surface)",
               fontSize: "0.94rem",
-              color: "var(--charcoal-deep)",
+              color: "var(--ink)",
               lineHeight: 1.6,
             }}
           />
@@ -303,22 +303,22 @@ export default function ProposalEditPage() {
 
         {/* 4. Proposed Fee */}
         <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
-          <label htmlFor="proposal-price" style={{ fontSize: "0.95rem", fontWeight: 800, color: "var(--charcoal-deep)" }}>
+          <label htmlFor="proposal-price" style={{ fontSize: "0.95rem", fontWeight: 700, color: "var(--ink)" }}>
             4. 제안 수업료 설정
           </label>
           <div
             style={{
-              background: "var(--bg-surface)",
+              background: "var(--surface)",
               borderRadius: "var(--radius-lg)",
               padding: "20px",
-              border: "1px solid var(--border-subtle)",
+              border: "1px solid var(--line)",
               display: "flex",
               flexDirection: "column",
               gap: "12px",
             }}
           >
             <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
-              <span style={{ fontSize: "0.9rem", color: "var(--text-muted)" }}>총 수업료 (KRW)</span>
+              <span style={{ fontSize: "0.9rem", color: "var(--ink-2)" }}>총 수업료 (KRW)</span>
               <div style={{ display: "flex", alignItems: "center", gap: "6px" }}>
                 <input
                   id="proposal-price"
@@ -329,13 +329,14 @@ export default function ProposalEditPage() {
                   onChange={(e) => setPrice(Math.max(0, Math.round(Number(e.target.value) || 0)))}
                   style={{
                     fontSize: "1.4rem",
-                    fontWeight: 800,
-                    color: "var(--charcoal-deep)",
+                    fontWeight: 700,
+                    color: "var(--ink)",
                     textAlign: "right",
                     width: "130px",
-                    border: "1px solid var(--border-subtle)",
+                    border: "1px solid var(--line-strong)",
                     borderRadius: "var(--radius-sm)",
                     padding: "4px 8px",
+                    fontVariantNumeric: "tabular-nums",
                   }}
                 />
                 <span style={{ fontSize: "1.1rem", fontWeight: 700 }}>원</span>
@@ -349,9 +350,9 @@ export default function ProposalEditPage() {
                 flexWrap: "wrap",
                 gap: "8px",
                 paddingTop: "10px",
-                borderTop: "1px solid var(--border-subtle)",
+                borderTop: "1px solid var(--line)",
                 fontSize: "0.82rem",
-                color: "var(--text-muted)",
+                color: "var(--ink-2)",
               }}
             >
               <span>학습자 수수료: 0원</span>
@@ -362,7 +363,7 @@ export default function ProposalEditPage() {
 
         {/* 5. Preferred Venue */}
         <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
-          <label htmlFor="proposal-location" style={{ fontSize: "0.95rem", fontWeight: 800, color: "var(--charcoal-deep)" }}>
+          <label htmlFor="proposal-location" style={{ fontSize: "0.95rem", fontWeight: 700, color: "var(--ink)" }}>
             5. 진행 장소
           </label>
           <div style={{ display: "flex", gap: "8px", flexWrap: "wrap", marginBottom: "6px" }}>
@@ -376,9 +377,9 @@ export default function ProposalEditPage() {
                   style={{
                     padding: "8px 14px",
                     borderRadius: "var(--radius-full)",
-                    border: "1px solid var(--border-subtle)",
-                    background: isSelected ? "var(--charcoal-deep)" : "var(--bg-ivory)",
-                    color: isSelected ? "var(--bg-surface)" : "var(--charcoal-deep)",
+                    border: "1px solid var(--line)",
+                    background: isSelected ? "var(--ink)" : "var(--surface-subtle)",
+                    color: isSelected ? "var(--bg)" : "var(--ink)",
                     fontWeight: 600,
                     fontSize: "0.84rem",
                     cursor: "pointer",
@@ -399,9 +400,9 @@ export default function ProposalEditPage() {
             style={{
               padding: "12px 16px",
               borderRadius: "var(--radius-md)",
-              border: "1px solid var(--border-subtle)",
-              background: "var(--bg-surface)",
-              color: "var(--charcoal-deep)",
+              border: "1px solid var(--line-strong)",
+              background: "var(--surface)",
+              color: "var(--ink)",
               fontSize: "0.94rem",
             }}
           />
