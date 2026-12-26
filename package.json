@@ -20,6 +20,7 @@
     "test:pg": "vitest run --passWithNoTests tests/integration/pg-",
     "db:migrate": "node scripts/run-migrations.mjs",
     "db:seed": "node scripts/run-seed.mjs",
+    "db:seed:demo": "node scripts/run-seed.mjs db/seeds/demo-pilot.sql",
     "contracts:generate": "node scripts/generate-contracts-client.mjs",
     "contracts:check": "node scripts/check-contract.mjs",
     "check:boundaries": "node scripts/check-module-boundaries.mjs",
