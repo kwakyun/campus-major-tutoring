@@ -51,7 +51,10 @@ function TutorDashboardContent() {
 
   const publishedCount = courses.filter((c) => c.status === "published").length;
   const pendingReviewCount = courses.filter((c) => c.status === "pending_review").length;
-  const completedBookings = bookings.filter((b) => (b.status as string) === "completed").length;
+  const completedBookings = bookings.filter((b) => b.status === "completed").length;
+  const activeOrRecentBookings = bookings.filter(
+    (b) => b.status === "confirmed" || b.status === "disputed" || b.status === "completed",
+  );
   const avgRating =
     reviews.length > 0
       ? (reviews.reduce((acc, r) => acc + r.rating, 0) / reviews.length).toFixed(1)
@@ -68,21 +71,21 @@ function TutorDashboardContent() {
   );
 
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: "24px" }}>
+    <div style={{ display: "flex", flexDirection: "column", gap: "24px", minWidth: 0 }}>
       <TutorSubnav />
 
-      <div className="cmt-section-header">
-        <div>
-          <span style={{ fontSize: "0.8125rem", fontWeight: 600, color: "var(--brand)", letterSpacing: "0.04em" }}>
+      <div className="cmt-section-header" style={{ marginBottom: 0 }}>
+        <div style={{ minWidth: 0 }}>
+          <span style={{ fontSize: "0.8125rem", fontWeight: 600, color: "var(--accent)", letterSpacing: "0.02em" }}>
             TUTOR PORTAL
           </span>
           <div style={{ display: "flex", alignItems: "center", gap: "10px", flexWrap: "wrap", margin: "4px 0 6px 0" }}>
             <h1 style={{ margin: 0, fontSize: "1.75rem", fontWeight: 700, color: "var(--ink)" }}>
               프리랜서 튜터 대시보드
             </h1>
-            <StatusBadge label={`${tierLabel} 튜터`} tone={getTutorTierBadgeTone(currentTier)} />
+            <StatusBadge label={`수수료 감면 · ${tierLabel}`} tone={getTutorTierBadgeTone(currentTier)} />
           </div>
-          <p style={{ margin: 0, fontSize: "0.9rem", color: "var(--text-muted)" }}>
+          <p style={{ margin: 0, fontSize: "0.9rem", color: "var(--ink-2)" }}>
             개설 수업 심사 현황, 진행 중인 1:1 매칭, 받은 후기 및 정산 내역을 한눈에 확인하세요.
           </p>
         </div>
@@ -93,14 +96,14 @@ function TutorDashboardContent() {
 
       <FreelancerNotice variant="banner" />
 
-      {/* 튜터 등급 및 누적 수수료 감면 요약 */}
+      {/* V3 수수료 감면 등급 요약 (시즌 배지와 별도 체계) */}
       <Card>
         <CardBody>
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "12px" }}>
-            <div>
-              <div style={{ display: "flex", alignItems: "center", gap: "8px", marginBottom: "4px" }}>
-                <strong style={{ fontSize: "0.98rem", color: "var(--charcoal-deep)" }}>
-                  현재 등급: {tierLabel} · 적용 수수료 {formatFeePercent(effectiveFeeBps)}
+            <div style={{ minWidth: 0 }}>
+              <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap", marginBottom: "4px" }}>
+                <strong style={{ fontSize: "0.98rem", fontWeight: 600, color: "var(--ink)" }}>
+                  수수료 감면 등급: {tierLabel} · 적용 수수료 {formatFeePercent(effectiveFeeBps)}
                 </strong>
                 <StatusBadge
                   label={discountBps > 0 ? `누적 -${formatFeePercent(discountBps)} 감면` : "기본 수수료 15%"}
@@ -108,17 +111,17 @@ function TutorDashboardContent() {
                   size="sm"
                 />
               </div>
-              <p style={{ margin: 0, fontSize: "0.84rem", color: "var(--text-muted)" }}>
+              <p style={{ margin: 0, fontSize: "0.84rem", color: "var(--ink-2)" }}>
                 {tierInfo?.nextTier
                   ? `기본 ${formatFeePercent(baseFeeBps)} → 다음 ${tierInfo.nextTier.tierLabel}(${formatFeePercent(tierInfo.nextTier.effectiveFeeBps)})까지 완료 ${Math.max(0, tierInfo.nextTier.requiredCompletedCount - tierCompletedCount)}건 남음 (평점 ${tierInfo.nextTier.requiredAverageRating.toFixed(1)}+) · 골드 달성 시 5% 적용`
                   : "골드 등급 달성 완료! 기본 15% 대비 누적 10% 감면으로 최소 수수료 5%가 적용됩니다."}
               </p>
             </div>
-            <div style={{ display: "flex", alignItems: "center", gap: "12px" }}>
-              <span style={{ fontSize: "0.8125rem", fontWeight: 600, color: "var(--brand)" }}>
+            <div style={{ display: "flex", alignItems: "center", gap: "12px", flexWrap: "wrap" }}>
+              <span style={{ fontSize: "0.8125rem", fontWeight: 600, color: "var(--ink)", fontFeatureSettings: '"tnum"' }}>
                 골드 진행률 {tierCompletedCount}/{GOLD_TARGET_COMPLETED}건 ({goldProgressPct}%)
               </span>
-              <Link href="/tutor/settlements" style={{ fontSize: "0.875rem", fontWeight: 600, color: "var(--brand)" }}>
+              <Link href="/tutor/settlements" style={{ fontSize: "0.875rem", fontWeight: 600, color: "var(--accent)" }}>
                 수수료 로드맵 →
               </Link>
             </div>
@@ -130,7 +133,7 @@ function TutorDashboardContent() {
         <Card>
           <CardBody>
             <div style={{ fontSize: "0.8125rem", color: "var(--ink-3)", fontWeight: 500 }}>개설 수업</div>
-            <div style={{ fontSize: "1.75rem", fontWeight: 700, color: "var(--ink)", margin: "6px 0" }}>
+            <div style={{ fontSize: "1.75rem", fontWeight: 700, color: "var(--ink)", margin: "6px 0", fontFeatureSettings: '"tnum"' }}>
               {isLoading ? "-" : courses.length}건
             </div>
             <div style={{ fontSize: "0.8125rem", color: "var(--ink-2)" }}>
@@ -142,7 +145,7 @@ function TutorDashboardContent() {
         <Card>
           <CardBody>
             <div style={{ fontSize: "0.8125rem", color: "var(--ink-3)", fontWeight: 500 }}>전체 예약 / 완료</div>
-            <div style={{ fontSize: "1.75rem", fontWeight: 700, color: "var(--ink)", margin: "6px 0" }}>
+            <div style={{ fontSize: "1.75rem", fontWeight: 700, color: "var(--ink)", margin: "6px 0", fontFeatureSettings: '"tnum"' }}>
               {isLoading ? "-" : bookings.length}건
             </div>
             <div style={{ fontSize: "0.8125rem", color: "var(--ink-2)" }}>
@@ -154,28 +157,99 @@ function TutorDashboardContent() {
         <Card>
           <CardBody>
             <div style={{ fontSize: "0.8125rem", color: "var(--ink-3)", fontWeight: 500 }}>받은 수강 후기</div>
-            <div style={{ fontSize: "1.75rem", fontWeight: 700, color: "var(--ink)", margin: "6px 0" }}>
+            <div style={{ fontSize: "1.75rem", fontWeight: 700, color: "var(--ink)", margin: "6px 0", fontFeatureSettings: '"tnum"' }}>
               {isLoading ? "-" : `${reviews.length}건`}
             </div>
-            <div style={{ fontSize: "0.8125rem", color: "var(--ink-2)" }}>
+            <div style={{ fontSize: "0.8125rem", color: "var(--ink-2)", fontFeatureSettings: '"tnum"' }}>
               평균 평점 ★ {avgRating}
             </div>
           </CardBody>
         </Card>
       </div>
 
+      {/* 진행·완료·분쟁 예약 및 학습방 진입 */}
       <Card>
         <CardBody>
-          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "12px" }}>
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "8px", marginBottom: "12px" }}>
+            <h2 style={{ margin: 0, fontSize: "1.125rem", fontWeight: 600, color: "var(--ink)" }}>
+              진행 · 완료 수업 학습방
+            </h2>
+            <span style={{ fontSize: "0.8125rem", color: "var(--ink-3)", fontFeatureSettings: '"tnum"' }}>
+              총 {activeOrRecentBookings.length}건
+            </span>
+          </div>
+          {activeOrRecentBookings.length === 0 ? (
+            <p style={{ margin: 0, fontSize: "0.88rem", color: "var(--ink-2)" }}>
+              확정되거나 완료된 수업 예약이 아직 없습니다. 수업이 확정되면 이곳에서 1:1 학습방으로 이동할 수 있습니다.
+            </p>
+          ) : (
+            <div style={{ display: "flex", flexDirection: "column", gap: "10px" }}>
+              {activeOrRecentBookings.slice(0, 5).map((booking) => (
+                <div
+                  key={booking.id}
+                  style={{
+                    display: "flex",
+                    justifyContent: "space-between",
+                    alignItems: "center",
+                    flexWrap: "wrap",
+                    gap: "12px",
+                    padding: "12px 14px",
+                    borderRadius: "var(--radius-md)",
+                    background: "var(--surface-subtle)",
+                    border: "1px solid var(--line)",
+                  }}
+                >
+                  <div style={{ display: "flex", flexDirection: "column", gap: "4px", minWidth: 0 }}>
+                    <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
+                      {booking.status === "disputed" ? (
+                        <StatusBadge label="분쟁 검토 중" tone="warning" dot size="sm" />
+                      ) : (
+                        <StatusBadge label={booking.status} dot size="sm" />
+                      )}
+                      <strong style={{ fontWeight: 600, fontSize: "0.9375rem", color: "var(--ink)" }}>
+                        {booking.learningGoal}
+                      </strong>
+                    </div>
+                    <span style={{ fontSize: "0.8125rem", color: "var(--ink-2)", fontFeatureSettings: '"tnum"' }}>
+                      {new Date(booking.scheduledStart).toLocaleString("ko-KR")} · 총 {booking.agreedPriceAmount.toLocaleString("ko-KR")}원
+                    </span>
+                  </div>
+                  <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
+                    {booking.status === "confirmed" ? (
+                      <Link href={`/rooms/${encodeURIComponent(booking.id)}`}>
+                        <Button type="button" size="sm">학습방 가기</Button>
+                      </Link>
+                    ) : null}
+                    {booking.status === "completed" ? (
+                      <Link href={`/rooms/${encodeURIComponent(booking.id)}`}>
+                        <Button type="button" size="sm" variant="outline">학습방 아카이브</Button>
+                      </Link>
+                    ) : null}
+                    {booking.status === "disputed" ? (
+                      <Link href={`/rooms/${encodeURIComponent(booking.id)}`}>
+                        <Button type="button" size="sm" variant="secondary">학습방 기록 보기</Button>
+                      </Link>
+                    ) : null}
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </CardBody>
+      </Card>
+
+      <Card>
+        <CardBody>
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "8px", marginBottom: "12px" }}>
             <h2 style={{ margin: 0, fontSize: "1.125rem", fontWeight: 600, color: "var(--ink)" }}>
               최근 내 수업 현황
             </h2>
-            <Link href="/tutor/courses" style={{ fontSize: "0.875rem", fontWeight: 600, color: "var(--brand)" }}>
+            <Link href="/tutor/courses" style={{ fontSize: "0.875rem", fontWeight: 600, color: "var(--accent)" }}>
               전체 관리 →
             </Link>
           </div>
           {courses.length === 0 ? (
-            <p style={{ margin: 0, fontSize: "0.88rem", color: "var(--text-muted)" }}>
+            <p style={{ margin: 0, fontSize: "0.88rem", color: "var(--ink-2)" }}>
               아직 등록한 수업이 없습니다. 신규 수업을 등록해 관리자 심사를 요청해보세요.
             </p>
           ) : (
@@ -187,14 +261,22 @@ function TutorDashboardContent() {
                     display: "flex",
                     justifyContent: "space-between",
                     alignItems: "center",
+                    flexWrap: "wrap",
+                    gap: "8px",
                     padding: "10px 14px",
-                    borderRadius: "var(--radius-sm)",
-                    background: "var(--bg-ivory)",
+                    borderRadius: "var(--radius-md)",
+                    background: "var(--surface-subtle)",
+                    border: "1px solid var(--line)",
                   }}
                 >
-                  <span style={{ fontWeight: 700, fontSize: "0.9rem", color: "var(--charcoal-deep)" }}>
-                    {c.learningGoal}
-                  </span>
+                  <div style={{ display: "flex", flexDirection: "column", gap: "2px", minWidth: 0 }}>
+                    <span style={{ fontWeight: 600, fontSize: "0.9375rem", color: "var(--ink)" }}>
+                      {c.learningGoal}
+                    </span>
+                    <span style={{ fontSize: "0.8125rem", color: "var(--ink-2)", fontFeatureSettings: '"tnum"' }}>
+                      총 {c.askingPrice.toLocaleString("ko-KR")}원
+                    </span>
+                  </div>
                   <StatusBadge label={c.status} size="sm" />
                 </div>
               ))}

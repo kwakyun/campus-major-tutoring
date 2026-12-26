@@ -112,7 +112,7 @@ function TutorProfileContent() {
         selfReportedMajor: major.trim() || undefined,
         selfReportedCareer: validCareers,
       });
-      setSuccessText("교육자 자기기재 프로필이 저장되었습니다.");
+      setSuccessText("튜터 자기기재 프로필이 저장되었습니다.");
     } catch (err) {
       setErrorText(err instanceof Error ? err.message : "프로필 저장 중 오류가 발생했습니다.");
     } finally {
@@ -153,18 +153,18 @@ function TutorProfileContent() {
   }
 
   return (
-    <div style={{ maxWidth: "760px", margin: "0 auto", display: "flex", flexDirection: "column", gap: "24px" }}>
+    <div style={{ maxWidth: "760px", margin: "0 auto", display: "flex", flexDirection: "column", gap: "24px", minWidth: 0 }}>
       <TutorSubnav />
 
-      <div className="cmt-section-header">
-        <div>
-          <span style={{ fontSize: "0.8125rem", fontWeight: 600, color: "var(--brand)", letterSpacing: "0.04em" }}>
+      <div className="cmt-section-header" style={{ marginBottom: 0 }}>
+        <div style={{ minWidth: 0 }}>
+          <span style={{ fontSize: "0.8125rem", fontWeight: 600, color: "var(--accent)", letterSpacing: "0.02em" }}>
             TUTOR PROFILE &amp; VERIFICATION
           </span>
           <h1 style={{ margin: "4px 0 6px 0", fontSize: "1.75rem", fontWeight: 700, color: "var(--ink)" }}>
             튜터 프로필 및 공식 인증
           </h1>
-          <p style={{ margin: 0, fontSize: "0.9rem", color: "var(--text-muted)" }}>
+          <p style={{ margin: 0, fontSize: "0.9rem", color: "var(--ink-2)" }}>
             독립 프리랜서 활동 고지 확인, 자기기재 학력·경력 관리 및 공식 인증 서류를 제출할 수 있습니다.
           </p>
         </div>
@@ -182,17 +182,17 @@ function TutorProfileContent() {
 
       <FreelancerNotice variant="banner" />
 
-      {/* 튜터 등급 및 수수료 혜택 현황 */}
+      {/* V3 수수료 감면 등급 및 혜택 현황 (시즌 배지와 별도 체계) */}
       <Card>
         <CardBody>
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "12px" }}>
-            <div style={{ display: "flex", flexDirection: "column", gap: "4px" }}>
+            <div style={{ display: "flex", flexDirection: "column", gap: "4px", minWidth: 0 }}>
               <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
-                <strong style={{ fontSize: "0.98rem", color: "var(--charcoal-deep)" }}>
-                  내 튜터 등급 및 수수료 혜택
+                <strong style={{ fontSize: "0.98rem", fontWeight: 600, color: "var(--ink)" }}>
+                  수수료 감면 등급 및 혜택
                 </strong>
                 <StatusBadge
-                  label={`${tierInfo?.tierLabel ?? "일반"} 튜터`}
+                  label={`수수료 감면 · ${tierInfo?.tierLabel ?? "일반"}`}
                   tone={getTutorTierBadgeTone(tierInfo?.tier ?? "standard")}
                   size="sm"
                 />
@@ -202,7 +202,7 @@ function TutorProfileContent() {
                   size="sm"
                 />
               </div>
-              <p style={{ margin: 0, fontSize: "0.84rem", color: "var(--text-muted)" }}>
+              <p style={{ margin: 0, fontSize: "0.84rem", color: "var(--ink-2)" }}>
                 {tierInfo?.nextTier
                   ? `완료 ${tierInfo.completedCount}건 · 평점 ${tierInfo.averageRating !== null ? tierInfo.averageRating.toFixed(1) : "-"} | 다음 ${tierInfo.nextTier.tierLabel}(수수료 ${formatFeePercent(tierInfo.nextTier.effectiveFeeBps)})까지 완료 ${Math.max(0, tierInfo.nextTier.requiredCompletedCount - tierInfo.completedCount)}건 (평점 ${tierInfo.nextTier.requiredAverageRating.toFixed(1)}+) · 골드 달성 시 5%`
                   : tierInfo
@@ -210,7 +210,7 @@ function TutorProfileContent() {
                     : "기본 수수료 15% → 브론즈 13% → 실버 10% → 골드 5% 누적 감면이 적용됩니다."}
               </p>
             </div>
-            <span style={{ fontSize: "0.8125rem", fontWeight: 600, color: "var(--brand)" }}>
+            <span style={{ fontSize: "0.8125rem", fontWeight: 600, color: "var(--accent)", fontFeatureSettings: '"tnum"' }}>
               골드(5%) 진행 {tierInfo?.completedCount ?? 0}/25건
             </span>
           </div>
@@ -258,8 +258,8 @@ function TutorProfileContent() {
               />
 
               <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
-                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                  <label style={{ fontSize: "0.85rem", fontWeight: 700, color: "var(--charcoal-deep)" }}>
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "8px" }}>
+                  <label style={{ fontSize: "0.85rem", fontWeight: 600, color: "var(--ink)" }}>
                     자기기재 경력 / 활동
                   </label>
                   <Button type="button" size="sm" variant="secondary" onClick={handleAddCareer}>
@@ -267,14 +267,14 @@ function TutorProfileContent() {
                   </Button>
                 </div>
                 {careers.map((c, idx) => (
-                  <div key={idx} style={{ display: "flex", gap: "8px" }}>
+                  <div key={idx} style={{ display: "flex", gap: "8px", minWidth: 0 }}>
                     <input
                       type="text"
                       value={c.label}
                       onChange={(e) => handleCareerChange(idx, e.target.value)}
                       placeholder="예: 자료구조 전공튜터링 멘토 2학기"
                       className="cmt-form-field__input"
-                      style={{ flex: 1 }}
+                      style={{ flex: 1, minWidth: 0 }}
                     />
                     {careers.length > 1 && (
                       <Button type="button" size="sm" variant="ghost" onClick={() => handleRemoveCareer(idx)}>
@@ -320,9 +320,9 @@ function TutorProfileContent() {
           </p>
 
           <form onSubmit={handleSubmitVerification} style={{ display: "flex", flexDirection: "column", gap: "14px", marginBottom: "20px" }}>
-            <div style={{ display: "grid", gridTemplateColumns: "1fr 2fr", gap: "12px", alignItems: "end" }}>
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))", gap: "12px", alignItems: "end" }}>
               <div style={{ display: "flex", flexDirection: "column", gap: "6px" }}>
-                <label htmlFor="ver-type" style={{ fontSize: "0.84rem", fontWeight: 700, color: "var(--charcoal-deep)" }}>
+                <label htmlFor="ver-type" style={{ fontSize: "0.84rem", fontWeight: 600, color: "var(--ink)" }}>
                   인증 유형
                 </label>
                 <select
@@ -383,17 +383,19 @@ function TutorProfileContent() {
                     display: "flex",
                     justifyContent: "space-between",
                     alignItems: "center",
+                    flexWrap: "wrap",
                     padding: "10px 14px",
-                    borderRadius: "var(--radius-sm)",
-                    background: "var(--bg-ivory)",
+                    borderRadius: "var(--radius-md)",
+                    background: "var(--surface-subtle)",
+                    border: "1px solid var(--line)",
                     gap: "12px",
                   }}
                 >
-                  <div>
-                    <div style={{ fontWeight: 700, fontSize: "0.88rem", color: "var(--charcoal-deep)" }}>
+                  <div style={{ minWidth: 0 }}>
+                    <div style={{ fontWeight: 600, fontSize: "0.88rem", color: "var(--ink)" }}>
                       {VERIFICATION_TYPE_LABELS[v.type] ?? v.type}
                     </div>
-                    <div style={{ fontSize: "0.78rem", color: "var(--text-muted)" }}>
+                    <div style={{ fontSize: "0.78rem", color: "var(--ink-2)", overflowWrap: "anywhere" }}>
                       증빙: {v.evidenceKey}
                     </div>
                   </div>

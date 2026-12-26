@@ -62,7 +62,7 @@ function TutorAvailabilityContent() {
           const err = availRes.reason;
           if (err instanceof ApiError && err.status === 403) {
             setErrorText(
-              "교육자(tutor) 권한 세션이 필요합니다. 상단에서 세션을 tutor로 전환해주세요.",
+              "튜터(tutor) 권한 세션이 필요합니다. 상단에서 세션을 tutor로 전환해주세요.",
             );
           } else {
             setErrorText(
@@ -147,11 +147,12 @@ function TutorAvailabilityContent() {
   return (
     <div
       style={{
-        maxWidth: "1120px",
+        maxWidth: "var(--max-width)",
         margin: "0 auto",
         display: "flex",
         flexDirection: "column",
         gap: "20px",
+        minWidth: 0,
       }}
     >
       <TutorSubnav />
@@ -164,15 +165,16 @@ function TutorAvailabilityContent() {
           alignItems: "flex-end",
           justifyContent: "space-between",
           gap: "16px",
+          marginBottom: 0,
         }}
       >
-        <div>
+        <div style={{ minWidth: 0 }}>
           <span
             style={{
               fontSize: "0.8125rem",
               fontWeight: 600,
-              color: "var(--brand)",
-              letterSpacing: "0.04em",
+              color: "var(--accent)",
+              letterSpacing: "0.02em",
             }}
           >
             WEEKLY AVAILABILITY
@@ -237,7 +239,7 @@ function TutorAvailabilityContent() {
                 <span style={{ fontSize: "0.8125rem", color: "var(--ink-3)", fontWeight: 500 }}>
                   주간 가능 총 시간
                 </span>
-                <div style={{ fontSize: "1.125rem", fontWeight: 700, color: "var(--ink)" }}>
+                <div style={{ fontSize: "1.125rem", fontWeight: 700, color: "var(--ink)", fontFeatureSettings: '"tnum"' }}>
                   {isLoading ? "-" : totalWeeklyMinutes > 0 ? formatDurationLabel(totalWeeklyMinutes) : "0분"}
                 </div>
               </div>
@@ -252,7 +254,7 @@ function TutorAvailabilityContent() {
                 <span style={{ fontSize: "0.8125rem", color: "var(--ink-3)", fontWeight: 500 }}>
                   등록 블록
                 </span>
-                <div style={{ fontSize: "1.125rem", fontWeight: 700, color: "var(--ink)" }}>
+                <div style={{ fontSize: "1.125rem", fontWeight: 700, color: "var(--ink)", fontFeatureSettings: '"tnum"' }}>
                   {isLoading ? "-" : `${blocks.length}개`}
                 </div>
               </div>
@@ -267,13 +269,13 @@ function TutorAvailabilityContent() {
                 <span style={{ fontSize: "0.8125rem", color: "var(--ink-3)", fontWeight: 500 }}>
                   확정 · 대기 예약
                 </span>
-                <div style={{ fontSize: "1.125rem", fontWeight: 700, color: "var(--brand)" }}>
+                <div style={{ fontSize: "1.125rem", fontWeight: 700, color: "var(--accent)", fontFeatureSettings: '"tnum"' }}>
                   {isLoading ? "-" : `${activeBookingsCount}건`}
                 </div>
               </div>
             </div>
 
-            <span style={{ fontSize: "0.78rem", color: "var(--text-muted)" }}>
+            <span style={{ fontSize: "0.8125rem", color: "var(--ink-2)" }}>
               같은 요일의 겹치거나 맞닿은 시간대는 자동으로 하나로 병합됩니다.
             </span>
           </div>
@@ -281,7 +283,7 @@ function TutorAvailabilityContent() {
           {!isLoading && (
             <div style={{ display: "flex", flexWrap: "wrap", gap: "6px" }}>
               {blocks.length === 0 ? (
-                <span style={{ fontSize: "0.82rem", color: "var(--text-muted)" }}>
+                <span style={{ fontSize: "0.82rem", color: "var(--ink-2)" }}>
                   등록된 가능 시간이 없습니다. 캘린더를 드래그하거나 상단 프리셋을 눌러 추가해보세요.
                 </span>
               ) : (
@@ -295,13 +297,14 @@ function TutorAvailabilityContent() {
                         display: "inline-flex",
                         alignItems: "center",
                         gap: "6px",
-                        padding: "4px 10px",
+                        padding: "5px 12px",
                         borderRadius: "var(--radius-full)",
-                        background: "var(--bg-ivory)",
-                        border: "1px solid var(--border-subtle)",
-                        fontSize: "0.78rem",
-                        fontWeight: 700,
-                        color: "var(--charcoal-deep)",
+                        background: "var(--surface-subtle)",
+                        border: "1px solid var(--line)",
+                        fontSize: "0.8125rem",
+                        fontWeight: 600,
+                        color: "var(--ink)",
+                        fontFeatureSettings: '"tnum"',
                       }}
                     >
                       <span>
