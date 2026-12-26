@@ -1,5 +1,11 @@
 import { apiEndpoint } from "../generated/api-operations";
 import { request } from "./http";
+import type {
+  ResolveSafetyQueueInput,
+  SafetyQueueItem,
+  SafetyQueueListResponse,
+  SafetyQueueState,
+} from "./v5-types";
 
 export interface AdminOverview {
   pendingVerificationsCount: number;
@@ -73,7 +79,7 @@ export interface AdminBookingRecord {
   location: string;
   agreedPriceAmount: number;
   learningGoal: string;
-  status: "pending_payment" | "confirmed" | "completed" | "canceled";
+  status: "pending_payment" | "confirmed" | "completed" | "canceled" | "disputed";
   paymentMethod?: string;
   receiptNo?: string;
   createdAt: string;
@@ -168,5 +174,21 @@ export async function updateAdminReviewVisibility(
 ): Promise<AdminReviewRecord> {
   return request<AdminReviewRecord>(apiEndpoint("PATCH /admin/reviews/{id}/visibility", { id }), {
     body: JSON.stringify({ isHidden, reason }),
+  });
+}
+
+export async function listAdminSafetyQueue(
+  state?: SafetyQueueState | "all",
+): Promise<SafetyQueueListResponse> {
+  const query = state && state !== "all" ? `state=${encodeURIComponent(state)}` : undefined;
+  return request<SafetyQueueListResponse>(apiEndpoint("GET /admin/safety-queue"), {}, query);
+}
+
+export async function resolveAdminSafetyQueueItem(
+  id: string,
+  input: ResolveSafetyQueueInput,
+): Promise<SafetyQueueItem> {
+  return request<SafetyQueueItem>(apiEndpoint("POST /admin/safety-queue/{id}/resolve", { id }), {
+    body: JSON.stringify(input),
   });
 }

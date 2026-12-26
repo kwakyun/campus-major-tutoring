@@ -1,4 +1,6 @@
 import { Inject, Injectable, OnModuleInit, Optional } from "@nestjs/common";
+import { randomUUID } from "node:crypto";
+import { assertNoContactInfo } from "../../common/contact-filter/contact-filter";
 import { BookingCreatedEvent, DomainEventBus } from "../../common/domain-events";
 import { DomainError } from "../../common/errors";
 import { ResettableForTest } from "../../common/resettable";
@@ -166,10 +168,27 @@ export class NegotiationService implements OnModuleInit, ResettableForTest {
 
   async sendMessage(user: SessionUser, id: string, text: string): Promise<ChatMessageRecord> {
     const conv = await this.requireParticipant(id, user.userId);
+    assertNoContactInfo(text);
     const role = conv.tutorId === user.userId ? "tutor" : "learner";
     const msg = await this.repo.addMessage(id, user.userId, role, text);
     await this.repo.markRead(id, user.userId, msg.createdAt);
     return msg;
+  }
+
+  async observeUserSignal(
+    userId: string,
+    meta: { deviceId?: string; clientIp?: string; explicitForwardedIp?: boolean },
+  ): Promise<void> {
+    if (!meta.deviceId && !meta.clientIp) return;
+    await this.events.publish({
+      eventType: "UserSignalObserved",
+      eventId: randomUUID(),
+      occurredAt: new Date().toISOString(),
+      userId,
+      deviceId: meta.deviceId,
+      clientIp: meta.clientIp,
+      explicitForwardedIp: meta.explicitForwardedIp,
+    });
   }
 
   async markRead(user: SessionUser, id: string): Promise<ChatReadStateRecord> {
@@ -183,6 +202,12 @@ export class NegotiationService implements OnModuleInit, ResettableForTest {
     body: CreateProposalInput,
   ): Promise<ProposalRecord> {
     const conv = await this.requireParticipant(id, user.userId);
+    if (body?.location) {
+      assertNoContactInfo(body.location);
+    }
+    if (body?.learningGoal) {
+      assertNoContactInfo(body.learningGoal);
+    }
     const proposal = await this.repo.createProposal(
       id,
       user.userId,

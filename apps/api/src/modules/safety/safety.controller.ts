@@ -1,53 +1,137 @@
-import { Controller, Get, NotImplementedException, Post } from "@nestjs/common";
+import {
+  Body,
+  Controller,
+  Get,
+  HttpCode,
+  HttpStatus,
+  Param,
+  Post,
+  Query,
+  UseGuards,
+} from "@nestjs/common";
+import type {
+  BookingChangeDecision,
+  CheckInKind,
+  CompletionDecision,
+  SafetyQueueResolutionDecision,
+  SafetyQueueState,
+} from "../../common/ports/checkin.types";
+import { CurrentUser } from "../auth/current-user.decorator";
+import {
+  OperatorPermissionGuard,
+  RequireOperatorPermission,
+} from "../auth/operator-permission.guard";
+import { RequireRoles, RolesGuard } from "../auth/roles.guard";
+import { SessionGuard } from "../auth/session.guard";
+import { SessionUser } from "../auth/session-user";
+import { SafetyService } from "./safety.service";
 
 /**
- * V5-0 계약 동결 501 스텁 컨트롤러 (safety 도메인 9개 경로).
- * V5-C 트랙(v5-c-trust-safety-checkin)에서 실제 구현으로 교체한다.
+ * V5.1 Safety 도메인 9개 API 컨트롤러 (V5-C).
+ * - 체크인·완료 확인·일정 변경 요청: SessionGuard + BookingService.requireParticipant
+ * - 운영 대기열 조회·해결: SessionGuard + RolesGuard(operator) + OperatorPermissionGuard(ops.dispute_resolution)
  */
 @Controller()
+@UseGuards(SessionGuard)
 export class SafetyController {
+  constructor(private readonly safety: SafetyService) {}
+
   @Post("bookings/:id/check-ins")
-  submitCheckIn(): never {
-    throw new NotImplementedException("V5-C 트랙에서 구현");
+  @HttpCode(HttpStatus.CREATED)
+  async submitCheckIn(
+    @CurrentUser() user: SessionUser,
+    @Param("id") bookingId: string,
+    @Body() body: { kind: CheckInKind; code: string },
+  ) {
+    return this.safety.submitCheckIn(bookingId, user.userId, body);
   }
 
   @Get("bookings/:id/check-ins/status")
-  getCheckInStatus(): never {
-    throw new NotImplementedException("V5-C 트랙에서 구현");
+  async getCheckInStatus(
+    @CurrentUser() user: SessionUser,
+    @Param("id") bookingId: string,
+  ) {
+    return this.safety.getCheckInStatus(bookingId, user.userId);
   }
 
   @Post("sessions/:id/completion-confirmations")
-  submitCompletionConfirmation(): never {
-    throw new NotImplementedException("V5-C 트랙에서 구현");
+  @HttpCode(HttpStatus.CREATED)
+  async submitCompletionConfirmation(
+    @CurrentUser() user: SessionUser,
+    @Param("id") bookingId: string,
+    @Body() body: { decision: CompletionDecision; note?: string },
+  ) {
+    return this.safety.submitCompletionConfirmation(bookingId, user.userId, body);
   }
 
   @Get("bookings/:id/completion-status")
-  getCompletionStatus(): never {
-    throw new NotImplementedException("V5-C 트랙에서 구현");
+  async getCompletionStatus(
+    @CurrentUser() user: SessionUser,
+    @Param("id") bookingId: string,
+  ) {
+    return this.safety.getCompletionStatus(bookingId, user.userId);
   }
 
   @Post("bookings/:id/change-requests")
-  createChangeRequest(): never {
-    throw new NotImplementedException("V5-C 트랙에서 구현");
+  @HttpCode(HttpStatus.CREATED)
+  async createChangeRequest(
+    @CurrentUser() user: SessionUser,
+    @Param("id") bookingId: string,
+    @Body()
+    body: {
+      scheduledStart?: string;
+      scheduledEnd?: string;
+      location?: string;
+      reason?: string;
+    },
+  ) {
+    return this.safety.createChangeRequest(bookingId, user.userId, body);
   }
 
   @Get("bookings/:id/change-requests")
-  listChangeRequests(): never {
-    throw new NotImplementedException("V5-C 트랙에서 구현");
+  async listChangeRequests(
+    @CurrentUser() user: SessionUser,
+    @Param("id") bookingId: string,
+  ) {
+    const items = await this.safety.listChangeRequests(bookingId, user.userId);
+    return { items };
   }
 
   @Post("bookings/:id/change-requests/:requestId/decision")
-  decideChangeRequest(): never {
-    throw new NotImplementedException("V5-C 트랙에서 구현");
+  @HttpCode(HttpStatus.OK)
+  async decideChangeRequest(
+    @CurrentUser() user: SessionUser,
+    @Param("id") bookingId: string,
+    @Param("requestId") requestId: string,
+    @Body() body: { decision: BookingChangeDecision },
+  ) {
+    return this.safety.decideChangeRequest(bookingId, requestId, user.userId, body?.decision);
   }
 
   @Get("admin/safety-queue")
-  listSafetyQueue(): never {
-    throw new NotImplementedException("V5-C 트랙에서 구현");
+  @UseGuards(RolesGuard, OperatorPermissionGuard)
+  @RequireRoles("operator")
+  @RequireOperatorPermission("ops.dispute_resolution")
+  async listSafetyQueue(@Query("state") state?: SafetyQueueState) {
+    const items = await this.safety.listSafetyQueue(state);
+    return { items };
   }
 
   @Post("admin/safety-queue/:id/resolve")
-  resolveSafetyQueueItem(): never {
-    throw new NotImplementedException("V5-C 트랙에서 구현");
+  @HttpCode(HttpStatus.OK)
+  @UseGuards(RolesGuard, OperatorPermissionGuard)
+  @RequireRoles("operator")
+  @RequireOperatorPermission("ops.dispute_resolution")
+  async resolveSafetyQueueItem(
+    @CurrentUser() user: SessionUser,
+    @Param("id") id: string,
+    @Body()
+    body: {
+      resolution: SafetyQueueResolutionDecision;
+      note: string;
+      refundAmount?: number;
+    },
+  ) {
+    return this.safety.resolveSafetyQueueItem(id, user.userId, body);
   }
 }

@@ -88,7 +88,7 @@ export default function AdminVerificationsPage() {
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: "20px" }}>
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: "12px" }}>
-        <h2 style={{ margin: 0, fontSize: "1.35rem", fontWeight: 800, color: "var(--charcoal-deep)" }}>
+        <h2 style={{ margin: 0, fontSize: "1.35rem", fontWeight: 700, color: "var(--ink)" }}>
           튜터 신원·학력 증빙 심사
         </h2>
         <div className="cmt-tabs" role="tablist" aria-label="인증 상태 필터">
@@ -128,7 +128,7 @@ export default function AdminVerificationsPage() {
               <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: "16px" }}>
                 <div style={{ display: "flex", flexDirection: "column", gap: "6px" }}>
                   <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
-                    <span style={{ fontWeight: 800, color: "var(--charcoal-deep)", fontSize: "1rem" }}>
+                    <span style={{ fontWeight: 600, color: "var(--ink)", fontSize: "1rem" }}>
                       {TYPE_LABELS[item.type] ?? item.type}
                     </span>
                     <StatusBadge label={item.status} size="sm" />
@@ -176,7 +176,7 @@ export default function AdminVerificationsPage() {
       {rejectTarget && (
         <div className="cmt-modal-overlay" role="dialog" aria-modal="true" aria-labelledby="reject-verif-title">
           <form onSubmit={handleConfirmReject} className="cmt-modal-content" style={{ maxWidth: "440px" }}>
-            <h3 id="reject-verif-title" style={{ margin: "0 0 12px 0", fontSize: "1.15rem", fontWeight: 800 }}>
+            <h3 id="reject-verif-title" style={{ margin: "0 0 12px 0", fontSize: "1.15rem", fontWeight: 700 }}>
               인증 신청 반려 사유 입력
             </h3>
             <p style={{ margin: "0 0 12px 0", fontSize: "0.875rem", color: "var(--text-muted)" }}>

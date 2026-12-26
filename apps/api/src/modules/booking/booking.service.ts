@@ -46,6 +46,7 @@ export class BookingService {
     conversationId: string,
     proposalId: string,
     requestedByUserId: string,
+    requestMeta?: { deviceId?: string; clientIp?: string; explicitForwardedIp?: boolean },
   ): Promise<{ created: boolean; response: CreateBookingResponse }> {
     const conv = await this.negotiation.requireParticipant(conversationId, requestedByUserId);
 
@@ -72,6 +73,24 @@ export class BookingService {
 
     const capacity = this.courses ? await this.courses.getCourseCapacity(conv.courseId) : 1;
     const now = new Date().toISOString();
+
+    // V5-C 워시 트레이딩 가드(동일 단말/IP·동일 쌍 시즌 상한): SafetyService가 순차 검증한다.
+    await this.events.publish({
+      eventType: "BookingWashCheck",
+      eventId: randomUUID(),
+      occurredAt: now,
+      conversationId,
+      proposalId,
+      courseId: conv.courseId,
+      tutorId: conv.tutorId,
+      learnerId: conv.learnerId,
+      scheduledStart: proposal.scheduledStart,
+      requestedByUserId,
+      deviceId: requestMeta?.deviceId,
+      clientIp: requestMeta?.clientIp,
+      explicitForwardedIp: requestMeta?.explicitForwardedIp,
+    });
+
     const booking: BookingRecord = {
       id: `bk-${randomUUID()}`,
       conversationId,
@@ -219,6 +238,182 @@ export class BookingService {
     return this.bookings.listByUser(userId);
   }
 
+  async listAllForAdmin(statusFilter?: string): Promise<BookingRecord[]> {
+    const all = await this.bookings.listAll();
+    if (!statusFilter || statusFilter === "all") {
+      return all;
+    }
+    return all.filter((b) => b.status === statusFilter);
+  }
+
+  async listByPair(learnerId: string, tutorId: string): Promise<BookingRecord[]> {
+    const all = await this.bookings.listAll();
+    return all.filter((b) => b.learnerId === learnerId && b.tutorId === tutorId);
+  }
+
+  /**
+   * 이의 제기·노쇼 신고 시 예약을 분쟁 상태(disputed)로 전이한다 (confirmed|completed → disputed).
+   */
+  async markDisputed(bookingId: string, reason?: string): Promise<BookingRecord> {
+    const b = await this.bookings.findById(bookingId);
+    if (!b) {
+      throw new DomainError("NOT_FOUND", "예약을 찾을 수 없습니다.");
+    }
+    if (b.status === "disputed") {
+      return b;
+    }
+    if (b.status !== "confirmed" && b.status !== "completed") {
+      throw new DomainError(
+        "CONDITION_NOT_MET",
+        "예약 확정(confirmed) 또는 완료(completed) 상태의 수업만 분쟁 상태로 전환할 수 있습니다.",
+      );
+    }
+
+    const now = new Date().toISOString();
+    b.status = "disputed";
+    if (reason?.trim()) {
+      b.cancelReason = reason.trim();
+    }
+    b.updatedAt = now;
+    await this.bookings.save(b);
+    this.logger.log(`[BookingDisputed] ${bookingId}`);
+    return b;
+  }
+
+  /**
+   * 운영 대기열 해결(complete)에 따른 완료 전이 (confirmed|disputed → completed).
+   */
+  async resolveDisputeToCompleted(bookingId: string): Promise<BookingRecord> {
+    const b = await this.bookings.findById(bookingId);
+    if (!b) {
+      throw new DomainError("NOT_FOUND", "예약을 찾을 수 없습니다.");
+    }
+    if (b.status === "completed") {
+      return b;
+    }
+    if (b.status !== "confirmed" && b.status !== "disputed") {
+      throw new DomainError(
+        "CONDITION_NOT_MET",
+        "확정 또는 분쟁 상태의 수업만 완료로 해결할 수 있습니다.",
+      );
+    }
+
+    return this.uow.runInTransaction(async () => {
+      const ob = await this.billing.getObligationByBooking(bookingId);
+      if (ob && ob.status === "authorized") {
+        await this.billing.captureEscrow(bookingId);
+      }
+      const now = new Date().toISOString();
+      b.status = "completed";
+      b.completedAt = now;
+      b.updatedAt = now;
+      await this.bookings.save(b);
+      this.logger.log(`[BookingResolvedToCompleted] ${bookingId}`);
+      return b;
+    });
+  }
+
+  /**
+   * 운영 대기열 해결(refund / partial_refund)에 따른 취소·환불 전이 (confirmed|disputed|completed → canceled).
+   */
+  async resolveDisputeToCanceled(
+    bookingId: string,
+    reason?: string,
+    options?: { refundAmount?: number },
+  ): Promise<BookingRecord> {
+    const b = await this.bookings.findById(bookingId);
+    if (!b) {
+      throw new DomainError("NOT_FOUND", "예약을 찾을 수 없습니다.");
+    }
+    if (b.status === "canceled") {
+      return b;
+    }
+    if (b.status !== "confirmed" && b.status !== "disputed" && b.status !== "completed") {
+      throw new DomainError(
+        "CONDITION_NOT_MET",
+        "확정·분쟁·완료 상태의 수업만 환불 취소로 해결할 수 있습니다.",
+      );
+    }
+
+    return this.uow.runInTransaction(async () => {
+      if (options?.refundAmount !== undefined) {
+        await this.billing.partialRefundEscrow(bookingId, options.refundAmount, reason);
+      } else {
+        await this.billing.refundEscrow(bookingId, reason);
+      }
+      await this.bookings.releaseOccupationByBooking(bookingId);
+
+      const now = new Date().toISOString();
+      b.status = "canceled";
+      b.canceledAt = now;
+      b.cancelReason = reason?.trim() || b.cancelReason;
+      b.updatedAt = now;
+      await this.bookings.save(b);
+      this.logger.log(`[BookingResolvedToCanceled] ${bookingId}`);
+      return b;
+    });
+  }
+
+  /**
+   * 상대방이 승인한 일정·장소 변경을 booking 및 TimeSlotOccupation에 반영한다.
+   * 다른 예약과 시간대가 겹치면 409 SCHEDULE_CONFLICT를 발생시킨다.
+   */
+  async applyApprovedScheduleChange(
+    bookingId: string,
+    patch: { scheduledStart?: string; scheduledEnd?: string; location?: string },
+  ): Promise<BookingRecord> {
+    const b = await this.bookings.findById(bookingId);
+    if (!b) {
+      throw new DomainError("NOT_FOUND", "예약을 찾을 수 없습니다.");
+    }
+    if (b.status !== "confirmed" && b.status !== "pending_payment") {
+      throw new DomainError(
+        "CONDITION_NOT_MET",
+        "결제 대기 또는 확정 상태의 예약만 일정·장소를 변경할 수 있습니다.",
+      );
+    }
+
+    const nextStart = patch.scheduledStart ?? b.scheduledStart;
+    const nextEnd = patch.scheduledEnd ?? b.scheduledEnd;
+    const nextLocation = patch.location ?? b.location;
+    const scheduleChanged = nextStart !== b.scheduledStart || nextEnd !== b.scheduledEnd;
+
+    return this.uow.runInTransaction(async () => {
+      if (scheduleChanged) {
+        const nextInterval = interval(nextStart, nextEnd);
+        const minutes = Math.round(
+          (nextInterval.endAt.getTime() - nextInterval.startAt.getTime()) / (60 * 1000),
+        );
+        if (!Number.isFinite(minutes) || minutes <= 0) {
+          throw new DomainError("VALIDATION_ERROR", "유효한 수업 시간 구간이 아닙니다.");
+        }
+
+        const tutorOccupations = await this.bookings.listOccupationsByTutor(b.tutorId);
+        const otherOccupations = tutorOccupations.filter((occ) => occ.bookingId !== bookingId);
+        const hasConflict = otherOccupations.some((occ) =>
+          intervalsOverlap(interval(occ.start, occ.end), nextInterval),
+        );
+        if (hasConflict) {
+          throw new DomainError(
+            "SCHEDULE_CONFLICT",
+            "변경하려는 시간대에 튜터의 다른 예약이 이미 존재합니다.",
+          );
+        }
+
+        b.scheduledStart = nextStart;
+        b.scheduledEnd = nextEnd;
+        b.totalMinutes = minutes;
+        await this.bookings.updateOccupationByBooking(bookingId, nextStart, nextEnd);
+      }
+
+      b.location = nextLocation;
+      b.updatedAt = new Date().toISOString();
+      await this.bookings.save(b);
+      this.logger.log(`[BookingScheduleChanged] ${bookingId}`);
+      return b;
+    });
+  }
+
   /**
    * 예약 결제 승인(테스트 에스크로 게이트웨이 + 멱등성 + 프리랜서 고지 동의 검증).
    */
@@ -290,6 +485,17 @@ export class BookingService {
       b.freelancerNoticeAccepted = true;
       b.updatedAt = transaction.createdAt;
       await this.bookings.save(b);
+
+      await this.events.publish({
+        eventType: "BookingConfirmed",
+        eventId: randomUUID(),
+        occurredAt: transaction.createdAt,
+        bookingId: b.id,
+        tutorId: b.tutorId,
+        learnerId: b.learnerId,
+        scheduledStart: b.scheduledStart,
+        scheduledEnd: b.scheduledEnd,
+      });
 
       return {
         booking: b,

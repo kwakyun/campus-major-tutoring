@@ -130,7 +130,7 @@ export default function BookingCheckoutPage() {
       <div style={{ display: "flex", flexDirection: "column", gap: "24px", maxWidth: "780px", margin: "0 auto" }}>
         <div>
           <span className="cmt-hero-badge">모의 결제(테스트 환경)</span>
-          <h1 style={{ fontSize: "1.75rem", fontWeight: 800, marginTop: "10px" }}>
+          <h1 style={{ fontSize: "1.75rem", fontWeight: 700, marginTop: "10px", color: "var(--ink)" }}>
             수업 에스크로 결제
           </h1>
           <p style={{ color: "var(--text-muted)", fontSize: "0.9375rem", marginTop: "4px" }}>
@@ -201,7 +201,7 @@ export default function BookingCheckoutPage() {
               <CardBody>
                 <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "12px", marginBottom: "14px", flexWrap: "wrap" }}>
                   <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
-                    <h2 style={{ fontSize: "1.125rem", fontWeight: 800 }}>수업 및 튜터 정보</h2>
+                    <h2 style={{ fontSize: "1.125rem", fontWeight: 700, color: "var(--ink)" }}>수업 및 튜터 정보</h2>
                     <FreelancerNotice variant="badge" />
                   </div>
                   <StatusBadge label={detail.booking.status} />
@@ -231,11 +231,11 @@ export default function BookingCheckoutPage() {
             {/* 금액 명세 */}
             <Card padding="md" bordered>
               <CardBody>
-                <h2 style={{ fontSize: "1.125rem", fontWeight: 800, marginBottom: "14px" }}>결제 금액 명세</h2>
+                <h2 style={{ fontSize: "1.125rem", fontWeight: 700, marginBottom: "14px", color: "var(--ink)" }}>결제 금액 명세</h2>
                 <div style={{ display: "flex", flexDirection: "column", gap: "10px", fontSize: "0.9375rem" }}>
                   <div style={{ display: "flex", justifyContent: "space-between" }}>
-                    <span style={{ color: "var(--text-muted)" }}>합의된 1:1 수업료</span>
-                    <strong>{detail.booking.agreedPriceAmount.toLocaleString("ko-KR")}원</strong>
+                    <span style={{ color: "var(--text-muted)" }}>합의된 총 수업료</span>
+                    <strong>총 {detail.booking.agreedPriceAmount.toLocaleString("ko-KR")}원</strong>
                   </div>
                   <div style={{ display: "flex", justifyContent: "space-between" }}>
                     <span style={{ color: "var(--text-muted)" }}>학습자 플랫폼 수수료</span>
@@ -243,9 +243,9 @@ export default function BookingCheckoutPage() {
                   </div>
                   <hr style={{ border: "none", borderTop: "1px solid var(--border-subtle)", margin: "4px 0" }} />
                   <div style={{ display: "flex", justifyContent: "space-between", fontSize: "1.125rem" }}>
-                    <strong>최종 에스크로 결제 금액</strong>
+                    <strong>최종 에스크로 결제 금액 (총액)</strong>
                     <strong>
-                      {(detail.obligation?.totalAmount ?? detail.booking.agreedPriceAmount).toLocaleString("ko-KR")}원
+                      총 {(detail.obligation?.totalAmount ?? detail.booking.agreedPriceAmount).toLocaleString("ko-KR")}원
                     </strong>
                   </div>
                 </div>
@@ -255,7 +255,7 @@ export default function BookingCheckoutPage() {
             {/* 결제 수단 선택 */}
             <Card padding="md" bordered>
               <CardBody>
-                <h2 style={{ fontSize: "1.125rem", fontWeight: 800, marginBottom: "14px" }}>모의 결제 수단 선택</h2>
+                <h2 style={{ fontSize: "1.125rem", fontWeight: 700, marginBottom: "14px", color: "var(--ink)" }}>모의 결제 수단 선택</h2>
                 <div style={{ display: "grid", gap: "10px" }}>
                   {PAYMENT_METHODS.map((item) => (
                     <label
@@ -268,10 +268,10 @@ export default function BookingCheckoutPage() {
                         borderRadius: "var(--radius-md)",
                         border:
                           paymentMethod === item.value
-                            ? "2px solid var(--charcoal-deep)"
-                            : "1px solid var(--border-subtle)",
+                            ? "2px solid var(--ink)"
+                            : "1px solid var(--line)",
                         background:
-                          paymentMethod === item.value ? "var(--bg-ivory)" : "var(--bg-surface)",
+                          paymentMethod === item.value ? "var(--surface-subtle)" : "var(--surface)",
                         cursor: "pointer",
                       }}
                     >

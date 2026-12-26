@@ -57,7 +57,7 @@ export class AdminService {
     const activeBookingsCount = allBookings.filter(
       (b) => b.status === "pending_payment" || b.status === "confirmed",
     ).length;
-    const disputedBookingsCount = 0;
+    const disputedBookingsCount = allBookings.filter((b) => b.status === "disputed").length;
     const totalReviewsCount = allReviews.length;
     const hiddenReviewsCount = allReviews.filter((r) => r.isHidden).length;
 

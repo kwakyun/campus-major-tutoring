@@ -89,7 +89,7 @@ export default function BookingConfirmationPage() {
       <div style={{ display: "flex", flexDirection: "column", gap: "24px", maxWidth: "640px", margin: "0 auto" }}>
         <div style={{ textAlign: "center" }}>
           <span className="cmt-hero-badge">예약 및 에스크로 보호 확정</span>
-          <h1 style={{ fontSize: "1.75rem", fontWeight: 800, marginTop: "10px" }}>
+          <h1 style={{ fontSize: "1.75rem", fontWeight: 700, marginTop: "10px", color: "var(--ink)" }}>
             수업 확정 티켓 · 영수증
           </h1>
           <p style={{ color: "var(--text-muted)", fontSize: "0.9375rem", marginTop: "4px" }}>
@@ -138,7 +138,7 @@ export default function BookingConfirmationPage() {
               </span>
             </div>
 
-            <h2 style={{ fontSize: "1.25rem", fontWeight: 800, marginTop: "14px" }}>
+            <h2 style={{ fontSize: "1.25rem", fontWeight: 700, marginTop: "14px", color: "var(--ink)" }}>
               {detail.booking.learningGoal}
             </h2>
 
@@ -172,8 +172,8 @@ export default function BookingConfirmationPage() {
                 </strong>
               </div>
               <div style={{ display: "flex", justifyContent: "space-between", gap: "12px" }}>
-                <span style={{ color: "var(--text-muted)" }}>결제 금액 (학습자 수수료 0원)</span>
-                <strong>{detail.booking.agreedPriceAmount.toLocaleString("ko-KR")}원</strong>
+                <span style={{ color: "var(--text-muted)" }}>총 결제 금액 (학습자 수수료 0원)</span>
+                <strong>총 {detail.booking.agreedPriceAmount.toLocaleString("ko-KR")}원</strong>
               </div>
               <div style={{ display: "flex", justifyContent: "space-between", gap: "12px" }}>
                 <span style={{ color: "var(--text-muted)" }}>에스크로 보호 상태</span>
@@ -182,11 +182,18 @@ export default function BookingConfirmationPage() {
             </div>
 
             <div style={{ display: "flex", flexWrap: "wrap", gap: "10px", marginTop: "24px" }}>
-              <Button type="button" onClick={() => downloadBookingIcs(detail)}>
+              {(detail.booking.status === "confirmed" ||
+                detail.booking.status === "completed" ||
+                detail.booking.status === "disputed") && (
+                <Link href={`/rooms/${encodeURIComponent(detail.booking.id)}`}>
+                  <Button type="button">학습방 가기</Button>
+                </Link>
+              )}
+              <Button type="button" variant="secondary" onClick={() => downloadBookingIcs(detail)}>
                 캘린더(.ics) 다운로드
               </Button>
               <Link href="/student/my-classes">
-                <Button type="button" variant="secondary">내 수업 목록</Button>
+                <Button type="button" variant="outline">내 수업 목록</Button>
               </Link>
               <Link href={`/chat/${encodeURIComponent(detail.booking.conversationId)}`}>
                 <Button type="button" variant="outline">협의 채팅방</Button>
