@@ -100,14 +100,14 @@ export default function ChatListPage() {
                 width: "8px",
                 height: "8px",
                 borderRadius: "50%",
-                background: "var(--electric-chartreuse)",
+                background: "var(--brand-soft)",
               }}
             />
-            <span style={{ fontSize: "0.75rem", fontWeight: 700, letterSpacing: "0.05em", color: "var(--text-muted)" }}>
+            <span style={{ fontSize: "0.75rem", fontWeight: 600, letterSpacing: "0.05em", color: "var(--ink-2)" }}>
               1:1 DIRECT CHAT
             </span>
           </div>
-          <h1 style={{ fontSize: "1.75rem", fontWeight: 800, color: "var(--charcoal-deep)", letterSpacing: "-0.02em", margin: 0 }}>
+          <h1 style={{ fontSize: "1.75rem", fontWeight: 700, color: "var(--ink)", letterSpacing: "-0.02em", margin: 0 }}>
             과외 조율 채팅
           </h1>
         </div>
@@ -115,13 +115,13 @@ export default function ChatListPage() {
           <FreelancerNotice variant="badge" />
           <div
             style={{
-              background: "var(--bg-ivory)",
-              border: "1px solid var(--border-subtle)",
+              background: "var(--surface-subtle)",
+              border: "1px solid var(--line)",
               borderRadius: "var(--radius-full)",
               padding: "6px 14px",
               fontSize: "0.82rem",
-              fontWeight: 700,
-              color: "var(--charcoal-deep)",
+              fontWeight: 600,
+              color: "var(--ink)",
               whiteSpace: "nowrap",
             }}
           >
@@ -173,10 +173,10 @@ export default function ChatListPage() {
 
       {!authLoading && !user ? (
         <div className="cmt-empty-state">
-          <h2 style={{ fontSize: "1.15rem", fontWeight: 800, color: "var(--charcoal-deep)", margin: 0 }}>
+          <h2 style={{ fontSize: "1.15rem", fontWeight: 700, color: "var(--ink)", margin: 0 }}>
             로그인 후 1:1 채팅을 이용할 수 있습니다
           </h2>
-          <p style={{ color: "var(--text-muted)", fontSize: "0.92rem", margin: 0 }}>
+          <p style={{ color: "var(--ink-2)", fontSize: "0.92rem", margin: 0 }}>
             진행 중인 수업 협의 내역과 공식 제안서를 확인하려면 로그인해주세요.
           </p>
           <Link href="/login?next=/chat">
@@ -184,15 +184,15 @@ export default function ChatListPage() {
           </Link>
         </div>
       ) : isLoading ? (
-        <div style={{ padding: "48px 0", textAlign: "center", color: "var(--text-muted)" }}>
+        <div style={{ padding: "48px 0", textAlign: "center", color: "var(--ink-2)" }}>
           협의방 목록을 불러오는 중입니다...
         </div>
       ) : filteredRooms.length === 0 ? (
         <div className="cmt-empty-state">
-          <h2 style={{ fontSize: "1.15rem", fontWeight: 800, color: "var(--charcoal-deep)", margin: 0 }}>
+          <h2 style={{ fontSize: "1.15rem", fontWeight: 700, color: "var(--ink)", margin: 0 }}>
             {filter === "all" ? "아직 시작한 1:1 협의가 없습니다" : "해당 상태의 협의방이 없습니다"}
           </h2>
-          <p style={{ color: "var(--text-muted)", fontSize: "0.92rem", margin: 0 }}>
+          <p style={{ color: "var(--ink-2)", fontSize: "0.92rem", margin: 0 }}>
             원하는 전공 수업을 탐색하고 튜터에게 1:1 문의를 보내보세요.
           </p>
           <Link href="/courses">
@@ -206,14 +206,14 @@ export default function ChatListPage() {
               <div
                 className="cmt-card cmt-card--interactive"
                 style={{
-                  background: "var(--bg-surface)",
+                  background: "var(--surface)",
                   borderRadius: "var(--radius-lg)",
                   padding: "20px",
                   display: "flex",
                   alignItems: "center",
                   gap: "16px",
                   boxShadow: "var(--shadow-sm)",
-                  border: "1px solid var(--border-subtle)",
+                  border: "1px solid var(--line)",
                 }}
               >
                 <Avatar name={room.counterpartName} role={room.counterpartRole} size="lg" />
@@ -221,7 +221,7 @@ export default function ChatListPage() {
                 <div style={{ flex: 1, minWidth: 0 }}>
                   <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "8px", marginBottom: "4px" }}>
                     <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
-                      <span style={{ fontSize: "1rem", fontWeight: 800, color: "var(--charcoal-deep)" }}>
+                      <span style={{ fontSize: "1rem", fontWeight: 700, color: "var(--ink)" }}>
                         {room.counterpartName}
                       </span>
                       <span className="cmt-role-pill">
@@ -233,19 +233,19 @@ export default function ChatListPage() {
                         size="sm"
                       />
                     </div>
-                    <span style={{ fontSize: "0.78rem", color: "var(--text-dim)", flexShrink: 0 }}>
+                    <span style={{ fontSize: "0.78rem", color: "var(--ink-3)", flexShrink: 0 }}>
                       {formatRelativeTime(room.lastMessageAt)}
                     </span>
                   </div>
 
-                  <div style={{ fontSize: "0.875rem", fontWeight: 700, color: "var(--primary-olive)", marginBottom: "4px" }}>
+                  <div style={{ fontSize: "0.875rem", fontWeight: 600, color: "var(--accent)", marginBottom: "4px" }}>
                     {room.courseTitle}
                   </div>
 
                   <p
                     style={{
                       fontSize: "0.875rem",
-                      color: "var(--text-muted)",
+                      color: "var(--ink-2)",
                       margin: 0,
                       whiteSpace: "nowrap",
                       overflow: "hidden",
@@ -263,10 +263,10 @@ export default function ChatListPage() {
                       minWidth: "24px",
                       height: "24px",
                       borderRadius: "50%",
-                      background: "var(--electric-chartreuse)",
-                      color: "var(--charcoal-deep)",
+                      background: "var(--brand-soft)",
+                      color: "var(--ink)",
                       fontSize: "0.75rem",
-                      fontWeight: 800,
+                      fontWeight: 700,
                       display: "flex",
                       alignItems: "center",
                       justifyContent: "center",
